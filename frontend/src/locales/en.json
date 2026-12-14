@@ -1,0 +1,13 @@
+{
+  "app": {
+    "title": "Roshan Multispeciality Hospital",
+    "subtitle": "Hospital Management System",
+    "statusReady": "System Bootstrap Ready",
+    "description": "Single-branch HMS covering OPD, IPD, ICU, Lab, Radiology, Pharmacy, Billing, and Admin Command Centre.",
+    "languages": {
+      "en": "English",
+      "hi": "हिन्दी",
+      "gu": "ગુજરાતી"
+    }
+  }
+}
