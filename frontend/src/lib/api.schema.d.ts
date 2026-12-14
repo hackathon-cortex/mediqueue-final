@@ -952,6 +952,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/results/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ai Calculate Lab Results
+         * @description Run deterministic AI lab calculations (eGFR, LDL, anion gap, indices) and critical flags.
+         */
+        post: operations["ai_calculate_lab_results_api_v1_ai_results_calculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/triage/{triage_id}/override": {
         parameters: {
             query?: never;
@@ -1364,6 +1384,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Catalog
+         * @description List lab tests with configurable reference and critical limits.
+         */
+        get: operations["get_catalog_api_v1_lab_catalog_get"];
+        put?: never;
+        /**
+         * Upsert Catalog Test
+         * @description Create or update a lab test definition.
+         */
+        post: operations["upsert_catalog_test_api_v1_lab_catalog_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Orders
+         * @description List lab orders (patients see only published verified reports).
+         */
+        get: operations["list_orders_api_v1_lab_orders_get"];
+        put?: never;
+        /**
+         * Create Order
+         * @description Doctor orders laboratory tests (generates LAB- ID and posts charges to Bill).
+         */
+        post: operations["create_order_api_v1_lab_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders/{order_id}/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect Sample
+         * @description Record sample collection for a lab order.
+         */
+        post: operations["collect_sample_api_v1_lab_orders__order_id__sample_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders/{order_id}/barcode-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Barcode Pdf
+         * @description Generate printable sample barcode label PDF.
+         */
+        get: operations["download_barcode_pdf_api_v1_lab_orders__order_id__barcode_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders/{order_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Raw Results
+         * @description Enter raw laboratory values only (no calculations).
+         */
+        post: operations["enter_raw_results_api_v1_lab_orders__order_id__results_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders/{order_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Results
+         * @description Lab doctor edits, approves, or rejects lab results.
+         */
+        post: operations["verify_results_api_v1_lab_orders__order_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/orders/{order_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Report
+         * @description Publish verified laboratory report and emit report_published event.
+         */
+        post: operations["publish_report_api_v1_lab_orders__order_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1439,6 +1607,17 @@ export interface components {
              * @default false
              */
             simulate_failure: boolean;
+        };
+        /**
+         * AiLabCalculateRequest
+         * @description Trigger deterministic AI lab calculation for an order.
+         */
+        AiLabCalculateRequest: {
+            /**
+             * Lab Order Id
+             * Format: uuid
+             */
+            lab_order_id: string;
         };
         /**
          * AllergyItem
@@ -2388,6 +2567,229 @@ export interface components {
             notes: string | null;
         };
         /**
+         * LabOrderCreate
+         * @description Doctor creates a lab order.
+         */
+        LabOrderCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Priority
+             * @default routine
+             */
+            priority: string;
+            /** Test Codes */
+            test_codes: string[];
+            /** Clinical Notes */
+            clinical_notes?: string | null;
+        };
+        /**
+         * LabOrderRead
+         * @description Lab order DTO with nested result summary.
+         */
+        LabOrderRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Patient Code */
+            patient_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Priority */
+            priority: string;
+            /** Tests Json */
+            tests_json: {
+                [key: string]: unknown;
+            }[];
+            /** Clinical Notes */
+            clinical_notes: string | null;
+            /** Status */
+            status: string;
+            /** Sample Id */
+            sample_id: string | null;
+            /** Sample Collected At */
+            sample_collected_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            result?: components["schemas"]["LabResultRead"] | null;
+        };
+        /**
+         * LabResultRead
+         * @description Lab result record storing raw, AI, and final verified values separately.
+         */
+        LabResultRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lab Order Id
+             * Format: uuid
+             */
+            lab_order_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Raw Values */
+            raw_values: {
+                [key: string]: number;
+            };
+            /** Raw Entered By */
+            raw_entered_by: string | null;
+            /** Raw Entered At */
+            raw_entered_at: string | null;
+            /** Ai Outputs */
+            ai_outputs: {
+                [key: string]: unknown;
+            };
+            /** Ai Flags */
+            ai_flags: {
+                [key: string]: unknown;
+            }[];
+            /** Ai Model Version */
+            ai_model_version: string | null;
+            /** Ai Calculated At */
+            ai_calculated_at: string | null;
+            /** Has Critical Unverified */
+            has_critical_unverified: boolean;
+            /** Critical Flags */
+            critical_flags: string[];
+            /** Final Values */
+            final_values: {
+                [key: string]: unknown;
+            } | null;
+            /** Verification Status */
+            verification_status: string;
+            /** Verified By */
+            verified_by: string | null;
+            /** Verified At */
+            verified_at: string | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Rejection Action */
+            rejection_action: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Published By */
+            published_by: string | null;
+        };
+        /**
+         * LabTestCatalogCreate
+         * @description Create or update a lab test catalog entry.
+         */
+        LabTestCatalogCreate: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Sample Type
+             * @default blood
+             */
+            sample_type: string;
+            /**
+             * Price
+             * @default 300.00
+             */
+            price: number | string;
+            /**
+             * Tax Percent
+             * @default 0.00
+             */
+            tax_percent: number | string;
+            /** Ranges Json */
+            ranges_json?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /**
+             * Formula Type
+             * @default none
+             */
+            formula_type: string;
+        };
+        /**
+         * LabTestCatalogRead
+         * @description Lab test catalog DTO.
+         */
+        LabTestCatalogRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Sample Type */
+            sample_type: string;
+            /** Price */
+            price: string;
+            /** Tax Percent */
+            tax_percent: string;
+            /** Ranges Json */
+            ranges_json: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Formula Type */
+            formula_type: string;
+            /** Threshold Status */
+            threshold_status: string;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /**
+         * LabVerifyRequest
+         * @description Lab doctor verifies, edits, approves, or rejects a lab result.
+         */
+        LabVerifyRequest: {
+            /** Action */
+            action: string;
+            /** Edited Values */
+            edited_values?: {
+                [key: string]: unknown;
+            } | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /** Rejection Action */
+            rejection_action?: string | null;
+        };
+        /**
          * LoginRequest
          * @description Login request supporting password, patient OTP, or biometric token.
          */
@@ -3158,6 +3560,16 @@ export interface components {
             position: number;
         };
         /**
+         * RawLabValuesRequest
+         * @description Raw values only entered by technician/doctor (no derived calculations).
+         */
+        RawLabValuesRequest: {
+            /** Raw Values */
+            raw_values: {
+                [key: string]: number;
+            };
+        };
+        /**
          * RefreshRequest
          * @description Refresh token rotation request.
          */
@@ -3234,6 +3646,16 @@ export interface components {
             is_system: boolean;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * SampleCollectRequest
+         * @description Record sample collection.
+         */
+        SampleCollectRequest: {
+            /** Sample Id */
+            sample_id?: string | null;
+            /** Notes */
+            notes?: string | null;
         };
         /**
          * ShiftCloseRequest
@@ -5664,6 +6086,39 @@ export interface operations {
             };
         };
     };
+    ai_calculate_lab_results_api_v1_ai_results_calculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiLabCalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     override_or_confirm_triage_api_v1_triage__triage_id__override_patch: {
         parameters: {
             query?: never;
@@ -6386,6 +6841,292 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WardDoseLogRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_catalog_api_v1_lab_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTestCatalogRead"][];
+                };
+            };
+        };
+    };
+    upsert_catalog_test_api_v1_lab_catalog_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabTestCatalogCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTestCatalogRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_api_v1_lab_orders_get: {
+        parameters: {
+            query?: {
+                patient_id?: string | null;
+                visit_id?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_order_api_v1_lab_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collect_sample_api_v1_lab_orders__order_id__sample_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleCollectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_barcode_pdf_api_v1_lab_orders__order_id__barcode_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_raw_results_api_v1_lab_orders__order_id__results_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RawLabValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_results_api_v1_lab_orders__order_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_report_api_v1_lab_orders__order_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOrderRead"];
                 };
             };
             /** @description Validation Error */

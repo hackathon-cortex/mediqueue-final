@@ -277,6 +277,14 @@ async def get_patient_history(
     except ImportError:
         prescriptions = []
 
+    lab_reports: list[dict[str, Any]] = []
+    try:
+        from app.modules.lab.service import list_patient_lab_reports_summary
+
+        lab_reports = await list_patient_lab_reports_summary(db, patient.id)
+    except ImportError:
+        lab_reports = []
+
     await write_audit(
         db,
         user_id=actor.id,
@@ -293,6 +301,6 @@ async def get_patient_history(
         visits=visits,
         vitals=vitals,
         prescriptions=prescriptions,
-        lab_reports=[],
+        lab_reports=lab_reports,
         radiology_reports=[],
     )

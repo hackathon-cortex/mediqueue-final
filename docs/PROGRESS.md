@@ -13,9 +13,9 @@
 | M7 | Clinical | Done | `75b7593` | Vitals + critical alerts/queue bump, consultations + multi-orders, visit summary, doctor & nurse UI |
 | M8 | AI triage | Done | `2e5f6b2` | `TriageEngine` (`en`/`hi`/`gu`), `/ai/triage`, `/triage/{id}/override`, emergency path, UI |
 | M9 | Notifications | Done | `1151188` | Event bus, templates (`en`/`hi`/`gu`), in-app, SMTP/mock email, WhatsApp mock, Celery retries, Section 16 recipients, UI |
-| M10 | Prescriptions and pharmacy | In Progress | — | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
-| M11 | Lab | Pending | — | Test catalog, orders, barcode PDF, raw entry, deterministic AI calc (`model_version`), UNVERIFIED critical alerts, lab-doctor verify/publish, UI |
-| M12 | Radiology | Pending | — | Modalities/slots, orders, arrival checks, accession IDs, S3/local storage flag, AI measurements mock, radiologist verify/publish, UI |
+| M10 | Prescriptions and pharmacy | Done | `ec81c83` | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
+| M11 | Lab | Done | committed | Test catalog, orders, barcode PDF, raw entry, deterministic AI calc (`model_version`), UNVERIFIED critical alerts, lab-doctor verify/publish, UI |
+| M12 | Radiology | In Progress | — | Modalities/slots, orders, arrival checks, accession IDs, S3/local storage flag, AI measurements mock, radiologist verify/publish, UI |
 | M13 | Review scheduling | Pending | — | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
 | M14 | Beds and admission | Pending | — | Bed master/state machine, `ADM-`, best-fit suggest, waiting list, monitor check-in, transfers split charges, discharge PDF, housekeeping/porter tasks, daily charge job, `/ws/beds`, UI |
 | M15 | ICU | Pending | — | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |

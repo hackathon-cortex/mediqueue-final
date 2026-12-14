@@ -2810,6 +2810,53 @@
         ]
       }
     },
+    "/api/v1/ai/results/calculate": {
+      "post": {
+        "tags": [
+          "AI Decision Support"
+        ],
+        "summary": "Ai Calculate Lab Results",
+        "description": "Run deterministic AI lab calculations (eGFR, LDL, anion gap, indices) and critical flags.",
+        "operationId": "ai_calculate_lab_results_api_v1_ai_results_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiLabCalculateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/triage/{triage_id}/override": {
       "patch": {
         "tags": [
@@ -4019,6 +4066,493 @@
         }
       }
     },
+    "/api/v1/lab/catalog": {
+      "get": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Get Catalog",
+        "description": "List lab tests with configurable reference and critical limits.",
+        "operationId": "get_catalog_api_v1_lab_catalog_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabTestCatalogRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Catalog Api V1 Lab Catalog Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Upsert Catalog Test",
+        "description": "Create or update a lab test definition.",
+        "operationId": "upsert_catalog_test_api_v1_lab_catalog_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabTestCatalogCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabTestCatalogRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lab/orders": {
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Create Order",
+        "description": "Doctor orders laboratory tests (generates LAB- ID and posts charges to Bill).",
+        "operationId": "create_order_api_v1_lab_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabOrderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "List Orders",
+        "description": "List lab orders (patients see only published verified reports).",
+        "operationId": "list_orders_api_v1_lab_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "visit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabOrderRead"
+                  },
+                  "title": "Response List Orders Api V1 Lab Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{order_id}/sample": {
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Collect Sample",
+        "description": "Record sample collection for a lab order.",
+        "operationId": "collect_sample_api_v1_lab_orders__order_id__sample_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleCollectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{order_id}/barcode-pdf": {
+      "get": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Download Barcode Pdf",
+        "description": "Generate printable sample barcode label PDF.",
+        "operationId": "download_barcode_pdf_api_v1_lab_orders__order_id__barcode_pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{order_id}/results": {
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Enter Raw Results",
+        "description": "Enter raw laboratory values only (no calculations).",
+        "operationId": "enter_raw_results_api_v1_lab_orders__order_id__results_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RawLabValuesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{order_id}/verify": {
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Verify Results",
+        "description": "Lab doctor edits, approves, or rejects lab results.",
+        "operationId": "verify_results_api_v1_lab_orders__order_id__verify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{order_id}/publish": {
+      "post": {
+        "tags": [
+          "Laboratory"
+        ],
+        "summary": "Publish Report",
+        "description": "Publish verified laboratory report and emit report_published event.",
+        "operationId": "publish_report_api_v1_lab_orders__order_id__publish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -4258,6 +4792,21 @@
         "type": "object",
         "title": "AccountingSyncRequest",
         "description": "Trigger accounting export/sync or retry failed entries."
+      },
+      "AiLabCalculateRequest": {
+        "properties": {
+          "lab_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lab Order Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lab_order_id"
+        ],
+        "title": "AiLabCalculateRequest",
+        "description": "Trigger deterministic AI lab calculation for an order."
       },
       "AllergyItem": {
         "properties": {
@@ -6303,6 +6852,566 @@
         "title": "InvoiceRead",
         "description": "Immutable sequential invoice schema."
       },
+      "LabOrderCreate": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "priority": {
+            "type": "string",
+            "pattern": "^(routine|urgent|STAT)$",
+            "title": "Priority",
+            "default": "routine"
+          },
+          "test_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Test Codes"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "test_codes"
+        ],
+        "title": "LabOrderCreate",
+        "description": "Doctor creates a lab order."
+      },
+      "LabOrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "order_code": {
+            "type": "string",
+            "title": "Order Code"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "patient_code": {
+            "type": "string",
+            "title": "Patient Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority"
+          },
+          "tests_json": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tests Json"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Id"
+          },
+          "sample_collected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Collected At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabResultRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_code",
+          "patient_id",
+          "patient_code",
+          "visit_id",
+          "doctor_id",
+          "priority",
+          "tests_json",
+          "clinical_notes",
+          "status",
+          "sample_id",
+          "sample_collected_at",
+          "created_at"
+        ],
+        "title": "LabOrderRead",
+        "description": "Lab order DTO with nested result summary."
+      },
+      "LabResultRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "lab_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lab Order Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "raw_values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Raw Values"
+          },
+          "raw_entered_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Entered By"
+          },
+          "raw_entered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Entered At"
+          },
+          "ai_outputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Ai Outputs"
+          },
+          "ai_flags": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Ai Flags"
+          },
+          "ai_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Model Version"
+          },
+          "ai_calculated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Calculated At"
+          },
+          "has_critical_unverified": {
+            "type": "boolean",
+            "title": "Has Critical Unverified"
+          },
+          "critical_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Critical Flags"
+          },
+          "final_values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Values"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "rejection_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Action"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "lab_order_id",
+          "patient_id",
+          "visit_id",
+          "raw_values",
+          "raw_entered_by",
+          "raw_entered_at",
+          "ai_outputs",
+          "ai_flags",
+          "ai_model_version",
+          "ai_calculated_at",
+          "has_critical_unverified",
+          "critical_flags",
+          "final_values",
+          "verification_status",
+          "verified_by",
+          "verified_at",
+          "rejection_reason",
+          "rejection_action",
+          "published_at",
+          "published_by"
+        ],
+        "title": "LabResultRead",
+        "description": "Lab result record storing raw, AI, and final verified values separately."
+      },
+      "LabTestCatalogCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "sample_type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Sample Type",
+            "default": "blood"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price",
+            "default": "300.00"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "default": "0.00"
+          },
+          "ranges_json": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Ranges Json"
+          },
+          "formula_type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Formula Type",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "LabTestCatalogCreate",
+        "description": "Create or update a lab test catalog entry."
+      },
+      "LabTestCatalogRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sample_type": {
+            "type": "string",
+            "title": "Sample Type"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "ranges_json": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Ranges Json"
+          },
+          "formula_type": {
+            "type": "string",
+            "title": "Formula Type"
+          },
+          "threshold_status": {
+            "type": "string",
+            "title": "Threshold Status"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "sample_type",
+          "price",
+          "tax_percent",
+          "ranges_json",
+          "formula_type",
+          "threshold_status",
+          "is_active"
+        ],
+        "title": "LabTestCatalogRead",
+        "description": "Lab test catalog DTO."
+      },
+      "LabVerifyRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "pattern": "^(approve|edit_approve|reject)$",
+            "title": "Action"
+          },
+          "edited_values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Values"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "rejection_action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(reenter|recollect)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "LabVerifyRequest",
+        "description": "Lab doctor verifies, edits, approves, or rejects a lab result."
+      },
       "LoginRequest": {
         "properties": {
           "mode": {
@@ -8291,6 +9400,24 @@
         "title": "QueueTokenRead",
         "description": "Priority queue token schema."
       },
+      "RawLabValuesRequest": {
+        "properties": {
+          "raw_values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Raw Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw_values"
+        ],
+        "title": "RawLabValuesRequest",
+        "description": "Raw values only entered by technician/doctor (no derived calculations)."
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -8467,6 +9594,37 @@
         ],
         "title": "RoleRead",
         "description": "Role with assigned permission codes."
+      },
+      "SampleCollectRequest": {
+        "properties": {
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "SampleCollectRequest",
+        "description": "Record sample collection."
       },
       "ShiftCloseRequest": {
         "properties": {
