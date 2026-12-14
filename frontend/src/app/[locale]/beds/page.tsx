@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { BedBoardConsole } from "@/features/beds/BedBoardConsole";
 
 export default function BedsPage() {
-  return <ModulePlaceholder moduleKey="beds" allowedRoles={["admin", "bed_manager", "icu_nurse", "doctor"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "bed_manager", "icu_nurse", "doctor"]}>
+      <BedBoardConsole />
+    </AppShell>
+  );
 }

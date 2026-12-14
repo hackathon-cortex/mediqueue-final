@@ -1800,6 +1800,298 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/beds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Beds
+         * @description List hospital beds and their live status.
+         */
+        get: operations["list_beds_api_v1_beds_get"];
+        put?: never;
+        /**
+         * Create Bed
+         * @description Create a bed in the hospital bed master.
+         */
+        post: operations["create_bed_api_v1_beds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Beds
+         * @description Best-fit bed suggestion by ward type and required equipment.
+         */
+        get: operations["suggest_beds_api_v1_beds_suggest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/waiting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Waiting List
+         * @description List admissions waiting for bed assignment.
+         */
+        get: operations["waiting_list_api_v1_beds_waiting_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Metrics
+         * @description Return occupancy %, average LOS, discharges, and cleaning turnaround minutes.
+         */
+        get: operations["get_metrics_api_v1_beds_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Admissions
+         * @description List inpatient admissions.
+         */
+        get: operations["list_admissions_api_v1_admissions_get"];
+        put?: never;
+        /**
+         * Create Admission
+         * @description Create inpatient admission or place patient on bed waiting list.
+         */
+        post: operations["create_admission_api_v1_admissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/{bed_id}/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reserve Bed
+         * @description Reserve a bed for a waiting admission.
+         */
+        post: operations["reserve_bed_api_v1_beds__bed_id__reserve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/{bed_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In Bed
+         * @description Check inpatient into bed, link Patient ID and monitor ID, and post Day 1 charge.
+         */
+        post: operations["check_in_bed_api_v1_beds__bed_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer Bed
+         * @description Transfer inpatient to another bed with split charges.
+         */
+        post: operations["transfer_bed_api_v1_beds_transfer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/{bed_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Bed Status
+         * @description Transition bed state; cleaning -> available requires housekeeping completion + nurse verify.
+         */
+        put: operations["update_bed_status_api_v1_beds__bed_id__status_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admissions/{admission_id}/discharge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discharge Admission
+         * @description Discharge inpatient after billing clearance and trigger bed cleaning.
+         */
+        post: operations["discharge_admission_api_v1_admissions__admission_id__discharge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admissions/{admission_id}/discharge-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Discharge Pdf
+         * @description Download Discharge Summary PDF.
+         */
+        get: operations["download_discharge_pdf_api_v1_admissions__admission_id__discharge_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description List housekeeping and porter tasks.
+         */
+        get: operations["list_tasks_api_v1_tasks_get"];
+        put?: never;
+        /**
+         * Create Task
+         * @description Create housekeeping cleaning or porter transport task.
+         */
+        post: operations["create_task_api_v1_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Task Status
+         * @description Update cleaning or porter task status.
+         */
+        put: operations["update_task_status_api_v1_tasks__task_id__status_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/beds/run-daily-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Daily Charges
+         * @description Trigger daily bed-charge accrual job.
+         */
+        post: operations["trigger_daily_charges_api_v1_beds_run_daily_charges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1875,6 +2167,96 @@ export interface components {
              * @default false
              */
             simulate_failure: boolean;
+        };
+        /**
+         * AdmissionCreate
+         * @description Create inpatient admission or place patient on bed waiting list.
+         */
+        AdmissionCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Requested Bed Type
+             * @default general
+             */
+            requested_bed_type: string;
+            /** Required Equipment */
+            required_equipment?: string[];
+            /**
+             * Waiting Priority
+             * @default normal
+             */
+            waiting_priority: string;
+            /** Diagnosis */
+            diagnosis?: string | null;
+        };
+        /**
+         * AdmissionRead
+         * @description Admission DTO.
+         */
+        AdmissionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Admission Code */
+            admission_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Patient Code */
+            patient_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Admitting Doctor Id
+             * Format: uuid
+             */
+            admitting_doctor_id: string;
+            /** Requested Bed Type */
+            requested_bed_type: string;
+            /** Required Equipment */
+            required_equipment: string[];
+            /** Waiting Priority */
+            waiting_priority: string;
+            /** Status */
+            status: string;
+            /** Bed Id */
+            bed_id: string | null;
+            /** Monitor Id */
+            monitor_id: string | null;
+            /** Reserved At */
+            reserved_at: string | null;
+            /** Checked In At */
+            checked_in_at: string | null;
+            /** Discharged At */
+            discharged_at: string | null;
+            /** Last Billed Date */
+            last_billed_date: string | null;
+            /** Diagnosis */
+            diagnosis: string | null;
+            /** Discharge Summary */
+            discharge_summary: string | null;
+            /** Follow Up Instructions */
+            follow_up_instructions: string | null;
+            /** Transfer History */
+            transfer_history: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * AiLabCalculateRequest
@@ -2064,6 +2446,144 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * BedCheckInRequest
+         * @description Check patient into a bed and bind bedside monitor ID.
+         */
+        BedCheckInRequest: {
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+            /** Monitor Id */
+            monitor_id?: string | null;
+        };
+        /**
+         * BedCreate
+         * @description Create a hospital bed in the bed master.
+         */
+        BedCreate: {
+            /** Bed Code */
+            bed_code: string;
+            /** Ward Name */
+            ward_name: string;
+            /** Bed Type */
+            bed_type: string;
+            /**
+             * Floor Number
+             * @default 1
+             */
+            floor_number: number;
+            /** Equipment */
+            equipment?: string[];
+            /**
+             * Daily Charge
+             * @default 1500.00
+             */
+            daily_charge: number | string;
+        };
+        /**
+         * BedMetricsResponse
+         * @description Hospital bed operations KPIs.
+         */
+        BedMetricsResponse: {
+            /** Total Beds */
+            total_beds: number;
+            /** Available Beds */
+            available_beds: number;
+            /** Occupied Beds */
+            occupied_beds: number;
+            /** Cleaning Beds */
+            cleaning_beds: number;
+            /** Occupancy Rate Pct */
+            occupancy_rate_pct: number;
+            /** Average Los Days */
+            average_los_days: number;
+            /** Total Discharges */
+            total_discharges: number;
+            /** Avg Cleaning Turnaround Minutes */
+            avg_cleaning_turnaround_minutes: number;
+        };
+        /**
+         * BedRead
+         * @description Bed DTO.
+         */
+        BedRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Bed Code */
+            bed_code: string;
+            /** Ward Name */
+            ward_name: string;
+            /** Bed Type */
+            bed_type: string;
+            /** Floor Number */
+            floor_number: number;
+            /** Equipment */
+            equipment: string[];
+            /** Daily Charge */
+            daily_charge: string;
+            /** Status */
+            status: string;
+            /** Current Patient Id */
+            current_patient_id: string | null;
+            /** Current Admission Id */
+            current_admission_id: string | null;
+            /** Reserved For Patient Id */
+            reserved_for_patient_id: string | null;
+            /** Monitor Id */
+            monitor_id: string | null;
+        };
+        /**
+         * BedReserveRequest
+         * @description Reserve a specific bed for an admission.
+         */
+        BedReserveRequest: {
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+        };
+        /**
+         * BedStatusUpdateRequest
+         * @description Update bed status (cleaning -> available requires nurse/manager verification).
+         */
+        BedStatusUpdateRequest: {
+            /** Status */
+            status: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Verify Cleaning
+             * @default false
+             */
+            verify_cleaning: boolean;
+        };
+        /**
+         * BedTransferRequest
+         * @description Transfer an admitted patient to a new bed with split charge calculation.
+         */
+        BedTransferRequest: {
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+            /**
+             * Target Bed Id
+             * Format: uuid
+             */
+            target_bed_id: string;
+            /** New Monitor Id */
+            new_monitor_id?: string | null;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * BillDetailResponse
@@ -2404,6 +2924,21 @@ export interface components {
             dose?: string | null;
             /** Frequency */
             frequency?: string | null;
+        };
+        /**
+         * DischargeRequest
+         * @description Discharge inpatient, post remaining stay charges, and verify billing clearance.
+         */
+        DischargeRequest: {
+            /** Discharge Summary */
+            discharge_summary: string;
+            /** Follow Up Instructions */
+            follow_up_instructions?: string | null;
+            /**
+             * Skip Billing Clearance
+             * @default false
+             */
+            skip_billing_clearance: boolean;
         };
         /**
          * DiscountDecisionRequest
@@ -2794,6 +3329,44 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HospitalTaskRead
+         * @description Housekeeping / porter task DTO.
+         */
+        HospitalTaskRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Task Type */
+            task_type: string;
+            /** Bed Id */
+            bed_id: string | null;
+            /** Admission Id */
+            admission_id: string | null;
+            /** Patient Id */
+            patient_id: string | null;
+            /** Priority */
+            priority: string;
+            /** Status */
+            status: string;
+            /** Source Location */
+            source_location: string | null;
+            /** Destination Location */
+            destination_location: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Verified At */
+            verified_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * InvoiceCreateRequest
@@ -4567,6 +5140,39 @@ export interface components {
             is_implant: boolean;
             /** Is Active */
             is_active: boolean;
+        };
+        /**
+         * TaskCreate
+         * @description Create housekeeping cleaning or porter transport task.
+         */
+        TaskCreate: {
+            /** Task Type */
+            task_type: string;
+            /** Bed Id */
+            bed_id?: string | null;
+            /** Admission Id */
+            admission_id?: string | null;
+            /** Patient Id */
+            patient_id?: string | null;
+            /**
+             * Priority
+             * @default normal
+             */
+            priority: string;
+            /** Source Location */
+            source_location?: string | null;
+            /** Destination Location */
+            destination_location?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * TaskStatusUpdate
+         * @description Update task lifecycle status (done / verified).
+         */
+        TaskStatusUpdate: {
+            /** Status */
+            status: string;
         };
         /**
          * TokenResponse
@@ -8274,6 +8880,544 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_beds_api_v1_beds_get: {
+        parameters: {
+            query?: {
+                bed_type?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bed_api_v1_beds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BedCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_beds_api_v1_beds_suggest_get: {
+        parameters: {
+            query?: {
+                bed_type?: string;
+                equipment?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waiting_list_api_v1_beds_waiting_list_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"][];
+                };
+            };
+        };
+    };
+    get_metrics_api_v1_beds_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedMetricsResponse"];
+                };
+            };
+        };
+    };
+    list_admissions_api_v1_admissions_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_admission_api_v1_admissions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reserve_bed_api_v1_beds__bed_id__reserve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BedReserveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in_bed_api_v1_beds__bed_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BedCheckInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_bed_api_v1_beds_transfer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BedTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bed_status_api_v1_beds__bed_id__status_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BedStatusUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discharge_admission_api_v1_admissions__admission_id__discharge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_discharge_pdf_api_v1_admissions__admission_id__discharge_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tasks_api_v1_tasks_get: {
+        parameters: {
+            query?: {
+                task_type?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalTaskRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_v1_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalTaskRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_status_api_v1_tasks__task_id__status_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalTaskRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_daily_charges_api_v1_beds_run_daily_charges_post: {
+        parameters: {
+            query?: {
+                target_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -11,6 +11,7 @@ celery_app = Celery(
     include=[
         "app.modules.appointments.tasks",
         "app.modules.notifications.tasks",
+        "app.modules.beds.tasks",
     ],
 )
 
@@ -25,6 +26,10 @@ celery_app.conf.update(
         "release-expired-slot-holds": {
             "task": "appointments.release_expired_slot_holds",
             "schedule": 60.0,
+        },
+        "bill-daily-bed-charges": {
+            "task": "beds.bill_daily_bed_charges",
+            "schedule": 86400.0,
         },
     },
 )

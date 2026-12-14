@@ -16,9 +16,9 @@
 | M10 | Prescriptions and pharmacy | Done | `ec81c83` | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
 | M11 | Lab | Done | `54c4966` | Test catalog, orders, barcode PDF, raw entry, deterministic AI calc (`model_version`), UNVERIFIED critical alerts, lab-doctor verify/publish, UI |
 | M12 | Radiology | Done | `dcc9dfc` | Modalities/slots, orders, arrival checks, accession IDs, S3/local storage flag, AI measurements mock, radiologist verify/publish, UI |
-| M13 | Review scheduling | Done | committed | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
-| M14 | Beds and admission | In Progress | — | Bed master/state machine, `ADM-`, best-fit suggest, waiting list, monitor check-in, transfers split charges, discharge PDF, housekeeping/porter tasks, daily charge job, `/ws/beds`, UI |
-| M15 | ICU | Pending | — | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |
+| M13 | Review scheduling | Done | `01bac70` | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
+| M14 | Beds and admission | Done | committed | Bed master/state machine, `ADM-`, best-fit suggest, waiting list, monitor check-in, transfers split charges, discharge PDF, housekeeping/porter tasks, daily charge job, `/ws/beds`, UI |
+| M15 | ICU | In Progress | — | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |
 | M16 | Staff operations | Pending | — | Biometric attendance (device API key), rosters, ward nurse assignment, leave approvals, substitution + patient reassignment, overtime, UI |
 | M17 | Admin command centre | Pending | — | `/admin/overview` live WS, 10 analytics dashboards + recharts, seasonal `Forecaster`, scheduled PDF/Excel reports, `/settings`, feedback/complaints, admin-level visibility, audit viewer |
 | M18 | Patient portal PWA | Pending | — | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |

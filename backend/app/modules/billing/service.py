@@ -1287,3 +1287,15 @@ async def sync_accounting(
     for log in logs:
         await db.refresh(log)
     return logs
+
+
+async def get_visit_billing_balance(db: AsyncSession, *, visit_id: uuid.UUID) -> Decimal:
+    """Cross-module service: return current unpaid balance for a visit (0.00 if no bill yet)."""
+    bill = (
+        await db.execute(
+            select(Bill).where(Bill.visit_id == visit_id, Bill.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if bill is None:
+        return Decimal("0.00")
+    return _q2(bill.balance_due)
