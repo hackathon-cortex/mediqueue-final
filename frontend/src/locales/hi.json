@@ -116,7 +116,8 @@
     "refunded": "वापस किया गया",
     "approved": "स्वीकृत",
     "modified": "संशोधित",
-    "rejected": "अस्वीकृत"
+    "rejected": "अस्वीकृत",
+    "vitals_ready": "वाइटल्स तैयार"
   },
   "reception": {
     "searchTitle": "1. रोगी खोज और पंजीकरण",
@@ -295,6 +296,38 @@
     "modeCard": "कार्ड मशीन",
     "modeUpiQr": "UPI QR",
     "modeInsurance": "बीमा संदर्भ"
+  },
+  "clinical": {
+    "selectVisit": "चेक-इन विज़िट चुनें",
+    "vitalsFormTitle": "ओपीडी वाइटल्स दर्ज करें",
+    "bpSystolic": "बीपी सिस्टोलिक (mmHg)",
+    "bpDiastolic": "बीपी डायस्टोलिक (mmHg)",
+    "pulse": "पल्स (bpm)",
+    "temperature": "तापमान (°C)",
+    "spo2": "SpO2 (%)",
+    "weight": "वजन (kg)",
+    "notes": "नर्सिंग नोट्स",
+    "saveVitals": "वाइटल्स सहेजें और तैयार चिह्नित करें",
+    "vitalsSaved": "वाइटल्स दर्ज किए गए",
+    "criticalBanner": "गंभीर वाइटल्स — कतार प्राथमिकता बढ़ाई गई और डॉक्टर को अलर्ट भेजा गया",
+    "thresholdSignOff": "डिफ़ॉल्ट सीमाएं: क्लिनिकल साइन-ऑफ आवश्यक",
+    "recentVitals": "विज़िट के वाइटल्स",
+    "dutyToggle": "ड्यूटी स्थिति",
+    "liveQueue": "मेरी ओपीडी कतार",
+    "callNextBtn": "अगला रोगी बुलाएं",
+    "visitSummary": "विज़िट क्लिनिकल सारांश",
+    "allergies": "एलर्जी",
+    "diagnosis": "निदान",
+    "clinicalNotes": "क्लिनिकल नोट्स",
+    "rxOrders": "प्रिस्क्रिप्शन नोट्स (कॉमा से अलग)",
+    "labOrders": "लैब टेस्ट (कॉमा से अलग)",
+    "radOrders": "रेडियोलॉजी जांच (कॉमा से अलग)",
+    "admitRequest": "भर्ती अनुरोध",
+    "disposition": "निपटान",
+    "followUpDate": "फॉलो-अप तिथि",
+    "saveConsult": "परामर्श पूर्ण करें और ऑर्डर भेजें",
+    "consultSaved": "परामर्श सहेजा और बिल किया गया",
+    "vitals_ready": "वाइटल्स तैयार"
   },
   "modules": {
     "reception": {

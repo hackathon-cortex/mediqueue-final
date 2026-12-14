@@ -116,7 +116,8 @@
     "refunded": "રિફંડ કરેલ",
     "approved": "મંજૂર",
     "modified": "સુધારેલ",
-    "rejected": "નામંજૂર"
+    "rejected": "નામંજૂર",
+    "vitals_ready": "વાઇટલ્સ તૈયાર"
   },
   "reception": {
     "searchTitle": "1. દર્દી શોધ અને નોંધણી",
@@ -295,6 +296,38 @@
     "modeCard": "કાર્ડ મશીન",
     "modeUpiQr": "UPI QR",
     "modeInsurance": "વીમા રેફરન્સ"
+  },
+  "clinical": {
+    "selectVisit": "ચેક-ઇન વિઝિટ પસંદ કરો",
+    "vitalsFormTitle": "OPD વાઇટલ્સ નોંધો",
+    "bpSystolic": "BP સિસ્ટોલિક (mmHg)",
+    "bpDiastolic": "BP ડાયસ્ટોલિક (mmHg)",
+    "pulse": "પલ્સ (bpm)",
+    "temperature": "તાપમાન (°C)",
+    "spo2": "SpO2 (%)",
+    "weight": "વજન (kg)",
+    "notes": "નર્સિંગ નોંધ",
+    "saveVitals": "વાઇટલ્સ સાચવો અને તૈયાર ચિહ્નિત કરો",
+    "vitalsSaved": "વાઇટલ્સ નોંધાયા",
+    "criticalBanner": "ગંભીર વાઇટલ્સ મળ્યા — કતાર પ્રાથમિકતા વધારી અને ડોક્ટરને એલર્ટ મોકલાયો",
+    "thresholdSignOff": "ડિફોલ્ટ મર્યાદા: ક્લિનિકલ સાઇન-ઓફ જરૂરી",
+    "recentVitals": "વિઝિટના વાઇટલ્સ",
+    "dutyToggle": "ડ્યુટી સ્થિતિ",
+    "liveQueue": "મારી OPD કતાર",
+    "callNextBtn": "આગલા દર્દીને બોલાવો",
+    "visitSummary": "વિઝિટ ક્લિનિકલ સારાંશ",
+    "allergies": "એલર્જી",
+    "diagnosis": "નિદાન",
+    "clinicalNotes": "ક્લિનિકલ નોંધ",
+    "rxOrders": "પ્રિસ્ક્રિપ્શન નોંધ (અલ્પવિરામથી અલગ)",
+    "labOrders": "લેબ ટેસ્ટ (અલ્પવિરામથી અલગ)",
+    "radOrders": "રેડિયોલોજી સ્ટડી (અલ્પવિરામથી અલગ)",
+    "admitRequest": "એડમિશન વિનંતી",
+    "disposition": "ડિસ્પોઝિશન",
+    "followUpDate": "ફોલો-અપ તારીખ",
+    "saveConsult": "કન્સલ્ટેશન પૂર્ણ કરો અને ઓર્ડર મોકલો",
+    "consultSaved": "કન્સલ્ટેશન સાચવાયું અને બિલ થયું",
+    "vitals_ready": "વાઇટલ્સ તૈયાર"
   },
   "modules": {
     "reception": {

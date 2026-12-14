@@ -10,6 +10,7 @@ from app.core.events import stream_channel_to_websocket
 from app.modules.appointments.router import router as appointments_router
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
+from app.modules.clinical.router import router as clinical_router
 from app.modules.patients.router import router as patients_router
 from app.modules.scheduling.router import router as scheduling_router
 from app.modules.staff.router import router as staff_router
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     application.include_router(scheduling_router, prefix=api_prefix)
     application.include_router(appointments_router, prefix=api_prefix)
     application.include_router(billing_router, prefix=api_prefix)
+    application.include_router(clinical_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     @application.websocket("/ws/queue")

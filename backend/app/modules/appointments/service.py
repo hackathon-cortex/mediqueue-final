@@ -610,6 +610,72 @@ async def promote_visit_in_queue(
     return token
 
 
+async def mark_visit_vitals_ready(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    is_critical: bool,
+) -> None:
+    """Cross-module service called by Clinical when nurse saves vitals."""
+    visit = await db.get(Visit, visit_id)
+    if visit is None:
+        return
+    now = datetime.now(timezone.utc)
+    visit.vitals_ready_at = now
+    if visit.status in ("hold", "confirmed", "checked_in"):
+        visit.status = "vitals_ready"
+    if is_critical:
+        visit.urgency = "critical"
+
+    token = (
+        await db.execute(
+            select(QueueToken).where(
+                QueueToken.visit_id == visit_id,
+                QueueToken.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if token is not None:
+        token.status = "ready"
+        if is_critical:
+            token.urgency = "critical"
+            token.priority_rank = compute_priority_rank("critical", token.queue_type)
+        await db.flush()
+        await _publish_queue_snapshot(db, token.doctor_id, token.queue_date)
+    else:
+        await db.flush()
+
+
+async def complete_visit_consultation(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    disposition: str = "completed",
+) -> None:
+    """Cross-module service called by Clinical when doctor finishes consultation."""
+    visit = await db.get(Visit, visit_id)
+    if visit is None:
+        return
+    now = datetime.now(timezone.utc)
+    visit.status = "completed" if disposition != "admit" else "admitted"
+    visit.completed_at = now
+
+    token = (
+        await db.execute(
+            select(QueueToken).where(
+                QueueToken.visit_id == visit_id,
+                QueueToken.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if token is not None and token.status in ("waiting", "ready", "called"):
+        token.status = "completed"
+        await db.flush()
+        await _publish_queue_snapshot(db, token.doctor_id, token.queue_date)
+    else:
+        await db.flush()
+
+
 async def expire_held_appointments(db: AsyncSession) -> int:
     """Release expired 10-minute slot holds and mark held appointments/visits as expired."""
     released_visit_ids = await release_expired_slot_holds(db)

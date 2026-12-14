@@ -112,6 +112,55 @@ async def _recalculate_bill(db: AsyncSession, bill: Bill) -> None:
     await db.flush()
 
 
+async def get_visit_bill_summary(db: AsyncSession, visit_id: uuid.UUID) -> dict | None:
+    """Cross-module service returning summary dict of a visit's bill if present."""
+    bill = (
+        await db.execute(
+            select(Bill).where(Bill.visit_id == visit_id, Bill.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if bill is None:
+        return None
+    return BillRead.model_validate(bill).model_dump(mode="json")
+
+
+async def ensure_consult_charge_for_visit(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    patient_id: uuid.UUID,
+    description: str,
+    unit_price: Decimal,
+    actor_id: uuid.UUID | None,
+    actor_role: str | None,
+    ip_address: str,
+) -> BillRead:
+    """Post consultation charge once per visit if not already billed."""
+    existing = (
+        await db.execute(
+            select(BillItem).where(
+                BillItem.visit_id == visit_id,
+                BillItem.source == "consult",
+                BillItem.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        bill = await get_or_create_bill_for_visit(db, visit_id=visit_id, patient_id=patient_id)
+        return BillRead.model_validate(bill)
+    return await add_charge(
+        db,
+        visit_id=visit_id,
+        patient_id=patient_id,
+        source="consult",
+        description=description,
+        unit_price=unit_price,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        ip_address=ip_address,
+    )
+
+
 async def get_or_create_bill_for_visit(
     db: AsyncSession,
     *,

@@ -254,12 +254,20 @@ async def get_patient_history(
     )
 
     visits: list[dict[str, Any]] = []
+    vitals: list[dict[str, Any]] = []
     try:
         from app.modules.appointments.service import list_patient_visits_summary
 
         visits = await list_patient_visits_summary(db, patient.id)
     except ImportError:
         visits = []
+
+    try:
+        from app.modules.clinical.service import list_patient_vitals_summary
+
+        vitals = await list_patient_vitals_summary(db, patient.id)
+    except ImportError:
+        vitals = []
 
     await write_audit(
         db,
@@ -275,7 +283,7 @@ async def get_patient_history(
     return PatientHistoryResponse(
         patient=PatientRead.model_validate(patient),
         visits=visits,
-        vitals=[],
+        vitals=vitals,
         prescriptions=[],
         lab_reports=[],
         radiology_reports=[],

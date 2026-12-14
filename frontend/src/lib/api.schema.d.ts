@@ -868,6 +868,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/visits/{visit_id}/vitals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vitals
+         * @description Read vitals recorded for a visit.
+         */
+        get: operations["get_vitals_api_v1_visits__visit_id__vitals_get"];
+        put?: never;
+        /**
+         * Record Vitals
+         * @description Record OPD/ICU vitals (nurses only); critical ranges raise alert and bump queue priority.
+         */
+        post: operations["record_vitals_api_v1_visits__visit_id__vitals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consultations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Consultation
+         * @description Save doctor diagnosis, notes, and multiple orders; posts consultation fee to bill.
+         */
+        post: operations["create_consultation_api_v1_consultations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visit_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Visit Summary
+         * @description Return full clinical visit summary (visit, patient, vitals, consultations, bill).
+         */
+        get: operations["get_visit_summary_api_v1_visits__visit_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1284,6 +1348,93 @@ export interface components {
              * @default true
              */
             nurse_station_notified: boolean;
+        };
+        /**
+         * ConsultationCreate
+         * @description Doctor consultation submission.
+         */
+        ConsultationCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Diagnosis */
+            diagnosis: string;
+            /** Clinical Notes */
+            clinical_notes?: string | null;
+            orders?: components["schemas"]["ConsultationOrderBundle"];
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /**
+             * Disposition
+             * @default completed
+             */
+            disposition: string;
+        };
+        /**
+         * ConsultationOrderBundle
+         * @description Multiple orders placed during a single consultation.
+         */
+        ConsultationOrderBundle: {
+            /** Prescription Notes */
+            prescription_notes?: string[];
+            /** Lab Tests */
+            lab_tests?: string[];
+            /** Radiology Studies */
+            radiology_studies?: string[];
+            /**
+             * Admission Requested
+             * @default false
+             */
+            admission_requested: boolean;
+            /** Admission Bed Type */
+            admission_bed_type?: string | null;
+            /** Discharge Advice */
+            discharge_advice?: string | null;
+        };
+        /**
+         * ConsultationRead
+         * @description Saved doctor consultation schema.
+         */
+        ConsultationRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Diagnosis */
+            diagnosis: string;
+            /** Clinical Notes */
+            clinical_notes: string | null;
+            /** Orders Summary */
+            orders_summary: {
+                [key: string]: unknown;
+            };
+            /** Follow Up Date */
+            follow_up_date: string | null;
+            /** Disposition */
+            disposition: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * CounterPaymentRequest
@@ -2482,6 +2633,99 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * VisitSummaryResponse
+         * @description Complete clinical summary for a visit.
+         */
+        VisitSummaryResponse: {
+            /** Visit */
+            visit: {
+                [key: string]: unknown;
+            };
+            /** Patient */
+            patient: {
+                [key: string]: unknown;
+            };
+            /** Vitals */
+            vitals: components["schemas"]["VitalRead"][];
+            /** Consultations */
+            consultations: components["schemas"]["ConsultationRead"][];
+            /** Bill */
+            bill?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * VitalCreate
+         * @description Nurse vital signs entry.
+         */
+        VitalCreate: {
+            /** Bp Systolic */
+            bp_systolic: number;
+            /** Bp Diastolic */
+            bp_diastolic: number;
+            /** Pulse Bpm */
+            pulse_bpm: number;
+            /** Temperature C */
+            temperature_c: number | string;
+            /** Spo2 Pct */
+            spo2_pct: number;
+            /** Weight Kg */
+            weight_kg?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * VitalRead
+         * @description Recorded vitals with critical range flags.
+         */
+        VitalRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Bp Systolic */
+            bp_systolic: number;
+            /** Bp Diastolic */
+            bp_diastolic: number;
+            /** Pulse Bpm */
+            pulse_bpm: number;
+            /** Temperature C */
+            temperature_c: string;
+            /** Spo2 Pct */
+            spo2_pct: number;
+            /** Weight Kg */
+            weight_kg: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Recorded By
+             * Format: uuid
+             */
+            recorded_by: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Is Critical */
+            is_critical: boolean;
+            /** Critical Flags */
+            critical_flags: string[];
+            /** Threshold Status */
+            threshold_status: string;
         };
     };
     responses: never;
@@ -3984,6 +4228,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountingSyncLogRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vitals_api_v1_visits__visit_id__vitals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_vitals_api_v1_visits__visit_id__vitals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VitalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_consultation_api_v1_consultations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsultationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsultationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_visit_summary_api_v1_visits__visit_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitSummaryResponse"];
                 };
             };
             /** @description Validation Error */

@@ -116,7 +116,8 @@
     "refunded": "Refunded",
     "approved": "Approved",
     "modified": "Modified",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "vitals_ready": "Vitals Ready"
   },
   "reception": {
     "searchTitle": "1. Patient Lookup & Registration",
@@ -295,6 +296,38 @@
     "modeCard": "Card Terminal",
     "modeUpiQr": "UPI QR",
     "modeInsurance": "Insurance Ref"
+  },
+  "clinical": {
+    "selectVisit": "Select Checked-In Visit",
+    "vitalsFormTitle": "Record OPD Vitals",
+    "bpSystolic": "BP Systolic (mmHg)",
+    "bpDiastolic": "BP Diastolic (mmHg)",
+    "pulse": "Pulse (bpm)",
+    "temperature": "Temperature (°C)",
+    "spo2": "SpO2 (%)",
+    "weight": "Weight (kg)",
+    "notes": "Nursing Notes",
+    "saveVitals": "Save Vitals & Mark Ready",
+    "vitalsSaved": "Vitals recorded",
+    "criticalBanner": "CRITICAL VITALS DETECTED — Queue priority bumped & doctor alerted",
+    "thresholdSignOff": "Placeholder thresholds: REQUIRES CLINICAL SIGN-OFF",
+    "recentVitals": "Recorded Vitals for Visit",
+    "dutyToggle": "Duty Status",
+    "liveQueue": "My OPD Queue",
+    "callNextBtn": "Call Next Patient",
+    "visitSummary": "Visit Clinical Summary",
+    "allergies": "Allergies",
+    "diagnosis": "Diagnosis",
+    "clinicalNotes": "Clinical Notes",
+    "rxOrders": "Prescription Notes (comma-separated)",
+    "labOrders": "Lab Tests (comma-separated)",
+    "radOrders": "Radiology Studies (comma-separated)",
+    "admitRequest": "Request Admission",
+    "disposition": "Disposition",
+    "followUpDate": "Follow-up Date",
+    "saveConsult": "Complete Consultation & Post Orders",
+    "consultSaved": "Consultation saved and billed",
+    "vitals_ready": "Vitals Ready"
   },
   "modules": {
     "reception": {

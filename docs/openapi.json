@@ -2557,6 +2557,212 @@
         ]
       }
     },
+    "/api/v1/visits/{visit_id}/vitals": {
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Record Vitals",
+        "description": "Record OPD/ICU vitals (nurses only); critical ranges raise alert and bump queue priority.",
+        "operationId": "record_vitals_api_v1_visits__visit_id__vitals_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VitalCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VitalRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Get Vitals",
+        "description": "Read vitals recorded for a visit.",
+        "operationId": "get_vitals_api_v1_visits__visit_id__vitals_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VitalRead"
+                  },
+                  "title": "Response Get Vitals Api V1 Visits  Visit Id  Vitals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consultations": {
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Create Consultation",
+        "description": "Save doctor diagnosis, notes, and multiple orders; posts consultation fee to bill.",
+        "operationId": "create_consultation_api_v1_consultations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/summary": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Get Visit Summary",
+        "description": "Return full clinical visit summary (visit, patient, vitals, consultations, bill).",
+        "operationId": "get_visit_summary_api_v1_visits__visit_id__summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -3625,6 +3831,196 @@
         ],
         "title": "CheckInResponse",
         "description": "Response after marking patient arrival at check-in."
+      },
+      "ConsultationCreate": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "diagnosis": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Diagnosis"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/ConsultationOrderBundle"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "disposition": {
+            "type": "string",
+            "pattern": "^(completed|admit|follow_up|discharge)$",
+            "title": "Disposition",
+            "default": "completed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "diagnosis"
+        ],
+        "title": "ConsultationCreate",
+        "description": "Doctor consultation submission."
+      },
+      "ConsultationOrderBundle": {
+        "properties": {
+          "prescription_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prescription Notes"
+          },
+          "lab_tests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lab Tests"
+          },
+          "radiology_studies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Radiology Studies"
+          },
+          "admission_requested": {
+            "type": "boolean",
+            "title": "Admission Requested",
+            "default": false
+          },
+          "admission_bed_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admission Bed Type"
+          },
+          "discharge_advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discharge Advice"
+          }
+        },
+        "type": "object",
+        "title": "ConsultationOrderBundle",
+        "description": "Multiple orders placed during a single consultation."
+      },
+      "ConsultationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "diagnosis": {
+            "type": "string",
+            "title": "Diagnosis"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          },
+          "orders_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Orders Summary"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "doctor_id",
+          "diagnosis",
+          "clinical_notes",
+          "orders_summary",
+          "follow_up_date",
+          "disposition",
+          "created_at"
+        ],
+        "title": "ConsultationRead",
+        "description": "Saved doctor consultation schema."
       },
       "CounterPaymentRequest": {
         "properties": {
@@ -6524,6 +6920,240 @@
         ],
         "title": "VisitRead",
         "description": "Visit record schema."
+      },
+      "VisitSummaryResponse": {
+        "properties": {
+          "visit": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Visit"
+          },
+          "patient": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Patient"
+          },
+          "vitals": {
+            "items": {
+              "$ref": "#/components/schemas/VitalRead"
+            },
+            "type": "array",
+            "title": "Vitals"
+          },
+          "consultations": {
+            "items": {
+              "$ref": "#/components/schemas/ConsultationRead"
+            },
+            "type": "array",
+            "title": "Consultations"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit",
+          "patient",
+          "vitals",
+          "consultations"
+        ],
+        "title": "VisitSummaryResponse",
+        "description": "Complete clinical summary for a visit."
+      },
+      "VitalCreate": {
+        "properties": {
+          "bp_systolic": {
+            "type": "integer",
+            "maximum": 300.0,
+            "minimum": 40.0,
+            "title": "Bp Systolic"
+          },
+          "bp_diastolic": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 20.0,
+            "title": "Bp Diastolic"
+          },
+          "pulse_bpm": {
+            "type": "integer",
+            "maximum": 250.0,
+            "minimum": 20.0,
+            "title": "Pulse Bpm"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 45.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "spo2_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 40.0,
+            "title": "Spo2 Pct"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 400.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bp_systolic",
+          "bp_diastolic",
+          "pulse_bpm",
+          "temperature_c",
+          "spo2_pct"
+        ],
+        "title": "VitalCreate",
+        "description": "Nurse vital signs entry."
+      },
+      "VitalRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "bp_systolic": {
+            "type": "integer",
+            "title": "Bp Systolic"
+          },
+          "bp_diastolic": {
+            "type": "integer",
+            "title": "Bp Diastolic"
+          },
+          "pulse_bpm": {
+            "type": "integer",
+            "title": "Pulse Bpm"
+          },
+          "temperature_c": {
+            "type": "string",
+            "title": "Temperature C"
+          },
+          "spo2_pct": {
+            "type": "integer",
+            "title": "Spo2 Pct"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "recorded_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recorded By"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "is_critical": {
+            "type": "boolean",
+            "title": "Is Critical"
+          },
+          "critical_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Critical Flags"
+          },
+          "threshold_status": {
+            "type": "string",
+            "title": "Threshold Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "bp_systolic",
+          "bp_diastolic",
+          "pulse_bpm",
+          "temperature_c",
+          "spo2_pct",
+          "weight_kg",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "is_critical",
+          "critical_flags",
+          "threshold_status"
+        ],
+        "title": "VitalRead",
+        "description": "Recorded vitals with critical range flags."
       }
     },
     "securitySchemes": {

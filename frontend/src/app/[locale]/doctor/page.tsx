@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { DoctorConsole } from "@/features/clinical/DoctorConsole";
 
 export default function DoctorPage() {
-  return <ModulePlaceholder moduleKey="doctor" allowedRoles={["admin", "doctor"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "doctor"]}>
+      <DoctorConsole />
+    </AppShell>
+  );
 }

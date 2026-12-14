@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { NurseVitalsConsole } from "@/features/clinical/NurseVitalsConsole";
 
 export default function NursePage() {
-  return <ModulePlaceholder moduleKey="nurse" allowedRoles={["admin", "opd_nurse"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "opd_nurse"]}>
+      <NurseVitalsConsole />
+    </AppShell>
+  );
 }
