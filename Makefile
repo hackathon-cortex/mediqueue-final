@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate test seed openapi lint
+.PHONY: up down logs migrate test seed seed-demo openapi lint
 
 up:
 	docker compose up -d --build
@@ -17,6 +17,9 @@ test:
 
 seed:
 	docker compose exec backend python -m seed.seed_core
+
+seed-demo:
+	docker compose exec backend python -m seed.seed_demo
 
 openapi:
 	docker compose exec backend python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))" > docs/openapi.json

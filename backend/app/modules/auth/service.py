@@ -1,7 +1,9 @@
 """Auth and RBAC business logic."""
 
 import logging
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -34,6 +36,21 @@ from app.modules.auth.models import (
 from app.modules.auth.schemas import LoginRequest, OtpResponse, RoleRead, TokenResponse
 
 logger = logging.getLogger("hms.auth")
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _enforce_rate_limit(bucket_key: str, *, max_hits: int, window_seconds: int) -> None:
+    now_ts = time.monotonic()
+    q = _RATE_BUCKETS[bucket_key]
+    cutoff = now_ts - window_seconds
+    while q and q[0] < cutoff:
+        q.popleft()
+    if len(q) >= max_hits:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded; please retry later",
+        )
+    q.append(now_ts)
 
 
 def _ensure_aware_utc(dt: datetime | None) -> datetime | None:
@@ -198,7 +215,12 @@ async def send_otp(
     phone: str,
     ip_address: str,
 ) -> OtpResponse:
-    """Generate and persist a short-lived OTP challenge; log to console in dev."""
+    """Generate and persist a short-lived OTP challenge with sliding-window rate limiting."""
+    _enforce_rate_limit(
+        f"otp:{phone.strip()}",
+        max_hits=settings.OTP_RATE_LIMIT_MAX,
+        window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
+    )
     otp = generate_otp(6)
     challenge = OtpChallenge(
         phone=phone,
@@ -305,7 +327,13 @@ async def authenticate_user(
     ip_address: str,
     user_agent: str | None,
 ) -> TokenResponse:
-    """Authenticate via password, OTP, or biometric token with failed-attempt lockout."""
+    """Authenticate via password, OTP, or biometric token with rate limiting and failed-attempt lockout."""
+    rate_subject = payload.phone or payload.username or "anon"
+    _enforce_rate_limit(
+        f"login:{ip_address}:{rate_subject}",
+        max_hits=settings.LOGIN_RATE_LIMIT_MAX,
+        window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    )
     now = datetime.now(timezone.utc)
 
     if payload.mode == "otp":

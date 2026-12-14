@@ -21,5 +21,5 @@
 | M15 | ICU | Done | `456ca21` | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |
 | M16 | Staff operations | Done | `ad9a792` | Biometric attendance (device API key), rosters, ward nurse assignment, leave approvals, substitution + patient reassignment, overtime, UI |
 | M17 | Admin command centre | Done | `c021391` | `/admin/overview` live WS, 10 analytics dashboards + recharts, seasonal `Forecaster`, scheduled PDF/Excel reports, `/settings`, feedback/complaints, admin-level visibility, audit viewer |
-| M18 | Patient portal PWA | Done | committed | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |
-| M19 | Integration & release | In Progress | — | Demo seed (50 patients + full catalog), full-journey E2E test, permission matrix test, rate limiting, prod docker-compose + nginx, backup/restore scripts, README, `API_CONTRACT.md`, role guides |
+| M18 | Patient portal PWA | Done | `086c240` | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |
+| M19 | Integration & release | Done | committed | Demo seed (50 patients + full catalog), full-journey E2E test, permission matrix test, rate limiting, prod docker-compose + nginx, backup/restore scripts, README, `API_CONTRACT.md`, role guides |

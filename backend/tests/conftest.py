@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.core.config import settings
 from app.core.db import Base, get_db, set_session_factory_override
 from app.main import app
+from app.modules.auth.service import _RATE_BUCKETS
 from seed.seed_core import DEV_DEFAULT_PASSWORD, SEED_USERS, seed_core_data
 
 TEST_DB_URL = settings.TEST_DATABASE_URL or "sqlite+aiosqlite:///:memory:"
@@ -31,6 +32,7 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     )
 
     set_session_factory_override(session_factory)
+    _RATE_BUCKETS.clear()
     try:
         async with session_factory() as session:
             await seed_core_data(session)
