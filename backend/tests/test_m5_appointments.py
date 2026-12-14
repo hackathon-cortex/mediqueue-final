@@ -199,6 +199,12 @@ async def test_appointment_hold_cancel_check_in_and_priority_queue(
     assert hist.status_code == 200
     assert len(hist.json()["visits"]) >= 1
 
+    # GET /visits happy-path + permission-denied
+    assert (await client.get("/api/v1/visits", headers=housekeeping)).status_code == 403
+    visits_res = await client.get(f"/api/v1/visits?visit_code={b1['visit']['visit_code']}", headers=front_desk)
+    assert visits_res.status_code == 200
+    assert len(visits_res.json()) == 1
+
 
 @pytest.mark.asyncio
 async def test_slot_hold_timeout_expiration_releases_slot(

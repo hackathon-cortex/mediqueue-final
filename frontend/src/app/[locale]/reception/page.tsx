@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { ReceptionConsole } from "@/features/reception/ReceptionConsole";
 
 export default function ReceptionPage() {
-  return <ModulePlaceholder moduleKey="reception" allowedRoles={["admin", "front_desk"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "front_desk"]}>
+      <ReceptionConsole />
+    </AppShell>
+  );
 }

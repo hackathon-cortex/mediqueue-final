@@ -44,6 +44,9 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+  "postgres: tests requiring a live PostgreSQL instance (skipped on SQLite)",
+]
 
 [tool.ruff]
 line-length = 105

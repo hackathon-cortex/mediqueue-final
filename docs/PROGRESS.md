@@ -1,0 +1,25 @@
+# Roshan Multispeciality Hospital HMS — Build Progress
+
+| ID | Milestone | Status | Commit | Notes |
+|---|---|---|---|---|
+| M0 | Bootstrap | Done | `0701432` | Monorepo, Docker Compose, docs, rules, FastAPI + Next.js 14 skeletons |
+| M1 | Foundation | Done | `2e33d74` | Mixins, ID sequences, audit logs, 14 roles + 5 admin levels, auth/OTP/biometric/lockout, staff CRUD, core seed |
+| M2 | Frontend shell | Done | `380d21f` | Login, kiosk, auth context, route guards, sidebar, OpenAPI client, WS hook, i18n (`en`/`hi`/`gu`), shared UI |
+| M3 | Patients | Done | `dcb498b` | Phone + family suffix registration, allergies/background, search, history aggregate, self-only access |
+| M4 | Scheduling | Done | `a3cf9e6` | Doctor profiles, rosters, leaves, duty status, slot generation, covering doctor suggestion |
+| M5 | Appointments and queue | Done | `8b0d7ba` | Visits, appointments, 10-min hold + timeout job, check-in, priority queue, emergency bypass, walk-ins, `/ws/queue` |
+| U | Frontend catch-up (M3–M5) | Done | `HEAD` | Reception search/register, symptom entry, doctor/slot picker, booking + token print, check-in, live `/ws/queue` board, admin doctor/roster views |
+| M6 | Billing and payments | In Progress | — | Bills, `add_charge`, tariff/tax, discounts + approvals, sequential invoices + credit notes, Razorpay/mock + webhook, counter pay, refunds, shift closing, PDF, accounting stub |
+| M7 | Clinical | Pending | — | Vitals + critical alerts/queue bump, consultations + multi-orders, visit summary, doctor & nurse UI |
+| M8 | AI triage | Pending | — | `TriageEngine` (`en`/`hi`/`gu`), `/ai/triage`, `/triage/{id}/override`, emergency path, UI |
+| M9 | Notifications | Pending | — | Event bus templates (`en`/`hi`/`gu`), in-app, SMTP email, WhatsApp mock, Celery retries, Section 16 recipients, UI |
+| M10 | Prescriptions and pharmacy | Pending | — | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
+| M11 | Lab | Pending | — | Test catalog, orders, barcode PDF, raw entry, deterministic AI calc (`model_version`), UNVERIFIED critical alerts, lab-doctor verify/publish, UI |
+| M12 | Radiology | Pending | — | Modalities/slots, orders, arrival checks, accession IDs, S3/local storage flag, AI measurements mock, radiologist verify/publish, UI |
+| M13 | Review scheduling | Pending | — | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
+| M14 | Beds and admission | Pending | — | Bed master/state machine, `ADM-`, best-fit suggest, waiting list, monitor check-in, transfers split charges, discharge PDF, housekeeping/porter tasks, daily charge job, `/ws/beds`, UI |
+| M15 | ICU | Pending | — | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |
+| M16 | Staff operations | Pending | — | Biometric attendance (device API key), rosters, ward nurse assignment, leave approvals, substitution + patient reassignment, overtime, UI |
+| M17 | Admin command centre | Pending | — | `/admin/overview` live WS, 10 analytics dashboards + recharts, seasonal `Forecaster`, scheduled PDF/Excel reports, `/settings`, feedback/complaints, admin-level visibility, audit viewer |
+| M18 | Patient portal PWA | Pending | — | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |
+| M19 | Integration & release | Pending | — | Demo seed (50 patients + full catalog), full-journey E2E test, permission matrix test, rate limiting, prod docker-compose + nginx, backup/restore scripts, README, `API_CONTRACT.md`, role guides |

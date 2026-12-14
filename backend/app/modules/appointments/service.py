@@ -619,6 +619,30 @@ async def expire_held_appointments(db: AsyncSession) -> int:
     return expired_count
 
 
+async def list_visits(
+    db: AsyncSession,
+    *,
+    visit_code: str | None = None,
+    patient_id: uuid.UUID | None = None,
+    status_filter: str | None = None,
+    actor: CurrentUser,
+) -> list[Visit]:
+    """List visits with optional filters; patients see only their own visits."""
+    stmt = select(Visit).where(Visit.is_deleted.is_(False))
+    if actor.role == "patient":
+        if actor.patient_id is None:
+            return []
+        stmt = stmt.where(Visit.patient_id == actor.patient_id)
+    if visit_code:
+        stmt = stmt.where(Visit.visit_code == visit_code.strip().upper())
+    if patient_id is not None:
+        stmt = stmt.where(Visit.patient_id == patient_id)
+    if status_filter:
+        stmt = stmt.where(Visit.status == status_filter)
+    stmt = stmt.order_by(Visit.created_at.desc()).limit(100)
+    return list((await db.execute(stmt)).scalars().all())
+
+
 async def get_visit_dto(db: AsyncSession, visit_id: uuid.UUID) -> VisitRead:
     """Cross-module service: fetch a VisitRead DTO."""
     visit = (

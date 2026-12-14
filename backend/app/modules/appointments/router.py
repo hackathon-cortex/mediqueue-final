@@ -22,9 +22,31 @@ from app.modules.appointments.schemas import (
     CheckInResponse,
     QueueListResponse,
     QueueTokenRead,
+    VisitRead,
 )
 
 router = APIRouter(tags=["Appointments & Queue"])
+
+
+@router.get("/visits", response_model=list[VisitRead])
+async def list_visits(
+    visit_code: str | None = Query(default=None),
+    patient_id: uuid.UUID | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    current_user: CurrentUser = Depends(
+        require_any_permission("appointments:read", "appointments:read_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> list[VisitRead]:
+    """List visits filtered by visit_code, patient_id, or status."""
+    rows = await service.list_visits(
+        db,
+        visit_code=visit_code,
+        patient_id=patient_id,
+        status_filter=status_filter,
+        actor=current_user,
+    )
+    return [VisitRead.model_validate(v) for v in rows]
 
 
 @router.post(
