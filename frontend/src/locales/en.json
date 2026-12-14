@@ -2,12 +2,151 @@
   "app": {
     "title": "Roshan Multispeciality Hospital",
     "subtitle": "Hospital Management System",
-    "statusReady": "System Bootstrap Ready",
+    "statusReady": "System Operational",
     "description": "Single-branch HMS covering OPD, IPD, ICU, Lab, Radiology, Pharmacy, Billing, and Admin Command Centre.",
+    "openLogin": "Sign In",
+    "openKiosk": "Front Desk Kiosk",
     "languages": {
       "en": "English",
       "hi": "हिन्दी",
       "gu": "ગુજરાતી"
+    }
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "search": "Search...",
+    "noData": "No records found",
+    "actions": "Actions",
+    "logout": "Sign Out",
+    "menu": "Menu",
+    "close": "Close",
+    "accessDeniedTitle": "Access Restricted",
+    "accessDeniedDesc": "Your current role does not have permission to view this section.",
+    "wsConnected": "Live",
+    "wsConnecting": "Connecting",
+    "wsOffline": "Offline",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {total}",
+    "modulePlaceholderBadge": "Module Shell Ready"
+  },
+  "auth": {
+    "title": "Sign in to Roshan HMS",
+    "subtitle": "Staff password access or Patient mobile OTP login",
+    "staffTab": "Staff Login",
+    "patientTab": "Patient OTP",
+    "username": "Username / Email",
+    "usernamePlaceholder": "doctor@roshanhospital.in",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "signIn": "Sign In",
+    "phone": "Mobile Number",
+    "phonePlaceholder": "+919800000014",
+    "sendOtp": "Send OTP",
+    "otp": "6-Digit OTP",
+    "otpPlaceholder": "123456",
+    "verifyAndSignIn": "Verify & Sign In",
+    "otpSentMessage": "OTP sent. In development mode, check backend console logs.",
+    "invalidCredentials": "Invalid username or password, or account locked.",
+    "invalidOtp": "Invalid or expired OTP.",
+    "otpSendFailed": "Could not send OTP. Please check the phone number.",
+    "kioskPrompt": "Arriving at reception?",
+    "kioskLink": "Open Self-Service Kiosk"
+  },
+  "nav": {
+    "reception": "Reception & Tokens",
+    "kiosk": "Kiosk",
+    "nurse": "OPD Nursing",
+    "icu": "ICU Monitoring",
+    "doctor": "Doctor Console",
+    "pharmacy": "Pharmacy",
+    "lab": "Laboratory",
+    "radiology": "Radiology",
+    "beds": "Bed Management",
+    "housekeeping": "Housekeeping",
+    "billing": "Billing & Cashier",
+    "admin": "Admin Command",
+    "portal": "Patient Portal"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No new alerts",
+    "markAllRead": "Mark all read",
+    "sampleQueue": "Queue updates and clinical alerts appear here in real time."
+  },
+  "status": {
+    "active": "Active",
+    "pending": "Pending",
+    "completed": "Completed",
+    "critical": "Critical",
+    "urgent": "Urgent",
+    "routine": "Routine",
+    "available": "Available",
+    "reserved": "Reserved",
+    "occupied": "Occupied",
+    "cleaning": "Cleaning",
+    "maintenance": "Maintenance"
+  },
+  "modules": {
+    "reception": {
+      "title": "Front Desk & Reception",
+      "description": "Phone-based patient registration, AI triage review, appointment booking, token issue, and fee collection."
+    },
+    "kiosk": {
+      "title": "Patient Self-Service Kiosk",
+      "description": "Touch-optimized check-in, token scan, and new walk-in symptom intake.",
+      "checkInTitle": "Token Check-In",
+      "checkInDesc": "Enter your Visit ID or Token Number to notify the OPD nurse station.",
+      "registerTitle": "New Walk-In Registration",
+      "registerDesc": "Register with your mobile number to receive a token and estimated wait time.",
+      "backToLogin": "Staff & Patient Login"
+    },
+    "nurse": {
+      "title": "OPD Nursing Station",
+      "description": "Record BP, pulse, temperature, SpO2, weight, confirm triage urgency, and mark patients ready for consultation."
+    },
+    "icu": {
+      "title": "ICU & Ward Monitoring",
+      "description": "Live vitals, NEWS2 early-warning alerts, 2-minute escalation acknowledgements, medication logs, and shift handovers."
+    },
+    "doctor": {
+      "title": "Doctor Consultation Console",
+      "description": "Priority OPD queue, patient history, diagnosis notes, prescriptions, lab & radiology orders, and round lists."
+    },
+    "pharmacy": {
+      "title": "Pharmacy & Medical Store",
+      "description": "Prescription ID dispensing with FEFO batch selection, drug safety checks, stock batches, and purchase orders."
+    },
+    "lab": {
+      "title": "Laboratory",
+      "description": "Order worklists, barcode sample collection, raw value entry, AI calculations, and lab doctor verification."
+    },
+    "radiology": {
+      "title": "Radiology & Imaging",
+      "description": "Modality slot scheduling, arrival safety checks, AI-assisted measurements, and radiologist report sign-off."
+    },
+    "beds": {
+      "title": "Admission & Live Bed Board",
+      "description": "Best-fit bed suggestions, reservations, waiting list, ward transfers, and discharge flow."
+    },
+    "housekeeping": {
+      "title": "Housekeeping & Porter Tasks",
+      "description": "Priority bed cleaning after discharge and patient transport tasks."
+    },
+    "billing": {
+      "title": "Billing & Cashier",
+      "description": "Unified visit bills, discount requests, sequential invoices, UPI/card/cash payments, refunds, and shift closing."
+    },
+    "admin": {
+      "title": "Admin Command Centre",
+      "description": "Live hospital overview, 10 analytics dashboards, discount approvals, staff, tariffs, and audit trail."
+    },
+    "portal": {
+      "title": "Patient Portal",
+      "description": "Book appointments, pay fees online, track live queue position, and view verified reports, prescriptions, and invoices."
     }
   }
 }
