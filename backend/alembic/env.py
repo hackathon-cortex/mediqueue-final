@@ -3,13 +3,17 @@
 import asyncio
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from alembic import context
+from app.core.audit import AuditLog  # noqa: F401
 from app.core.config import settings
 from app.core.db import Base
+from app.core.ids import IdSequenceCounter  # noqa: F401
+from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.staff import models as staff_models  # noqa: F401
 
 config = context.config
 

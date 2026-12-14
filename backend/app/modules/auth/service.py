@@ -1,0 +1,590 @@
+"""Auth and RBAC business logic."""
+
+import logging
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import write_audit
+from app.core.config import settings
+from app.core.deps import CurrentUser
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    generate_otp,
+    hash_biometric_token,
+    hash_otp,
+    hash_password,
+    verify_biometric_token,
+    verify_password,
+)
+from app.modules.auth.models import (
+    OtpChallenge,
+    Permission,
+    RefreshToken,
+    Role,
+    RolePermission,
+    UserAccount,
+)
+from app.modules.auth.schemas import LoginRequest, OtpResponse, RoleRead, TokenResponse
+
+logger = logging.getLogger("hms.auth")
+
+
+def _ensure_aware_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+async def get_role_permissions_map(db: AsyncSession, role_id: uuid.UUID) -> list[str]:
+    """Return sorted permission codes assigned to a role."""
+    stmt = (
+        select(Permission.code)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .where(
+            RolePermission.role_id == role_id,
+            RolePermission.is_deleted.is_(False),
+            Permission.is_deleted.is_(False),
+        )
+    )
+    res = await db.execute(stmt)
+    return sorted(set(res.scalars().all()))
+
+
+async def get_active_user_context(db: AsyncSession, user_id: uuid.UUID) -> CurrentUser | None:
+    """Resolve CurrentUser context from user_id if active and not deleted."""
+    stmt = (
+        select(UserAccount, Role.name)
+        .join(Role, UserAccount.role_id == Role.id)
+        .where(
+            UserAccount.id == user_id,
+            UserAccount.is_deleted.is_(False),
+            UserAccount.is_active.is_(True),
+            Role.is_deleted.is_(False),
+        )
+    )
+    row = (await db.execute(stmt)).first()
+    if row is None:
+        return None
+    user, role_name = row
+    perms = await get_role_permissions_map(db, user.role_id)
+    return CurrentUser(
+        id=user.id,
+        username=user.username,
+        role=role_name,
+        admin_level=user.admin_level,
+        staff_id=user.staff_id,
+        patient_id=user.patient_id,
+        permissions=frozenset(perms),
+    )
+
+
+async def create_user_account(
+    db: AsyncSession,
+    *,
+    username: str,
+    role_name: str,
+    password: str | None = None,
+    phone: str | None = None,
+    email: str | None = None,
+    admin_level: str | None = None,
+    staff_id: uuid.UUID | None = None,
+    patient_id: uuid.UUID | None = None,
+    biometric_token: str | None = None,
+) -> UserAccount:
+    """Create a new UserAccount for a role. Used by staff, patient, and seed services."""
+    role = (
+        await db.execute(select(Role).where(Role.name == role_name, Role.is_deleted.is_(False)))
+    ).scalar_one_or_none()
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown role: {role_name}",
+        )
+
+    existing = (
+        await db.execute(
+            select(UserAccount).where(
+                UserAccount.username == username,
+                UserAccount.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username already exists",
+        )
+
+    user = UserAccount(
+        username=username,
+        phone=phone,
+        email=email,
+        password_hash=hash_password(password) if password else None,
+        biometric_token_hash=hash_biometric_token(biometric_token) if biometric_token else None,
+        role_id=role.id,
+        admin_level=admin_level,
+        staff_id=staff_id,
+        patient_id=patient_id,
+        is_active=True,
+    )
+    db.add(user)
+    await db.flush()
+    return user
+
+
+async def link_user_patient_id(db: AsyncSession, phone: str, patient_id: uuid.UUID) -> uuid.UUID | None:
+    """Ensure a patient user account exists or link patient_id to an existing account by phone."""
+    user = (
+        await db.execute(
+            select(UserAccount).where(
+                UserAccount.phone == phone,
+                UserAccount.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if user is not None:
+        if user.patient_id is None:
+            user.patient_id = patient_id
+            await db.flush()
+        return user.id
+    return None
+
+
+async def _issue_tokens(
+    db: AsyncSession,
+    *,
+    user: UserAccount,
+    role_name: str,
+    permissions: list[str],
+) -> TokenResponse:
+    access_token = create_access_token(
+        user_id=user.id,
+        role=role_name,
+        admin_level=user.admin_level,
+    )
+    refresh_token, jti, expires_at = create_refresh_token(user_id=user.id)
+    db.add(RefreshToken(user_id=user.id, token_jti=jti, expires_at=expires_at))
+    user.last_login_at = datetime.now(timezone.utc)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    await db.flush()
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user_id=user.id,
+        username=user.username,
+        role=role_name,
+        admin_level=user.admin_level,
+        staff_id=user.staff_id,
+        patient_id=user.patient_id,
+        permissions=permissions,
+    )
+
+
+async def send_otp(
+    db: AsyncSession,
+    *,
+    phone: str,
+    ip_address: str,
+) -> OtpResponse:
+    """Generate and persist a short-lived OTP challenge; log to console in dev."""
+    otp = generate_otp(6)
+    challenge = OtpChallenge(
+        phone=phone,
+        otp_hash=hash_otp(phone, otp),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+    db.add(challenge)
+    await db.flush()
+
+    if settings.APP_ENV == "development":
+        logger.warning("[DEV OTP] phone=%s otp=%s", phone, otp)
+        print(f"[DEV OTP] phone={phone} otp={otp}", flush=True)
+
+    await write_audit(
+        db,
+        user_id=None,
+        user_role=None,
+        action="otp_sent",
+        entity_type="otp_challenge",
+        entity_id=challenge.id,
+        after={"phone": phone},
+        ip_address=ip_address,
+    )
+    await db.commit()
+    return OtpResponse(status="otp_sent", phone=phone, verified=False)
+
+
+async def verify_otp_challenge(
+    db: AsyncSession,
+    *,
+    phone: str,
+    otp: str,
+    ip_address: str,
+    issue_tokens_if_user_exists: bool = True,
+) -> OtpResponse:
+    """Verify the latest unverified OTP challenge for a phone number."""
+    stmt = (
+        select(OtpChallenge)
+        .where(
+            OtpChallenge.phone == phone,
+            OtpChallenge.is_deleted.is_(False),
+            OtpChallenge.verified_at.is_(None),
+        )
+        .order_by(OtpChallenge.created_at.desc())
+        .limit(1)
+    )
+    challenge = (await db.execute(stmt)).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+
+    if challenge is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active OTP challenge")
+
+    expires_at = _ensure_aware_utc(challenge.expires_at)
+    if expires_at is not None and expires_at < now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OTP expired")
+
+    if challenge.attempts >= 5:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="OTP attempts exceeded")
+
+    if challenge.otp_hash != hash_otp(phone, otp):
+        challenge.attempts += 1
+        await db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid OTP")
+
+    challenge.verified_at = now
+    await db.flush()
+
+    tokens: TokenResponse | None = None
+    if issue_tokens_if_user_exists:
+        user_row = (
+            await db.execute(
+                select(UserAccount, Role.name)
+                .join(Role, UserAccount.role_id == Role.id)
+                .where(
+                    UserAccount.phone == phone,
+                    UserAccount.is_deleted.is_(False),
+                    UserAccount.is_active.is_(True),
+                )
+            )
+        ).first()
+        if user_row is not None:
+            user, role_name = user_row
+            perms = await get_role_permissions_map(db, user.role_id)
+            tokens = await _issue_tokens(db, user=user, role_name=role_name, permissions=perms)
+
+    await write_audit(
+        db,
+        user_id=tokens.user_id if tokens else None,
+        user_role=tokens.role if tokens else None,
+        action="otp_verified",
+        entity_type="otp_challenge",
+        entity_id=challenge.id,
+        after={"phone": phone, "user_linked": tokens is not None},
+        ip_address=ip_address,
+    )
+    await db.commit()
+    return OtpResponse(status="verified", phone=phone, verified=True, tokens=tokens)
+
+
+async def authenticate_user(
+    db: AsyncSession,
+    *,
+    payload: LoginRequest,
+    ip_address: str,
+    user_agent: str | None,
+) -> TokenResponse:
+    """Authenticate via password, OTP, or biometric token with failed-attempt lockout."""
+    now = datetime.now(timezone.utc)
+
+    if payload.mode == "otp":
+        if not payload.phone or not payload.otp:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Phone and OTP are required",
+            )
+        otp_res = await verify_otp_challenge(
+            db,
+            phone=payload.phone,
+            otp=payload.otp,
+            ip_address=ip_address,
+            issue_tokens_if_user_exists=True,
+        )
+        if otp_res.tokens is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No user account linked to this phone number",
+            )
+        return otp_res.tokens
+
+    if not payload.username:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username is required",
+        )
+
+    stmt = (
+        select(UserAccount, Role.name)
+        .join(Role, UserAccount.role_id == Role.id)
+        .where(
+            UserAccount.username == payload.username,
+            UserAccount.is_deleted.is_(False),
+        )
+    )
+    row = (await db.execute(stmt)).first()
+    if row is None:
+        await write_audit(
+            db,
+            user_id=None,
+            user_role=None,
+            action="login_failed",
+            entity_type="user_account",
+            entity_id=payload.username,
+            after={"reason": "unknown_user"},
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+
+    user, role_name = row
+
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
+
+    locked_until = _ensure_aware_utc(user.locked_until)
+    if locked_until is not None and locked_until > now:
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail="Account temporarily locked due to failed login attempts",
+        )
+
+    authenticated = False
+    if payload.mode == "password":
+        authenticated = bool(
+            payload.password and user.password_hash and verify_password(payload.password, user.password_hash)
+        )
+    elif payload.mode == "biometric":
+        authenticated = bool(
+            payload.biometric_token
+            and verify_biometric_token(payload.biometric_token, user.biometric_token_hash)
+        )
+
+    if not authenticated:
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= settings.LOGIN_MAX_ATTEMPTS:
+            user.locked_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+        await write_audit(
+            db,
+            user_id=user.id,
+            user_role=role_name,
+            action="login_failed",
+            entity_type="user_account",
+            entity_id=user.id,
+            after={
+                "mode": payload.mode,
+                "failed_attempts": user.failed_login_attempts,
+                "locked": user.locked_until is not None,
+            },
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await db.commit()
+        if user.locked_until is not None and user.locked_until > now:
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="Account locked after maximum failed login attempts",
+            )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+
+    perms = await get_role_permissions_map(db, user.role_id)
+    tokens = await _issue_tokens(db, user=user, role_name=role_name, permissions=perms)
+    await write_audit(
+        db,
+        user_id=user.id,
+        user_role=role_name,
+        action="login",
+        entity_type="user_account",
+        entity_id=user.id,
+        after={"mode": payload.mode},
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    await db.commit()
+    return tokens
+
+
+async def refresh_access_token(
+    db: AsyncSession,
+    *,
+    refresh_token_str: str,
+    ip_address: str,
+) -> TokenResponse:
+    """Validate and rotate a refresh token."""
+    try:
+        payload = decode_token(refresh_token_str)
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        ) from exc
+
+    if payload.get("type") != "refresh" or not payload.get("jti") or not payload.get("sub"):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    jti = payload["jti"]
+    stored = (
+        await db.execute(
+            select(RefreshToken).where(
+                RefreshToken.token_jti == jti,
+                RefreshToken.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if stored is None or stored.revoked_at is not None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token revoked")
+
+    expires_at = _ensure_aware_utc(stored.expires_at)
+    if expires_at is not None and expires_at < now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired")
+
+    user_row = (
+        await db.execute(
+            select(UserAccount, Role.name)
+            .join(Role, UserAccount.role_id == Role.id)
+            .where(
+                UserAccount.id == stored.user_id,
+                UserAccount.is_deleted.is_(False),
+                UserAccount.is_active.is_(True),
+            )
+        )
+    ).first()
+    if user_row is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive")
+
+    user, role_name = user_row
+    stored.revoked_at = now
+    perms = await get_role_permissions_map(db, user.role_id)
+    tokens = await _issue_tokens(db, user=user, role_name=role_name, permissions=perms)
+    await write_audit(
+        db,
+        user_id=user.id,
+        user_role=role_name,
+        action="token_refresh",
+        entity_type="user_account",
+        entity_id=user.id,
+        ip_address=ip_address,
+    )
+    await db.commit()
+    return tokens
+
+
+async def list_roles_with_permissions(db: AsyncSession) -> list[RoleRead]:
+    """Return all active roles and their permission codes."""
+    roles = (
+        await db.execute(select(Role).where(Role.is_deleted.is_(False)).order_by(Role.name))
+    ).scalars().all()
+    result: list[RoleRead] = []
+    for role in roles:
+        perms = await get_role_permissions_map(db, role.id)
+        result.append(
+            RoleRead(
+                id=role.id,
+                name=role.name,
+                description=role.description,
+                is_system=role.is_system,
+                permissions=perms,
+            )
+        )
+    return result
+
+
+async def update_role_permissions(
+    db: AsyncSession,
+    *,
+    role_id: uuid.UUID,
+    permission_codes: list[str],
+    actor: CurrentUser,
+    ip_address: str,
+) -> RoleRead:
+    """Replace the permission set on a role and record an audit entry."""
+    role = (
+        await db.execute(select(Role).where(Role.id == role_id, Role.is_deleted.is_(False)))
+    ).scalar_one_or_none()
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+
+    before_perms = await get_role_permissions_map(db, role.id)
+
+    perms = (
+        await db.execute(
+            select(Permission).where(
+                Permission.code.in_(permission_codes),
+                Permission.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    found_codes = {p.code for p in perms}
+    unknown = sorted(set(permission_codes) - found_codes)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown permission codes: {', '.join(unknown)}",
+        )
+
+    now = datetime.now(timezone.utc)
+    all_links = (
+        await db.execute(
+            select(RolePermission).where(RolePermission.role_id == role.id)
+        )
+    ).scalars().all()
+    link_by_perm = {link.permission_id: link for link in all_links}
+    desired_perm_ids = {perm.id for perm in perms}
+
+    for link in all_links:
+        if link.permission_id not in desired_perm_ids and not link.is_deleted:
+            link.is_deleted = True
+            link.deleted_at = now
+            link.deleted_by = actor.id
+        elif link.permission_id in desired_perm_ids and link.is_deleted:
+            link.is_deleted = False
+            link.deleted_at = None
+            link.deleted_by = None
+
+    for perm in perms:
+        if perm.id not in link_by_perm:
+            db.add(RolePermission(role_id=role.id, permission_id=perm.id))
+
+    await db.flush()
+    after_perms = sorted(found_codes)
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="update",
+        entity_type="role_permissions",
+        entity_id=role.id,
+        before={"permissions": before_perms},
+        after={"permissions": after_perms},
+        ip_address=ip_address,
+    )
+    await db.commit()
+    return RoleRead(
+        id=role.id,
+        name=role.name,
+        description=role.description,
+        is_system=role.is_system,
+        permissions=after_perms,
+    )

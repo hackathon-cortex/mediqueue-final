@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     LOGIN_MAX_ATTEMPTS: int = 5
     LOGIN_LOCKOUT_MINUTES: int = 15
+    BCRYPT_ROUNDS: int = 12
 
     DATABASE_URL: str = "postgresql+asyncpg://hms_user:hms_password@localhost:5432/hms_db"
     TEST_DATABASE_URL: str = ""

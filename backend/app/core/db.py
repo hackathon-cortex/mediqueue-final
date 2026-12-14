@@ -1,15 +1,68 @@
-"""Async SQLAlchemy engine, session factory, and declarative base."""
+"""Async SQLAlchemy engine, session factory, declarative base, and common model mixins."""
 
+import uuid
 from collections.abc import AsyncGenerator
+from datetime import datetime, timezone
 
+from sqlalchemy import Boolean, DateTime, Uuid
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.config import settings
 
 
+def utc_now() -> datetime:
+    """Return current UTC timezone-aware datetime."""
+    return datetime.now(timezone.utc)
+
+
 class Base(DeclarativeBase):
     """Base declarative class for all HMS ORM models."""
+
+
+class UUIDMixin:
+    """Primary key UUIDv4 mixin."""
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+
+class TimestampMixin:
+    """UTC created_at and updated_at timestamp mixin."""
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False,
+    )
+
+
+class SoftDeleteMixin:
+    """Soft-delete mixin. Hard deletes are prohibited across all domain models."""
+
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+
+
+class BaseModelMixin(UUIDMixin, TimestampMixin, SoftDeleteMixin):
+    """Standard mixin combining UUID PK, UTC timestamps, and soft delete."""
+
+
+class ClinicalRecordMixin:
+    """Mixin ensuring every clinical entity carries patient_id and visit_id."""
+
+    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
 
 
 engine = create_async_engine(

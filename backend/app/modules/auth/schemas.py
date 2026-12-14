@@ -1,0 +1,95 @@
+"""Pydantic schemas for authentication, OTP, and RBAC."""
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class LoginRequest(BaseModel):
+    """Login request supporting password, patient OTP, or biometric token."""
+
+    mode: Literal["password", "otp", "biometric"] = "password"
+    username: str | None = Field(default=None, max_length=120)
+    password: str | None = Field(default=None, max_length=128)
+    phone: str | None = Field(default=None, max_length=32)
+    otp: str | None = Field(default=None, max_length=12)
+    biometric_token: str | None = Field(default=None, max_length=256)
+
+
+class TokenResponse(BaseModel):
+    """Access and refresh JWT pair with user metadata."""
+
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user_id: uuid.UUID
+    username: str
+    role: str
+    admin_level: str | None = None
+    staff_id: uuid.UUID | None = None
+    patient_id: uuid.UUID | None = None
+    permissions: list[str]
+
+
+class RefreshRequest(BaseModel):
+    """Refresh token rotation request."""
+
+    refresh_token: str
+
+
+class OtpRequest(BaseModel):
+    """Send or verify patient OTP."""
+
+    action: Literal["send", "verify"]
+    phone: str = Field(min_length=6, max_length=32)
+    otp: str | None = Field(default=None, max_length=12)
+
+
+class OtpResponse(BaseModel):
+    """OTP operation response."""
+
+    status: str
+    phone: str
+    verified: bool = False
+    tokens: TokenResponse | None = None
+
+
+class UserMeResponse(BaseModel):
+    """Authenticated current user details."""
+
+    id: uuid.UUID
+    username: str
+    role: str
+    admin_level: str | None = None
+    staff_id: uuid.UUID | None = None
+    patient_id: uuid.UUID | None = None
+    permissions: list[str]
+
+
+class PermissionRead(BaseModel):
+    """Permission code schema."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    module: str
+    description: str
+
+
+class RoleRead(BaseModel):
+    """Role with assigned permission codes."""
+
+    id: uuid.UUID
+    name: str
+    description: str
+    is_system: bool
+    permissions: list[str]
+
+
+class RolePermissionsUpdate(BaseModel):
+    """Update permission codes assigned to a role."""
+
+    permissions: list[str]

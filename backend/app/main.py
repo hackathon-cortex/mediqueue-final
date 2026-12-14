@@ -3,7 +3,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.audit import build_audit_router
 from app.core.config import settings
+from app.core.deps import require_permission
+from app.modules.auth.router import router as auth_router
+from app.modules.staff.router import router as staff_router
 
 
 def create_app() -> FastAPI:
@@ -32,6 +36,11 @@ def create_app() -> FastAPI:
             "service": "roshan-hms-backend",
             "environment": settings.APP_ENV,
         }
+
+    api_prefix = settings.API_V1_PREFIX
+    application.include_router(auth_router, prefix=api_prefix)
+    application.include_router(staff_router, prefix=api_prefix)
+    application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     return application
 
