@@ -3157,6 +3157,868 @@
         ]
       }
     },
+    "/api/v1/prescriptions": {
+      "post": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "summary": "Create Prescription",
+        "description": "Create a prescription (doctors only) with automatic allergy/interaction/dose safety checks.",
+        "operationId": "create_prescription_api_v1_prescriptions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescriptionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "summary": "List Prescriptions",
+        "description": "List prescriptions (patients see only their own).",
+        "operationId": "list_prescriptions_api_v1_prescriptions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "visit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "prescription_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prescription Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrescriptionRead"
+                  },
+                  "title": "Response List Prescriptions Api V1 Prescriptions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{prescription_id}/revise": {
+      "post": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "summary": "Revise Prescription",
+        "description": "Create a revised version of an existing prescription.",
+        "operationId": "revise_prescription_api_v1_prescriptions__prescription_id__revise_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prescription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prescription Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescriptionReviseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{prescription_id}/items/{item_id}/approve-substitute": {
+      "post": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "summary": "Approve Substitute",
+        "description": "Doctor approves a pharmacist-proposed medicine substitute.",
+        "operationId": "approve_substitute_api_v1_prescriptions__prescription_id__items__item_id__approve_substitute_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prescription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prescription Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pharmacy/worklist": {
+      "get": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Pharmacy Worklist",
+        "description": "List pending and partially dispensed prescriptions searchable by Rx ID, Patient ID, or QR.",
+        "operationId": "pharmacy_worklist_api_v1_pharmacy_worklist_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrescriptionRead"
+                  },
+                  "title": "Response Pharmacy Worklist Api V1 Pharmacy Worklist Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{prescription_id}/dispense": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Dispense Prescription",
+        "description": "Dispense medicines FEFO inside a transaction, deduct batches, and post to Bill.",
+        "operationId": "dispense_prescription_api_v1_prescriptions__prescription_id__dispense_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prescription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prescription Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispenseResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/stock": {
+      "get": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Get Stock",
+        "description": "Return medicine stock, active FEFO batches, low-stock and near-expiry flags.",
+        "operationId": "get_stock_api_v1_inventory_stock_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MedicineStockSummary"
+                  },
+                  "title": "Response Get Stock Api V1 Inventory Stock Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/medicines": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Upsert Medicine",
+        "description": "Create or update a medicine in the catalog.",
+        "operationId": "upsert_medicine_api_v1_inventory_medicines_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicineRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inventory/purchase-orders": {
+      "get": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "List Pos",
+        "description": "List pharmacy purchase orders.",
+        "operationId": "list_pos_api_v1_inventory_purchase_orders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseOrderRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Pos Api V1 Inventory Purchase Orders Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Create Po",
+        "description": "Create a pharmacy purchase order.",
+        "operationId": "create_po_api_v1_inventory_purchase_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{po_id}/receive": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Receive Po",
+        "description": "Receive goods against a purchase order and add stock batches.",
+        "operationId": "receive_po_api_v1_inventory_purchase_orders__po_id__receive_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "po_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Po Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderReceiveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/returns": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Stock Return",
+        "description": "Return stock to a batch with reason.",
+        "operationId": "stock_return_api_v1_inventory_returns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockBatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inventory/write-offs": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Stock Write Off",
+        "description": "Write off damaged/expired stock with mandatory reason.",
+        "operationId": "stock_write_off_api_v1_inventory_write_offs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockBatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pharmacy/walk-in-sales": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Walk In Sale",
+        "description": "Process a counter walk-in sale without a prescription.",
+        "operationId": "walk_in_sale_api_v1_pharmacy_walk_in_sales_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInSaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkInSaleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pharmacy/ward-orders": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Create Ward Order",
+        "description": "Doctor creates an inpatient ward/ICU medication order.",
+        "operationId": "create_ward_order_api_v1_pharmacy_ward_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WardMedicationOrderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardMedicationOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pharmacy/ward-orders/{order_id}/dose": {
+      "post": {
+        "tags": [
+          "Pharmacy & Inventory"
+        ],
+        "summary": "Log Ward Dose",
+        "description": "Nurse logs a ward/ICU medication dose (deducts FEFO stock & posts to Bill).",
+        "operationId": "log_ward_dose_api_v1_pharmacy_ward_orders__order_id__dose_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WardDoseLogCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardDoseLogRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -4749,6 +5611,103 @@
         "title": "DiscountRequestRead",
         "description": "Discount request schema."
       },
+      "DispenseLineRequest": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Quantity",
+            "default": 0
+          },
+          "propose_substitute": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propose Substitute"
+          },
+          "mark_outside_purchase": {
+            "type": "boolean",
+            "title": "Mark Outside Purchase",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id"
+        ],
+        "title": "DispenseLineRequest",
+        "description": "Dispense decision for one prescription line item."
+      },
+      "DispenseRequest": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DispenseLineRequest"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "DispenseRequest",
+        "description": "Pharmacist dispensing payload."
+      },
+      "DispenseResult": {
+        "properties": {
+          "prescription_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prescription Id"
+          },
+          "prescription_status": {
+            "type": "string",
+            "title": "Prescription Status"
+          },
+          "batches_deducted": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Batches Deducted"
+          },
+          "billed_amount": {
+            "type": "string",
+            "title": "Billed Amount"
+          },
+          "alerts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prescription_id",
+          "prescription_status",
+          "batches_deducted",
+          "billed_amount"
+        ],
+        "title": "DispenseResult",
+        "description": "Result after FEFO dispensing."
+      },
       "DoctorLeaveCreate": {
         "properties": {
           "start_date": {
@@ -5420,6 +6379,208 @@
         "type": "object",
         "title": "LoginRequest",
         "description": "Login request supporting password, patient OTP, or biometric token."
+      },
+      "MedicineCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "generic_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Generic Name"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^(tablet|capsule|syrup|injection|implant|consumable)$",
+            "title": "Category",
+            "default": "tablet"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "default": "5.00"
+          },
+          "reorder_level": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reorder Level",
+            "default": 20
+          },
+          "max_daily_dose_mg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Daily Dose Mg"
+          },
+          "allergen_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allergen Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "generic_name",
+          "unit_price"
+        ],
+        "title": "MedicineCreate",
+        "description": "Create or update a medicine catalog entry."
+      },
+      "MedicineRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "generic_name": {
+            "type": "string",
+            "title": "Generic Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "unit_price": {
+            "type": "string",
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "reorder_level": {
+            "type": "integer",
+            "title": "Reorder Level"
+          },
+          "max_daily_dose_mg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Daily Dose Mg"
+          },
+          "allergen_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allergen Tags"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "generic_name",
+          "category",
+          "unit_price",
+          "tax_percent",
+          "reorder_level",
+          "max_daily_dose_mg",
+          "allergen_tags",
+          "is_active"
+        ],
+        "title": "MedicineRead",
+        "description": "Medicine catalog schema."
+      },
+      "MedicineStockSummary": {
+        "properties": {
+          "medicine": {
+            "$ref": "#/components/schemas/MedicineRead"
+          },
+          "total_available": {
+            "type": "integer",
+            "title": "Total Available"
+          },
+          "low_stock": {
+            "type": "boolean",
+            "title": "Low Stock"
+          },
+          "near_expiry_batches": {
+            "items": {
+              "$ref": "#/components/schemas/StockBatchRead"
+            },
+            "type": "array",
+            "title": "Near Expiry Batches"
+          },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/StockBatchRead"
+            },
+            "type": "array",
+            "title": "Batches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medicine",
+          "total_available",
+          "low_stock",
+          "near_expiry_batches",
+          "batches"
+        ],
+        "title": "MedicineStockSummary",
+        "description": "Stock summary per medicine with batches and low-stock / near-expiry flags."
       },
       "NotificationMessageRead": {
         "properties": {
@@ -6460,6 +7621,563 @@
         "title": "PaymentTransactionRead",
         "description": "Payment transaction record (no card numbers stored)."
       },
+      "PrescriptionCreate": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PrescriptionItemCreate"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "items"
+        ],
+        "title": "PrescriptionCreate",
+        "description": "Create a versioned prescription."
+      },
+      "PrescriptionItemCreate": {
+        "properties": {
+          "medicine_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medicine Id"
+          },
+          "medicine_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Medicine Name"
+          },
+          "generic_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generic Name"
+          },
+          "dose": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Dose"
+          },
+          "daily_dose_mg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Dose Mg"
+          },
+          "frequency": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Frequency"
+          },
+          "duration_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Duration Days",
+            "default": 5
+          },
+          "quantity_prescribed": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Quantity Prescribed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medicine_name",
+          "dose",
+          "frequency",
+          "quantity_prescribed"
+        ],
+        "title": "PrescriptionItemCreate",
+        "description": "Medicine line item in a new or revised prescription."
+      },
+      "PrescriptionItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prescription_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prescription Id"
+          },
+          "medicine_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medicine Id"
+          },
+          "medicine_name": {
+            "type": "string",
+            "title": "Medicine Name"
+          },
+          "generic_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generic Name"
+          },
+          "dose": {
+            "type": "string",
+            "title": "Dose"
+          },
+          "daily_dose_mg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Dose Mg"
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency"
+          },
+          "duration_days": {
+            "type": "integer",
+            "title": "Duration Days"
+          },
+          "quantity_prescribed": {
+            "type": "integer",
+            "title": "Quantity Prescribed"
+          },
+          "quantity_dispensed": {
+            "type": "integer",
+            "title": "Quantity Dispensed"
+          },
+          "substitute_proposed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Proposed"
+          },
+          "substitute_approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Approved By"
+          },
+          "outside_purchase": {
+            "type": "boolean",
+            "title": "Outside Purchase"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prescription_id",
+          "medicine_id",
+          "medicine_name",
+          "generic_name",
+          "dose",
+          "daily_dose_mg",
+          "frequency",
+          "duration_days",
+          "quantity_prescribed",
+          "quantity_dispensed",
+          "substitute_proposed",
+          "substitute_approved_by",
+          "outside_purchase"
+        ],
+        "title": "PrescriptionItemRead",
+        "description": "Prescription line item DTO."
+      },
+      "PrescriptionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prescription_code": {
+            "type": "string",
+            "title": "Prescription Code"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "patient_code": {
+            "type": "string",
+            "title": "Patient Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "parent_prescription_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Prescription Id"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "qr_payload": {
+            "type": "string",
+            "title": "Qr Payload"
+          },
+          "safety_warnings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Safety Warnings"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PrescriptionItemRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prescription_code",
+          "patient_id",
+          "patient_code",
+          "visit_id",
+          "version",
+          "parent_prescription_id",
+          "doctor_id",
+          "status",
+          "notes",
+          "qr_payload",
+          "safety_warnings",
+          "created_at"
+        ],
+        "title": "PrescriptionRead",
+        "description": "Prescription DTO with line items and safety check warnings."
+      },
+      "PrescriptionReviseRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PrescriptionItemCreate"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PrescriptionReviseRequest",
+        "description": "Create a new version of an existing prescription."
+      },
+      "PurchaseOrderCreate": {
+        "properties": {
+          "supplier_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Supplier Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderItemInput"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_name",
+          "items"
+        ],
+        "title": "PurchaseOrderCreate",
+        "description": "Create a pharmacy purchase order."
+      },
+      "PurchaseOrderItemInput": {
+        "properties": {
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medicine_id",
+          "quantity",
+          "unit_cost"
+        ],
+        "title": "PurchaseOrderItemInput",
+        "description": "Line item in a purchase order."
+      },
+      "PurchaseOrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "po_number": {
+            "type": "string",
+            "title": "Po Number"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "items_json": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items Json"
+          },
+          "ordered_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ordered By"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "po_number",
+          "supplier_name",
+          "status",
+          "items_json",
+          "ordered_by",
+          "received_at",
+          "created_at"
+        ],
+        "title": "PurchaseOrderRead",
+        "description": "Purchase order DTO."
+      },
+      "PurchaseOrderReceiveItem": {
+        "properties": {
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "batch_number": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Batch Number"
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry Date"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          },
+          "cost_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cost Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medicine_id",
+          "batch_number",
+          "expiry_date",
+          "quantity",
+          "cost_price"
+        ],
+        "title": "PurchaseOrderReceiveItem",
+        "description": "Goods received line item creating a batch."
+      },
+      "PurchaseOrderReceiveRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderReceiveItem"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PurchaseOrderReceiveRequest",
+        "description": "Goods received entry against a purchase order."
+      },
       "QueueListResponse": {
         "properties": {
           "doctor_id": {
@@ -7217,6 +8935,81 @@
         "type": "object",
         "title": "StaffUpdate",
         "description": "Update mutable fields on a staff record."
+      },
+      "StockAdjustmentRequest": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "quantity",
+          "reason"
+        ],
+        "title": "StockAdjustmentRequest",
+        "description": "Stock return or write-off request."
+      },
+      "StockBatchRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "batch_number": {
+            "type": "string",
+            "title": "Batch Number"
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry Date"
+          },
+          "quantity_available": {
+            "type": "integer",
+            "title": "Quantity Available"
+          },
+          "cost_price": {
+            "type": "string",
+            "title": "Cost Price"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "medicine_id",
+          "batch_number",
+          "expiry_date",
+          "quantity_available",
+          "cost_price",
+          "supplier_name"
+        ],
+        "title": "StockBatchRead",
+        "description": "Batch inventory schema."
       },
       "TariffItemCreate": {
         "properties": {
@@ -8190,6 +9983,303 @@
         ],
         "title": "VitalRead",
         "description": "Recorded vitals with critical range flags."
+      },
+      "WalkInSaleItem": {
+        "properties": {
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medicine_id",
+          "quantity"
+        ],
+        "title": "WalkInSaleItem",
+        "description": "Walk-in OTC counter sale line."
+      },
+      "WalkInSaleRequest": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WalkInSaleItem"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          },
+          "payment_mode": {
+            "type": "string",
+            "pattern": "^(cash|card|upi_qr)$",
+            "title": "Payment Mode",
+            "default": "cash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "WalkInSaleRequest",
+        "description": "Walk-in sale without a prescription."
+      },
+      "WalkInSaleResponse": {
+        "properties": {
+          "sale_reference": {
+            "type": "string",
+            "title": "Sale Reference"
+          },
+          "total_amount": {
+            "type": "string",
+            "title": "Total Amount"
+          },
+          "batches_deducted": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Batches Deducted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sale_reference",
+          "total_amount",
+          "batches_deducted"
+        ],
+        "title": "WalkInSaleResponse",
+        "description": "Walk-in sale receipt summary."
+      },
+      "WardDoseLogCreate": {
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity",
+            "default": 1
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "WardDoseLogCreate",
+        "description": "Nurse medication dose administration entry."
+      },
+      "WardDoseLogRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "ward_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ward Order Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "administered_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Administered By"
+          },
+          "administered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Administered At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ward_order_id",
+          "patient_id",
+          "visit_id",
+          "medicine_id",
+          "quantity",
+          "administered_by",
+          "administered_at",
+          "notes"
+        ],
+        "title": "WardDoseLogRead",
+        "description": "Ward dose log DTO."
+      },
+      "WardMedicationOrderCreate": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "bed_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed Id"
+          },
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "dose": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Dose"
+          },
+          "frequency": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Frequency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "medicine_id",
+          "dose",
+          "frequency"
+        ],
+        "title": "WardMedicationOrderCreate",
+        "description": "Doctor inpatient medication order."
+      },
+      "WardMedicationOrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "bed_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed Id"
+          },
+          "medicine_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Medicine Id"
+          },
+          "medicine_name": {
+            "type": "string",
+            "title": "Medicine Name"
+          },
+          "dose": {
+            "type": "string",
+            "title": "Dose"
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency"
+          },
+          "ordered_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ordered By"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "bed_id",
+          "medicine_id",
+          "medicine_name",
+          "dose",
+          "frequency",
+          "ordered_by",
+          "status"
+        ],
+        "title": "WardMedicationOrderRead",
+        "description": "Ward medication order DTO."
       },
       "WhatsAppNotifyRequest": {
         "properties": {

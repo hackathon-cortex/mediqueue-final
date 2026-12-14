@@ -1076,6 +1076,294 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Prescriptions
+         * @description List prescriptions (patients see only their own).
+         */
+        get: operations["list_prescriptions_api_v1_prescriptions_get"];
+        put?: never;
+        /**
+         * Create Prescription
+         * @description Create a prescription (doctors only) with automatic allergy/interaction/dose safety checks.
+         */
+        post: operations["create_prescription_api_v1_prescriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{prescription_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise Prescription
+         * @description Create a revised version of an existing prescription.
+         */
+        post: operations["revise_prescription_api_v1_prescriptions__prescription_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{prescription_id}/items/{item_id}/approve-substitute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Substitute
+         * @description Doctor approves a pharmacist-proposed medicine substitute.
+         */
+        post: operations["approve_substitute_api_v1_prescriptions__prescription_id__items__item_id__approve_substitute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pharmacy/worklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pharmacy Worklist
+         * @description List pending and partially dispensed prescriptions searchable by Rx ID, Patient ID, or QR.
+         */
+        get: operations["pharmacy_worklist_api_v1_pharmacy_worklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{prescription_id}/dispense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispense Prescription
+         * @description Dispense medicines FEFO inside a transaction, deduct batches, and post to Bill.
+         */
+        post: operations["dispense_prescription_api_v1_prescriptions__prescription_id__dispense_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock
+         * @description Return medicine stock, active FEFO batches, low-stock and near-expiry flags.
+         */
+        get: operations["get_stock_api_v1_inventory_stock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert Medicine
+         * @description Create or update a medicine in the catalog.
+         */
+        post: operations["upsert_medicine_api_v1_inventory_medicines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pos
+         * @description List pharmacy purchase orders.
+         */
+        get: operations["list_pos_api_v1_inventory_purchase_orders_get"];
+        put?: never;
+        /**
+         * Create Po
+         * @description Create a pharmacy purchase order.
+         */
+        post: operations["create_po_api_v1_inventory_purchase_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/purchase-orders/{po_id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Po
+         * @description Receive goods against a purchase order and add stock batches.
+         */
+        post: operations["receive_po_api_v1_inventory_purchase_orders__po_id__receive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stock Return
+         * @description Return stock to a batch with reason.
+         */
+        post: operations["stock_return_api_v1_inventory_returns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stock Write Off
+         * @description Write off damaged/expired stock with mandatory reason.
+         */
+        post: operations["stock_write_off_api_v1_inventory_write_offs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pharmacy/walk-in-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Walk In Sale
+         * @description Process a counter walk-in sale without a prescription.
+         */
+        post: operations["walk_in_sale_api_v1_pharmacy_walk_in_sales_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pharmacy/ward-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Ward Order
+         * @description Doctor creates an inpatient ward/ICU medication order.
+         */
+        post: operations["create_ward_order_api_v1_pharmacy_ward_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pharmacy/ward-orders/{order_id}/dose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log Ward Dose
+         * @description Nurse logs a ward/ICU medication dose (deducts FEFO stock & posts to Bill).
+         */
+        post: operations["log_ward_dose_api_v1_pharmacy_ward_orders__order_id__dose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1722,6 +2010,58 @@ export interface components {
             created_at: string;
         };
         /**
+         * DispenseLineRequest
+         * @description Dispense decision for one prescription line item.
+         */
+        DispenseLineRequest: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Quantity
+             * @default 0
+             */
+            quantity: number;
+            /** Propose Substitute */
+            propose_substitute?: string | null;
+            /**
+             * Mark Outside Purchase
+             * @default false
+             */
+            mark_outside_purchase: boolean;
+        };
+        /**
+         * DispenseRequest
+         * @description Pharmacist dispensing payload.
+         */
+        DispenseRequest: {
+            /** Lines */
+            lines: components["schemas"]["DispenseLineRequest"][];
+        };
+        /**
+         * DispenseResult
+         * @description Result after FEFO dispensing.
+         */
+        DispenseResult: {
+            /**
+             * Prescription Id
+             * Format: uuid
+             */
+            prescription_id: string;
+            /** Prescription Status */
+            prescription_status: string;
+            /** Batches Deducted */
+            batches_deducted: {
+                [key: string]: unknown;
+            }[];
+            /** Billed Amount */
+            billed_amount: string;
+            /** Alerts */
+            alerts?: string[];
+        };
+        /**
          * DoctorLeaveCreate
          * @description Create a doctor leave window.
          */
@@ -2068,6 +2408,85 @@ export interface components {
             otp?: string | null;
             /** Biometric Token */
             biometric_token?: string | null;
+        };
+        /**
+         * MedicineCreate
+         * @description Create or update a medicine catalog entry.
+         */
+        MedicineCreate: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Generic Name */
+            generic_name: string;
+            /**
+             * Category
+             * @default tablet
+             */
+            category: string;
+            /** Unit Price */
+            unit_price: number | string;
+            /**
+             * Tax Percent
+             * @default 5.00
+             */
+            tax_percent: number | string;
+            /**
+             * Reorder Level
+             * @default 20
+             */
+            reorder_level: number;
+            /** Max Daily Dose Mg */
+            max_daily_dose_mg?: number | null;
+            /** Allergen Tags */
+            allergen_tags?: string[];
+        };
+        /**
+         * MedicineRead
+         * @description Medicine catalog schema.
+         */
+        MedicineRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Generic Name */
+            generic_name: string;
+            /** Category */
+            category: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Tax Percent */
+            tax_percent: string;
+            /** Reorder Level */
+            reorder_level: number;
+            /** Max Daily Dose Mg */
+            max_daily_dose_mg: number | null;
+            /** Allergen Tags */
+            allergen_tags: string[];
+            /** Is Active */
+            is_active: boolean;
+        };
+        /**
+         * MedicineStockSummary
+         * @description Stock summary per medicine with batches and low-stock / near-expiry flags.
+         */
+        MedicineStockSummary: {
+            medicine: components["schemas"]["MedicineRead"];
+            /** Total Available */
+            total_available: number;
+            /** Low Stock */
+            low_stock: boolean;
+            /** Near Expiry Batches */
+            near_expiry_batches: components["schemas"]["StockBatchRead"][];
+            /** Batches */
+            batches: components["schemas"]["StockBatchRead"][];
         };
         /**
          * NotificationMessageRead
@@ -2440,6 +2859,235 @@ export interface components {
             created_at: string;
         };
         /**
+         * PrescriptionCreate
+         * @description Create a versioned prescription.
+         */
+        PrescriptionCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Items */
+            items: components["schemas"]["PrescriptionItemCreate"][];
+        };
+        /**
+         * PrescriptionItemCreate
+         * @description Medicine line item in a new or revised prescription.
+         */
+        PrescriptionItemCreate: {
+            /** Medicine Id */
+            medicine_id?: string | null;
+            /** Medicine Name */
+            medicine_name: string;
+            /** Generic Name */
+            generic_name?: string | null;
+            /** Dose */
+            dose: string;
+            /** Daily Dose Mg */
+            daily_dose_mg?: number | null;
+            /** Frequency */
+            frequency: string;
+            /**
+             * Duration Days
+             * @default 5
+             */
+            duration_days: number;
+            /** Quantity Prescribed */
+            quantity_prescribed: number;
+        };
+        /**
+         * PrescriptionItemRead
+         * @description Prescription line item DTO.
+         */
+        PrescriptionItemRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Prescription Id
+             * Format: uuid
+             */
+            prescription_id: string;
+            /** Medicine Id */
+            medicine_id: string | null;
+            /** Medicine Name */
+            medicine_name: string;
+            /** Generic Name */
+            generic_name: string | null;
+            /** Dose */
+            dose: string;
+            /** Daily Dose Mg */
+            daily_dose_mg: number | null;
+            /** Frequency */
+            frequency: string;
+            /** Duration Days */
+            duration_days: number;
+            /** Quantity Prescribed */
+            quantity_prescribed: number;
+            /** Quantity Dispensed */
+            quantity_dispensed: number;
+            /** Substitute Proposed */
+            substitute_proposed: string | null;
+            /** Substitute Approved By */
+            substitute_approved_by: string | null;
+            /** Outside Purchase */
+            outside_purchase: boolean;
+        };
+        /**
+         * PrescriptionRead
+         * @description Prescription DTO with line items and safety check warnings.
+         */
+        PrescriptionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Prescription Code */
+            prescription_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Patient Code */
+            patient_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Version */
+            version: number;
+            /** Parent Prescription Id */
+            parent_prescription_id: string | null;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Status */
+            status: string;
+            /** Notes */
+            notes: string | null;
+            /** Qr Payload */
+            qr_payload: string;
+            /** Safety Warnings */
+            safety_warnings: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Items */
+            items?: components["schemas"]["PrescriptionItemRead"][];
+        };
+        /**
+         * PrescriptionReviseRequest
+         * @description Create a new version of an existing prescription.
+         */
+        PrescriptionReviseRequest: {
+            /** Notes */
+            notes?: string | null;
+            /** Items */
+            items: components["schemas"]["PrescriptionItemCreate"][];
+        };
+        /**
+         * PurchaseOrderCreate
+         * @description Create a pharmacy purchase order.
+         */
+        PurchaseOrderCreate: {
+            /** Supplier Name */
+            supplier_name: string;
+            /** Items */
+            items: components["schemas"]["PurchaseOrderItemInput"][];
+        };
+        /**
+         * PurchaseOrderItemInput
+         * @description Line item in a purchase order.
+         */
+        PurchaseOrderItemInput: {
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Cost */
+            unit_cost: number | string;
+        };
+        /**
+         * PurchaseOrderRead
+         * @description Purchase order DTO.
+         */
+        PurchaseOrderRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Po Number */
+            po_number: string;
+            /** Supplier Name */
+            supplier_name: string;
+            /** Status */
+            status: string;
+            /** Items Json */
+            items_json: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Ordered By
+             * Format: uuid
+             */
+            ordered_by: string;
+            /** Received At */
+            received_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * PurchaseOrderReceiveItem
+         * @description Goods received line item creating a batch.
+         */
+        PurchaseOrderReceiveItem: {
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Batch Number */
+            batch_number: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Quantity */
+            quantity: number;
+            /** Cost Price */
+            cost_price: number | string;
+        };
+        /**
+         * PurchaseOrderReceiveRequest
+         * @description Goods received entry against a purchase order.
+         */
+        PurchaseOrderReceiveRequest: {
+            /** Items */
+            items: components["schemas"]["PurchaseOrderReceiveItem"][];
+        };
+        /**
          * QueueListResponse
          * @description Live ordered queue for a doctor.
          */
@@ -2736,6 +3384,50 @@ export interface components {
             joining_date?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /**
+         * StockAdjustmentRequest
+         * @description Stock return or write-off request.
+         */
+        StockAdjustmentRequest: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * StockBatchRead
+         * @description Batch inventory schema.
+         */
+        StockBatchRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Batch Number */
+            batch_number: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Quantity Available */
+            quantity_available: number;
+            /** Cost Price */
+            cost_price: string;
+            /** Supplier Name */
+            supplier_name: string;
         };
         /**
          * TariffItemCreate
@@ -3102,6 +3794,169 @@ export interface components {
             critical_flags: string[];
             /** Threshold Status */
             threshold_status: string;
+        };
+        /**
+         * WalkInSaleItem
+         * @description Walk-in OTC counter sale line.
+         */
+        WalkInSaleItem: {
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * WalkInSaleRequest
+         * @description Walk-in sale without a prescription.
+         */
+        WalkInSaleRequest: {
+            /** Patient Id */
+            patient_id?: string | null;
+            /** Items */
+            items: components["schemas"]["WalkInSaleItem"][];
+            /**
+             * Payment Mode
+             * @default cash
+             */
+            payment_mode: string;
+        };
+        /**
+         * WalkInSaleResponse
+         * @description Walk-in sale receipt summary.
+         */
+        WalkInSaleResponse: {
+            /** Sale Reference */
+            sale_reference: string;
+            /** Total Amount */
+            total_amount: string;
+            /** Batches Deducted */
+            batches_deducted: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * WardDoseLogCreate
+         * @description Nurse medication dose administration entry.
+         */
+        WardDoseLogCreate: {
+            /**
+             * Quantity
+             * @default 1
+             */
+            quantity: number;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * WardDoseLogRead
+         * @description Ward dose log DTO.
+         */
+        WardDoseLogRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ward Order Id
+             * Format: uuid
+             */
+            ward_order_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Administered By
+             * Format: uuid
+             */
+            administered_by: string;
+            /**
+             * Administered At
+             * Format: date-time
+             */
+            administered_at: string;
+            /** Notes */
+            notes: string | null;
+        };
+        /**
+         * WardMedicationOrderCreate
+         * @description Doctor inpatient medication order.
+         */
+        WardMedicationOrderCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Bed Id */
+            bed_id?: string | null;
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+        };
+        /**
+         * WardMedicationOrderRead
+         * @description Ward medication order DTO.
+         */
+        WardMedicationOrderRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Bed Id */
+            bed_id: string | null;
+            /**
+             * Medicine Id
+             * Format: uuid
+             */
+            medicine_id: string;
+            /** Medicine Name */
+            medicine_name: string;
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+            /**
+             * Ordered By
+             * Format: uuid
+             */
+            ordered_by: string;
+            /** Status */
+            status: string;
         };
         /**
          * WhatsAppNotifyRequest
@@ -5013,6 +5868,524 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prescriptions_api_v1_prescriptions_get: {
+        parameters: {
+            query?: {
+                patient_id?: string | null;
+                visit_id?: string | null;
+                prescription_code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_prescription_api_v1_prescriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_prescription_api_v1_prescriptions__prescription_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionReviseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_substitute_api_v1_prescriptions__prescription_id__items__item_id__approve_substitute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pharmacy_worklist_api_v1_pharmacy_worklist_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispense_prescription_api_v1_prescriptions__prescription_id__dispense_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispenseResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_api_v1_inventory_stock_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineStockSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_medicine_api_v1_inventory_medicines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pos_api_v1_inventory_purchase_orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderRead"][];
+                };
+            };
+        };
+    };
+    create_po_api_v1_inventory_purchase_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_po_api_v1_inventory_purchase_orders__po_id__receive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                po_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderReceiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stock_return_api_v1_inventory_returns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatchRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stock_write_off_api_v1_inventory_write_offs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatchRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    walk_in_sale_api_v1_pharmacy_walk_in_sales_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInSaleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ward_order_api_v1_pharmacy_ward_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WardMedicationOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WardMedicationOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_ward_dose_api_v1_pharmacy_ward_orders__order_id__dose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WardDoseLogCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WardDoseLogRead"];
                 };
             };
             /** @description Validation Error */

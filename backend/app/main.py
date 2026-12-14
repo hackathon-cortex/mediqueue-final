@@ -15,6 +15,8 @@ from app.modules.clinical.router import router as clinical_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.notifications.service import register_notification_handlers
 from app.modules.patients.router import router as patients_router
+from app.modules.pharmacy.router import router as pharmacy_router
+from app.modules.prescriptions.router import router as prescriptions_router
 from app.modules.scheduling.router import router as scheduling_router
 from app.modules.staff.router import router as staff_router
 
@@ -56,6 +58,8 @@ def create_app() -> FastAPI:
     application.include_router(clinical_router, prefix=api_prefix)
     application.include_router(ai_router, prefix=api_prefix)
     application.include_router(notifications_router, prefix=api_prefix)
+    application.include_router(prescriptions_router, prefix=api_prefix)
+    application.include_router(pharmacy_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     register_notification_handlers()

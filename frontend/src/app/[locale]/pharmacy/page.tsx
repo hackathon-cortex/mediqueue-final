@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { PharmacyConsole } from "@/features/pharmacy/PharmacyConsole";
 
 export default function PharmacyPage() {
-  return <ModulePlaceholder moduleKey="pharmacy" allowedRoles={["admin", "pharmacist"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "pharmacist"]}>
+      <PharmacyConsole />
+    </AppShell>
+  );
 }

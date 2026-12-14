@@ -19,6 +19,8 @@ from app.modules.billing import models as billing_models  # noqa: F401
 from app.modules.clinical import models as clinical_models  # noqa: F401
 from app.modules.notifications import models as notifications_models  # noqa: F401
 from app.modules.patients import models as patients_models  # noqa: F401
+from app.modules.pharmacy import models as pharmacy_models  # noqa: F401
+from app.modules.prescriptions import models as prescriptions_models  # noqa: F401
 from app.modules.scheduling import models as scheduling_models  # noqa: F401
 from app.modules.staff import models as staff_models  # noqa: F401
 

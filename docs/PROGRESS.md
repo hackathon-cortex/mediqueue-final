@@ -11,9 +11,9 @@
 | U | Frontend catch-up (M3–M5) | Done | `879c33e` | Reception search/register, symptom entry, doctor/slot picker, booking + token print, check-in, live `/ws/queue` board, admin doctor/roster views |
 | M6 | Billing and payments | Done | `ec83e76` | Bills, `add_charge`, tariff/tax, discounts + approvals, sequential invoices + credit notes, Razorpay/mock + webhook, counter pay, refunds, shift closing, PDF, accounting stub |
 | M7 | Clinical | Done | `75b7593` | Vitals + critical alerts/queue bump, consultations + multi-orders, visit summary, doctor & nurse UI |
-| M8 | AI triage | In Progress | — | `TriageEngine` (`en`/`hi`/`gu`), `/ai/triage`, `/triage/{id}/override`, emergency path, UI |
-| M9 | Notifications | Pending | — | Event bus templates (`en`/`hi`/`gu`), in-app, SMTP email, WhatsApp mock, Celery retries, Section 16 recipients, UI |
-| M10 | Prescriptions and pharmacy | Pending | — | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
+| M8 | AI triage | Done | `2e5f6b2` | `TriageEngine` (`en`/`hi`/`gu`), `/ai/triage`, `/triage/{id}/override`, emergency path, UI |
+| M9 | Notifications | Done | `1151188` | Event bus, templates (`en`/`hi`/`gu`), in-app, SMTP/mock email, WhatsApp mock, Celery retries, Section 16 recipients, UI |
+| M10 | Prescriptions and pharmacy | In Progress | — | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |
 | M11 | Lab | Pending | — | Test catalog, orders, barcode PDF, raw entry, deterministic AI calc (`model_version`), UNVERIFIED critical alerts, lab-doctor verify/publish, UI |
 | M12 | Radiology | Pending | — | Modalities/slots, orders, arrival checks, accession IDs, S3/local storage flag, AI measurements mock, radiologist verify/publish, UI |
 | M13 | Review scheduling | Pending | — | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
