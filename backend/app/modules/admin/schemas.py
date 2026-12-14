@@ -1,0 +1,94 @@
+"""Pydantic schemas for admin settings, scheduled reports, analytics, and patient feedback."""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class SettingUpsertRequest(BaseModel):
+    """Create or update a configurable hospital setting."""
+
+    key: str = Field(min_length=2, max_length=80)
+    category: str = Field(default="clinical", max_length=48)
+    value_json: dict[str, Any] = Field(default_factory=dict)
+    threshold_status: str = Field(default="REQUIRES CLINICAL SIGN-OFF", max_length=64)
+
+
+class HospitalSettingRead(BaseModel):
+    """Hospital setting DTO."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    key: str
+    category: str
+    value_json: dict[str, Any]
+    threshold_status: str
+    updated_at: datetime
+
+
+class ScheduledReportCreate(BaseModel):
+    """Schedule daily, weekly, or monthly analytics report delivery."""
+
+    report_name: str = Field(min_length=2, max_length=120)
+    dashboard: str = Field(
+        pattern="^(patient_flow|doctors|beds|icu|lab_radiology|pharmacy|finance|staff|patient_experience|predictive)$"
+    )
+    frequency: str = Field(default="daily", pattern="^(daily|weekly|monthly)$")
+    export_format: str = Field(default="pdf", pattern="^(pdf|excel)$")
+    recipients: list[str] = Field(default_factory=list)
+
+
+class ScheduledReportRead(BaseModel):
+    """Scheduled report DTO."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    report_name: str
+    dashboard: str
+    frequency: str
+    export_format: str
+    recipients: list[str]
+    last_run_at: datetime | None
+    is_active: bool
+    created_at: datetime
+
+
+class FeedbackCreate(BaseModel):
+    """Patient feedback or complaint submission."""
+
+    visit_id: uuid.UUID | None = None
+    patient_id: uuid.UUID | None = None
+    category: str = Field(default="feedback", pattern="^(feedback|complaint|suggestion)$")
+    rating: int = Field(default=5, ge=1, le=5)
+    department: str = Field(default="General", max_length=80)
+    comment: str = Field(min_length=3, max_length=2000)
+
+
+class FeedbackResolveRequest(BaseModel):
+    """Admin resolution for complaint or feedback."""
+
+    status: str = Field(default="resolved", pattern="^(in_review|resolved)$")
+    resolution_notes: str = Field(min_length=2, max_length=500)
+
+
+class FeedbackRead(BaseModel):
+    """Patient feedback DTO."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    visit_id: uuid.UUID | None
+    category: str
+    rating: int
+    department: str
+    comment: str
+    status: str
+    resolution_notes: str | None
+    resolved_by: uuid.UUID | None
+    resolved_at: datetime | None
+    created_at: datetime

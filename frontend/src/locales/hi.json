@@ -544,6 +544,27 @@
     "workedMin": "कार्य समय (मिनट)",
     "savedMsg": "स्टाफ संचालन सहेजा गया"
   },
+  "adminCmd": {
+    "liveOverview": "लाइव कमांड सेंटर (/ws/admin)",
+    "queueWaiting": "प्रतीक्षा कतार",
+    "longestWait": "अधिकतम प्रतीक्षा (मिनट)",
+    "bedOcc": "बेड अधिभोग",
+    "icuAlarms": "आईसीयू अलार्म",
+    "delayedReports": "विलंबित रिपोर्ट",
+    "lowStock": "कम स्टॉक आइटम",
+    "doctorsOnDuty": "ड्यूटी पर डॉक्टर",
+    "dashboardsTitle": "एनालिटिक्स डैशबोर्ड",
+    "exportPdf": "PDF निर्यात",
+    "exportExcel": "Excel निर्यात",
+    "settingsTitle": "अस्पताल नीति व क्लिनिकल सीमाएं (REQUIRES CLINICAL SIGN-OFF)",
+    "settingKey": "सेटिंग कुंजी",
+    "settingValue": "JSON मान",
+    "saveSettingBtn": "सेटिंग सहेजें",
+    "feedbackTitle": "रोगी प्रतिक्रिया व शिकायतें",
+    "resolveBtn": "समाधान करें",
+    "auditTitle": "नवीनतम ऑडिट लॉग",
+    "savedMsg": "सफलतापूर्वक सहेजा गया"
+  },
   "modules": {
     "reception": {
       "title": "फ्रंट डेस्क और रिसेप्शन",

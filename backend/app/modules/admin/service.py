@@ -1,0 +1,486 @@
+"""Admin command centre service: live overview, 10 analytics dashboards, admin-level RBAC, reports, settings, feedback."""
+
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import serialize_model, write_audit
+from app.core.deps import CurrentUser
+from app.core.events import event_bus
+from app.modules.admin.models import HospitalSetting, PatientFeedback, ScheduledReport
+from app.modules.admin.schemas import (
+    FeedbackCreate,
+    FeedbackResolveRequest,
+    ScheduledReportCreate,
+    SettingUpsertRequest,
+)
+from app.modules.ai.forecaster import default_forecaster, serialize_forecast
+from app.modules.appointments.service import get_opd_flow_summary
+from app.modules.beds.service import get_bed_metrics, list_beds
+from app.modules.billing.service import get_finance_analytics_summary
+from app.modules.icu.service import get_icu_round_list, list_icu_alarms
+from app.modules.lab.service import list_lab_orders
+from app.modules.pharmacy.service import get_inventory_stock
+from app.modules.radiology.service import list_radiology_orders
+from app.modules.scheduling.service import get_doctor_schedule_status
+from app.modules.staff.ops_service import get_attendance_report, list_leave_requests
+from app.modules.staff.service import list_doctors_dto
+
+ALL_DASHBOARDS = {
+    "patient_flow",
+    "doctors",
+    "beds",
+    "icu",
+    "lab_radiology",
+    "pharmacy",
+    "finance",
+    "staff",
+    "patient_experience",
+    "predictive",
+}
+
+ADMIN_LEVEL_ALLOWED_DASHBOARDS: dict[str, set[str]] = {
+    "super_admin": ALL_DASHBOARDS,
+    "medical_director": {
+        "patient_flow",
+        "doctors",
+        "beds",
+        "icu",
+        "lab_radiology",
+        "pharmacy",
+        "patient_experience",
+        "predictive",
+    },
+    "operations_manager": {
+        "patient_flow",
+        "doctors",
+        "beds",
+        "icu",
+        "lab_radiology",
+        "pharmacy",
+        "staff",
+        "patient_experience",
+        "predictive",
+    },
+    "finance_head": {
+        "finance",
+        "pharmacy",
+        "lab_radiology",
+        "beds",
+        "predictive",
+    },
+    "department_head": {
+        "patient_flow",
+        "doctors",
+        "lab_radiology",
+        "staff",
+        "patient_experience",
+    },
+}
+
+
+def _check_dashboard_visibility(dashboard: str, actor: CurrentUser) -> None:
+    if dashboard not in ALL_DASHBOARDS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown analytics dashboard")
+    level = actor.admin_level or "super_admin"
+    allowed = ADMIN_LEVEL_ALLOWED_DASHBOARDS.get(level, ALL_DASHBOARDS)
+    if dashboard not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Admin level '{level}' cannot access '{dashboard}' dashboard",
+        )
+
+
+async def get_live_overview(db: AsyncSession, *, actor: CurrentUser) -> dict[str, Any]:
+    """Build real-time Command Centre snapshot across OPD, beds, ICU, diagnostics, pharmacy, doctors."""
+    opd = await get_opd_flow_summary(db)
+    bed_metrics = await get_bed_metrics(db)
+    alarms = await list_icu_alarms(db)
+    active_alarms = [a for a in alarms if a.status in ("active", "escalated_l1", "escalated_l2")]
+    unack_escalations = [a for a in alarms if a.status in ("escalated_l1", "escalated_l2")]
+
+    labs = await list_lab_orders(db, actor=actor)
+    rads = await list_radiology_orders(db, actor=actor)
+    delayed_reports = sum(1 for o in labs if o.status in ("ordered", "sample_collected", "raw_entered")) + sum(
+        1 for o in rads if o.status in ("ordered", "scheduled", "arrived", "scanned")
+    )
+
+    stock = await get_inventory_stock(db)
+    low_stock_count = sum(1 for s in stock if s.low_stock)
+    near_expiry_count = sum(1 for s in stock if len(s.near_expiry_batches) > 0)
+
+    doctors = await list_doctors_dto(db)
+    on_duty_count = 0
+    for d in doctors:
+        st = await get_doctor_schedule_status(db, doctor_id=d.id)
+        if st["duty_status"] in ("on_duty", "on_call"):
+            on_duty_count += 1
+
+    overview = {
+        "patients_today_by_state": opd["by_state"],
+        "waiting_queue_count": opd["waiting_queue_count"],
+        "longest_wait_minutes": opd["longest_wait_minutes"],
+        "beds_total": bed_metrics.total_beds,
+        "beds_available": bed_metrics.available_beds,
+        "beds_occupied": bed_metrics.occupied_beds,
+        "bed_occupancy_pct": bed_metrics.occupancy_rate_pct,
+        "icu_active_alarms": len(active_alarms),
+        "unacknowledged_escalations": len(unack_escalations),
+        "delayed_reports": delayed_reports,
+        "low_stock_count": low_stock_count,
+        "near_expiry_count": near_expiry_count,
+        "doctors_on_duty": on_duty_count,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    await event_bus.publish("admin_overview_updated", overview, ws_channel="ws:admin")
+    return overview
+
+
+async def get_analytics_dashboard(
+    db: AsyncSession, *, dashboard: str, actor: CurrentUser
+) -> dict[str, Any]:
+    """Compute metrics and Recharts-ready time/category series for any of the 10 analytics dashboards."""
+    _check_dashboard_visibility(dashboard, actor)
+
+    if dashboard == "patient_flow":
+        opd = await get_opd_flow_summary(db)
+        series = [{"label": k, "value": v} for k, v in opd["by_state"].items()]
+        return {"dashboard": dashboard, "kpis": opd, "series": series}
+
+    if dashboard == "doctors":
+        docs = await list_doctors_dto(db)
+        series = []
+        for d in docs:
+            st = await get_doctor_schedule_status(db, doctor_id=d.id)
+            series.append({"label": d.full_name, "department": d.department, "value": 1 if st["duty_status"] != "off_duty" else 0, "duty_status": st["duty_status"]})
+        return {"dashboard": dashboard, "kpis": {"total_doctors": len(docs)}, "series": series}
+
+    if dashboard == "beds":
+        bm = await get_bed_metrics(db)
+        beds = await list_beds(db)
+        by_type: dict[str, int] = {}
+        for b in beds:
+            by_type[b.bed_type] = by_type.get(b.bed_type, 0) + (1 if b.status == "occupied" else 0)
+        return {
+            "dashboard": dashboard,
+            "kpis": bm.model_dump(),
+            "series": [{"label": k, "value": v} for k, v in by_type.items()],
+        }
+
+    if dashboard == "icu":
+        rounds = await get_icu_round_list(db)
+        alarms = await list_icu_alarms(db)
+        return {
+            "dashboard": dashboard,
+            "kpis": {
+                "occupied_icu_beds": len(rounds),
+                "total_alarms": len(alarms),
+                "escalated_l2": sum(1 for a in alarms if a.status == "escalated_l2"),
+            },
+            "series": [
+                {"label": r["bed_code"], "value": r["latest_news2"] or 0, "alarms": r["active_alarms_count"]}
+                for r in rounds
+            ],
+        }
+
+    if dashboard == "lab_radiology":
+        labs = await list_lab_orders(db, actor=actor)
+        rads = await list_radiology_orders(db, actor=actor)
+        return {
+            "dashboard": dashboard,
+            "kpis": {
+                "lab_orders": len(labs),
+                "lab_published": sum(1 for o in labs if o.status == "published"),
+                "radiology_orders": len(rads),
+                "radiology_published": sum(1 for o in rads if o.status == "published"),
+            },
+            "series": [
+                {"label": "Lab Total", "value": len(labs)},
+                {"label": "Lab Published", "value": sum(1 for o in labs if o.status == "published")},
+                {"label": "Rad Total", "value": len(rads)},
+                {"label": "Rad Published", "value": sum(1 for o in rads if o.status == "published")},
+            ],
+        }
+
+    if dashboard == "pharmacy":
+        stock = await get_inventory_stock(db)
+        return {
+            "dashboard": dashboard,
+            "kpis": {
+                "medicines_count": len(stock),
+                "low_stock_items": sum(1 for s in stock if s.low_stock),
+                "near_expiry_batches": sum(len(s.near_expiry_batches) for s in stock),
+            },
+            "series": [
+                {"label": s.medicine.code, "value": s.total_available, "reorder_level": s.medicine.reorder_level}
+                for s in stock[:20]
+            ],
+        }
+
+    if dashboard == "finance":
+        fin = await get_finance_analytics_summary(db)
+        return {
+            "dashboard": dashboard,
+            "kpis": fin,
+            "series": [{"label": k, "value": v} for k, v in fin["revenue_by_source"].items()],
+        }
+
+    if dashboard == "staff":
+        att = await get_attendance_report(db)
+        leaves = await list_leave_requests(db)
+        return {
+            "dashboard": dashboard,
+            "kpis": {
+                "attendance_events": att["total_events"],
+                "pending_leaves": sum(1 for lv in leaves if lv.status == "pending"),
+                "approved_leaves": sum(1 for lv in leaves if lv.status == "approved"),
+            },
+            "series": [
+                {"label": r["staff_code"], "value": r["worked_minutes"], "overtime": r["overtime_minutes"]}
+                for r in att["summary_by_staff"][:20]
+            ],
+        }
+
+    if dashboard == "patient_experience":
+        fb_rows = (
+            await db.execute(select(PatientFeedback).where(PatientFeedback.is_deleted.is_(False)))
+        ).scalars().all()
+        avg_rating = round(sum(f.rating for f in fb_rows) / len(fb_rows), 2) if fb_rows else 5.0
+        open_complaints = sum(1 for f in fb_rows if f.category == "complaint" and f.status != "resolved")
+        return {
+            "dashboard": dashboard,
+            "kpis": {
+                "total_feedback": len(fb_rows),
+                "average_rating": avg_rating,
+                "open_complaints": open_complaints,
+            },
+            "series": [
+                {"label": f"{r} Stars", "value": sum(1 for f in fb_rows if f.rating == r)}
+                for r in range(1, 6)
+            ],
+        }
+
+    # predictive
+    opd = await get_opd_flow_summary(db)
+    bm = await get_bed_metrics(db)
+    points = default_forecaster.forecast(
+        baseline_opd=opd["total_visits"],
+        baseline_occ_pct=bm.occupancy_rate_pct,
+        days_ahead=7,
+    )
+    series = serialize_forecast(points)
+    return {
+        "dashboard": "predictive",
+        "kpis": {
+            "model_version": default_forecaster.model_version,
+            "days_ahead": 7,
+            "peak_predicted_opd": max((p.predicted_opd_visits for p in points), default=0),
+        },
+        "series": [
+            {"label": item["date"], "value": item["opd_visits"], "bed_occ": item["bed_occupancy_pct"]}
+            for item in series
+        ],
+    }
+
+
+async def upsert_setting(
+    db: AsyncSession, *, payload: SettingUpsertRequest, actor: CurrentUser, ip_address: str
+) -> HospitalSetting:
+    """Create or update hospital configuration setting (thresholds marked REQUIRES CLINICAL SIGN-OFF)."""
+    key = payload.key.strip().lower()
+    row = (
+        await db.execute(
+            select(HospitalSetting).where(
+                HospitalSetting.key == key, HospitalSetting.is_deleted.is_(False)
+            )
+        )
+    ).scalar_one_or_none()
+    before = serialize_model(row) if row else None
+    if row is None:
+        row = HospitalSetting(
+            key=key,
+            category=payload.category,
+            value_json=payload.value_json,
+            threshold_status=payload.threshold_status,
+            updated_by=actor.id,
+        )
+        db.add(row)
+        await db.flush()
+    else:
+        row.category = payload.category
+        row.value_json = payload.value_json
+        row.threshold_status = payload.threshold_status
+        row.updated_by = actor.id
+        await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="create" if before is None else "update",
+        entity_type="hospital_setting",
+        entity_id=row.id,
+        before=before,
+        after=serialize_model(row),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def list_settings(db: AsyncSession) -> list[HospitalSetting]:
+    """List hospital configurable settings."""
+    return list(
+        (
+            await db.execute(
+                select(HospitalSetting)
+                .where(HospitalSetting.is_deleted.is_(False))
+                .order_by(HospitalSetting.key)
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+async def create_scheduled_report(
+    db: AsyncSession, *, payload: ScheduledReportCreate, actor: CurrentUser, ip_address: str
+) -> ScheduledReport:
+    """Schedule a recurring PDF or Excel dashboard report and trigger immediate delivery event."""
+    _check_dashboard_visibility(payload.dashboard, actor)
+    rep = ScheduledReport(
+        report_name=payload.report_name,
+        dashboard=payload.dashboard,
+        frequency=payload.frequency,
+        export_format=payload.export_format,
+        recipients=payload.recipients,
+        last_run_at=datetime.now(timezone.utc),
+        created_by=actor.id,
+    )
+    db.add(rep)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="create",
+        entity_type="scheduled_report",
+        entity_id=rep.id,
+        after=serialize_model(rep),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(rep)
+    await event_bus.publish(
+        "scheduled_reports",
+        {
+            "report_name": rep.report_name,
+            "dashboard": rep.dashboard,
+            "frequency": rep.frequency,
+            "format": rep.export_format,
+            "summary": f"Scheduled {rep.frequency} {rep.export_format.upper()} report '{rep.report_name}' configured.",
+        },
+    )
+    return rep
+
+
+async def list_scheduled_reports(db: AsyncSession) -> list[ScheduledReport]:
+    """List active scheduled report configurations."""
+    return list(
+        (
+            await db.execute(
+                select(ScheduledReport)
+                .where(ScheduledReport.is_deleted.is_(False))
+                .order_by(ScheduledReport.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+async def submit_feedback(
+    db: AsyncSession, *, payload: FeedbackCreate, actor: CurrentUser, ip_address: str
+) -> PatientFeedback:
+    """Record patient feedback or complaint."""
+    target_patient = (
+        (actor.patient_id or payload.patient_id or actor.id)
+        if actor.role == "patient"
+        else (payload.patient_id or actor.id)
+    )
+    if target_patient is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="patient_id required")
+    fb = PatientFeedback(
+        patient_id=target_patient,
+        visit_id=payload.visit_id,
+        category=payload.category,
+        rating=payload.rating,
+        department=payload.department,
+        comment=payload.comment,
+        status="open",
+    )
+    db.add(fb)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="create",
+        entity_type="patient_feedback",
+        entity_id=fb.id,
+        after=serialize_model(fb),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(fb)
+    return fb
+
+
+async def list_feedback(db: AsyncSession, *, actor: CurrentUser) -> list[PatientFeedback]:
+    """List feedback items (patients see only their own)."""
+    stmt = select(PatientFeedback).where(PatientFeedback.is_deleted.is_(False))
+    if actor.role == "patient":
+        stmt = stmt.where(PatientFeedback.patient_id == (actor.patient_id or actor.id))
+    return list((await db.execute(stmt.order_by(PatientFeedback.created_at.desc()).limit(100))).scalars().all())
+
+
+async def resolve_feedback(
+    db: AsyncSession,
+    *,
+    feedback_id: uuid.UUID,
+    payload: FeedbackResolveRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> PatientFeedback:
+    """Admin resolves a patient feedback or complaint."""
+    fb = (
+        await db.execute(
+            select(PatientFeedback).where(
+                PatientFeedback.id == feedback_id, PatientFeedback.is_deleted.is_(False)
+            )
+        )
+    ).scalar_one_or_none()
+    if fb is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Feedback record not found")
+    fb.status = payload.status
+    fb.resolution_notes = payload.resolution_notes
+    fb.resolved_by = actor.id
+    fb.resolved_at = datetime.now(timezone.utc)
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="update",
+        entity_type="patient_feedback",
+        entity_id=fb.id,
+        after={"status": fb.status, "resolution_notes": fb.resolution_notes},
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(fb)
+    return fb

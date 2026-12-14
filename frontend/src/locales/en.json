@@ -544,6 +544,27 @@
     "workedMin": "Worked (min)",
     "savedMsg": "Staff operation saved"
   },
+  "adminCmd": {
+    "liveOverview": "Live Command Centre (/ws/admin)",
+    "queueWaiting": "Waiting Queue",
+    "longestWait": "Longest Wait (min)",
+    "bedOcc": "Bed Occupancy",
+    "icuAlarms": "ICU Alarms",
+    "delayedReports": "Delayed Reports",
+    "lowStock": "Low Stock Items",
+    "doctorsOnDuty": "Doctors On Duty",
+    "dashboardsTitle": "Analytics Dashboards",
+    "exportPdf": "Export PDF",
+    "exportExcel": "Export Excel",
+    "settingsTitle": "Hospital Policy & Clinical Thresholds (REQUIRES CLINICAL SIGN-OFF)",
+    "settingKey": "Setting Key",
+    "settingValue": "JSON Value",
+    "saveSettingBtn": "Save Setting",
+    "feedbackTitle": "Patient Feedback & Complaints",
+    "resolveBtn": "Resolve",
+    "auditTitle": "Recent Audit Logs",
+    "savedMsg": "Saved successfully"
+  },
   "modules": {
     "reception": {
       "title": "Front Desk & Reception",

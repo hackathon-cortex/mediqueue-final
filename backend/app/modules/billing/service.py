@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -1299,3 +1300,22 @@ async def get_visit_billing_balance(db: AsyncSession, *, visit_id: uuid.UUID) ->
     if bill is None:
         return Decimal("0.00")
     return _q2(bill.balance_due)
+
+
+async def get_finance_analytics_summary(db: AsyncSession) -> dict[str, Any]:
+    """Cross-module service returning hospital-wide billing and collection KPIs for analytics."""
+    bills = (await db.execute(select(Bill).where(Bill.is_deleted.is_(False)))).scalars().all()
+    items = (await db.execute(select(BillItem).where(BillItem.is_deleted.is_(False)))).scalars().all()
+    by_source: dict[str, float] = {}
+    for it in items:
+        by_source[it.source] = round(by_source.get(it.source, 0.0) + float(it.line_total), 2)
+    net_billed = round(sum(float(b.net_total) for b in bills), 2)
+    collected = round(sum(float(b.paid_total) for b in bills), 2)
+    outstanding = round(sum(float(b.balance_due) for b in bills), 2)
+    return {
+        "total_bills": len(bills),
+        "net_billed_inr": net_billed,
+        "collected_inr": collected,
+        "outstanding_inr": outstanding,
+        "revenue_by_source": by_source,
+    }

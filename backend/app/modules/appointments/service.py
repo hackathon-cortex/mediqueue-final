@@ -848,3 +848,38 @@ async def reassign_doctor_appointments_and_queue(
         count += 1
     await db.flush()
     return count
+
+
+async def get_opd_flow_summary(db: AsyncSession) -> dict[str, Any]:
+    """Cross-module service returning live visit state counts and longest wait for admin overview."""
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    visits = (
+        await db.execute(select(Visit).where(Visit.is_deleted.is_(False)).limit(500))
+    ).scalars().all()
+    states: dict[str, int] = {}
+    for v in visits:
+        states[v.status] = states.get(v.status, 0) + 1
+
+    waiting_tokens = (
+        await db.execute(
+            select(QueueToken).where(
+                QueueToken.queue_date == today,
+                QueueToken.status.in_(["waiting", "ready"]),
+                QueueToken.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    longest_wait = 0
+    for tok in waiting_tokens:
+        created = tok.created_at if tok.created_at.tzinfo else tok.created_at.replace(tzinfo=timezone.utc)
+        mins = int(max(0.0, (now - created).total_seconds() / 60.0))
+        if mins > longest_wait:
+            longest_wait = mins
+
+    return {
+        "total_visits": len(visits),
+        "by_state": states,
+        "waiting_queue_count": len(waiting_tokens),
+        "longest_wait_minutes": longest_wait,
+    }

@@ -12,6 +12,7 @@ from app.core.audit import AuditLog  # noqa: F401
 from app.core.config import settings
 from app.core.db import Base
 from app.core.ids import IdSequenceCounter  # noqa: F401
+from app.modules.admin import models as admin_models  # noqa: F401
 from app.modules.ai import models as ai_models  # noqa: F401
 from app.modules.appointments import models as appointments_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401

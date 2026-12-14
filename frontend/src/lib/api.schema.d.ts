@@ -2432,6 +2432,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Overview
+         * @description Live hospital command centre metrics across OPD, beds, ICU, labs, pharmacy, and doctors.
+         */
+        get: operations["get_admin_overview_api_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/{dashboard}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Analytics Dashboard
+         * @description Return KPIs and chart series for any of the 10 dashboards (enforcing admin_level visibility).
+         */
+        get: operations["get_analytics_dashboard_api_v1_analytics__dashboard__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/{dashboard}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Analytics Dashboard
+         * @description Export an analytics dashboard to PDF or Excel (.xlsx).
+         */
+        get: operations["export_analytics_dashboard_api_v1_analytics__dashboard__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scheduled Reports
+         * @description List scheduled analytics reports.
+         */
+        get: operations["get_scheduled_reports_api_v1_reports_schedule_get"];
+        put?: never;
+        /**
+         * Schedule Report
+         * @description Create a recurring daily/weekly/monthly scheduled report.
+         */
+        post: operations["schedule_report_api_v1_reports_schedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings List
+         * @description List hospital configurable policy & clinical threshold settings.
+         */
+        get: operations["get_settings_list_api_v1_settings_get"];
+        /**
+         * Update Setting
+         * @description Create or update a configurable hospital setting.
+         */
+        put: operations["update_setting_api_v1_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Feedback
+         * @description List patient feedback and complaints (patients see only own items).
+         */
+        get: operations["list_feedback_api_v1_feedback_get"];
+        put?: never;
+        /**
+         * Submit Feedback
+         * @description Submit patient feedback or complaint.
+         */
+        post: operations["submit_feedback_api_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Resolve Feedback
+         * @description Admin marks a patient feedback or complaint as in_review or resolved.
+         */
+        put: operations["resolve_feedback_api_v1_feedback__feedback_id__resolve_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -3739,6 +3891,85 @@ export interface components {
             /** Notes */
             notes: string;
         };
+        /**
+         * FeedbackCreate
+         * @description Patient feedback or complaint submission.
+         */
+        FeedbackCreate: {
+            /** Visit Id */
+            visit_id?: string | null;
+            /** Patient Id */
+            patient_id?: string | null;
+            /**
+             * Category
+             * @default feedback
+             */
+            category: string;
+            /**
+             * Rating
+             * @default 5
+             */
+            rating: number;
+            /**
+             * Department
+             * @default General
+             */
+            department: string;
+            /** Comment */
+            comment: string;
+        };
+        /**
+         * FeedbackRead
+         * @description Patient feedback DTO.
+         */
+        FeedbackRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Visit Id */
+            visit_id: string | null;
+            /** Category */
+            category: string;
+            /** Rating */
+            rating: number;
+            /** Department */
+            department: string;
+            /** Comment */
+            comment: string;
+            /** Status */
+            status: string;
+            /** Resolution Notes */
+            resolution_notes: string | null;
+            /** Resolved By */
+            resolved_by: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * FeedbackResolveRequest
+         * @description Admin resolution for complaint or feedback.
+         */
+        FeedbackResolveRequest: {
+            /**
+             * Status
+             * @default resolved
+             */
+            status: string;
+            /** Resolution Notes */
+            resolution_notes: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3816,6 +4047,32 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * HospitalSettingRead
+         * @description Hospital setting DTO.
+         */
+        HospitalSettingRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Category */
+            category: string;
+            /** Value Json */
+            value_json: {
+                [key: string]: unknown;
+            };
+            /** Threshold Status */
+            threshold_status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * HospitalTaskRead
@@ -5635,6 +5892,80 @@ export interface components {
             sample_id?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /**
+         * ScheduledReportCreate
+         * @description Schedule daily, weekly, or monthly analytics report delivery.
+         */
+        ScheduledReportCreate: {
+            /** Report Name */
+            report_name: string;
+            /** Dashboard */
+            dashboard: string;
+            /**
+             * Frequency
+             * @default daily
+             */
+            frequency: string;
+            /**
+             * Export Format
+             * @default pdf
+             */
+            export_format: string;
+            /** Recipients */
+            recipients?: string[];
+        };
+        /**
+         * ScheduledReportRead
+         * @description Scheduled report DTO.
+         */
+        ScheduledReportRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Report Name */
+            report_name: string;
+            /** Dashboard */
+            dashboard: string;
+            /** Frequency */
+            frequency: string;
+            /** Export Format */
+            export_format: string;
+            /** Recipients */
+            recipients: string[];
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * SettingUpsertRequest
+         * @description Create or update a configurable hospital setting.
+         */
+        SettingUpsertRequest: {
+            /** Key */
+            key: string;
+            /**
+             * Category
+             * @default clinical
+             */
+            category: string;
+            /** Value Json */
+            value_json?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Threshold Status
+             * @default REQUIRES CLINICAL SIGN-OFF
+             */
+            threshold_status: string;
         };
         /**
          * ShiftCloseRequest
@@ -10962,6 +11293,288 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+        };
+    };
+    get_admin_overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_analytics_dashboard_api_v1_analytics__dashboard__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_analytics_dashboard_api_v1_analytics__dashboard__export_get: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                dashboard: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scheduled_reports_api_v1_reports_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledReportRead"][];
+                };
+            };
+        };
+    };
+    schedule_report_api_v1_reports_schedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledReportRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_list_api_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalSettingRead"][];
+                };
+            };
+        };
+    };
+    update_setting_api_v1_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feedback_api_v1_feedback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackRead"][];
+                };
+            };
+        };
+    };
+    submit_feedback_api_v1_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_feedback_api_v1_feedback__feedback_id__resolve_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

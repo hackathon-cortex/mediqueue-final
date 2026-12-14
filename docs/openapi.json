@@ -7419,6 +7419,429 @@
         ]
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Get Admin Overview",
+        "description": "Live hospital command centre metrics across OPD, beds, ICU, labs, pharmacy, and doctors.",
+        "operationId": "get_admin_overview_api_v1_admin_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Admin Overview Api V1 Admin Overview Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/{dashboard}": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Get Analytics Dashboard",
+        "description": "Return KPIs and chart series for any of the 10 dashboards (enforcing admin_level visibility).",
+        "operationId": "get_analytics_dashboard_api_v1_analytics__dashboard__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dashboard",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Analytics Dashboard Api V1 Analytics  Dashboard  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/{dashboard}/export": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Export Analytics Dashboard",
+        "description": "Export an analytics dashboard to PDF or Excel (.xlsx).",
+        "operationId": "export_analytics_dashboard_api_v1_analytics__dashboard__export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dashboard",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(pdf|excel)$",
+              "default": "pdf",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/schedule": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Get Scheduled Reports",
+        "description": "List scheduled analytics reports.",
+        "operationId": "get_scheduled_reports_api_v1_reports_schedule_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduledReportRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Scheduled Reports Api V1 Reports Schedule Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Schedule Report",
+        "description": "Create a recurring daily/weekly/monthly scheduled report.",
+        "operationId": "schedule_report_api_v1_reports_schedule_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduledReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledReportRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Get Settings List",
+        "description": "List hospital configurable policy & clinical threshold settings.",
+        "operationId": "get_settings_list_api_v1_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HospitalSettingRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Settings List Api V1 Settings Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Update Setting",
+        "description": "Create or update a configurable hospital setting.",
+        "operationId": "update_setting_api_v1_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HospitalSettingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "List Feedback",
+        "description": "List patient feedback and complaints (patients see only own items).",
+        "operationId": "list_feedback_api_v1_feedback_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Feedback Api V1 Feedback Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Submit Feedback",
+        "description": "Submit patient feedback or complaint.",
+        "operationId": "submit_feedback_api_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/feedback/{feedback_id}/resolve": {
+      "put": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Resolve Feedback",
+        "description": "Admin marks a patient feedback or complaint as in_review or resolved.",
+        "operationId": "resolve_feedback_api_v1_feedback__feedback_id__resolve_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -10347,6 +10770,190 @@
         "title": "EmergencyCodeBroadcast",
         "description": "Broadcast a hospital emergency code (CODE BLUE, CODE RED, etc.)."
       },
+      "FeedbackCreate": {
+        "properties": {
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^(feedback|complaint|suggestion)$",
+            "title": "Category",
+            "default": "feedback"
+          },
+          "rating": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "default": 5
+          },
+          "department": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Department",
+            "default": "General"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "FeedbackCreate",
+        "description": "Patient feedback or complaint submission."
+      },
+      "FeedbackRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          },
+          "department": {
+            "type": "string",
+            "title": "Department"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "resolution_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Notes"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "category",
+          "rating",
+          "department",
+          "comment",
+          "status",
+          "resolution_notes",
+          "resolved_by",
+          "resolved_at",
+          "created_at"
+        ],
+        "title": "FeedbackRead",
+        "description": "Patient feedback DTO."
+      },
+      "FeedbackResolveRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(in_review|resolved)$",
+            "title": "Status",
+            "default": "resolved"
+          },
+          "resolution_notes": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Resolution Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resolution_notes"
+        ],
+        "title": "FeedbackResolveRequest",
+        "description": "Admin resolution for complaint or feedback."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -10523,6 +11130,48 @@
         ],
         "title": "HandoverRead",
         "description": "ICU shift handover DTO."
+      },
+      "HospitalSettingRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "value_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Value Json"
+          },
+          "threshold_status": {
+            "type": "string",
+            "title": "Threshold Status"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "category",
+          "value_json",
+          "threshold_status",
+          "updated_at"
+        ],
+        "title": "HospitalSettingRead",
+        "description": "Hospital setting DTO."
       },
       "HospitalTaskRead": {
         "properties": {
@@ -14966,6 +15615,147 @@
         "type": "object",
         "title": "SampleCollectRequest",
         "description": "Record sample collection."
+      },
+      "ScheduledReportCreate": {
+        "properties": {
+          "report_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Report Name"
+          },
+          "dashboard": {
+            "type": "string",
+            "pattern": "^(patient_flow|doctors|beds|icu|lab_radiology|pharmacy|finance|staff|patient_experience|predictive)$",
+            "title": "Dashboard"
+          },
+          "frequency": {
+            "type": "string",
+            "pattern": "^(daily|weekly|monthly)$",
+            "title": "Frequency",
+            "default": "daily"
+          },
+          "export_format": {
+            "type": "string",
+            "pattern": "^(pdf|excel)$",
+            "title": "Export Format",
+            "default": "pdf"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recipients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_name",
+          "dashboard"
+        ],
+        "title": "ScheduledReportCreate",
+        "description": "Schedule daily, weekly, or monthly analytics report delivery."
+      },
+      "ScheduledReportRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "report_name": {
+            "type": "string",
+            "title": "Report Name"
+          },
+          "dashboard": {
+            "type": "string",
+            "title": "Dashboard"
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency"
+          },
+          "export_format": {
+            "type": "string",
+            "title": "Export Format"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recipients"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "report_name",
+          "dashboard",
+          "frequency",
+          "export_format",
+          "recipients",
+          "last_run_at",
+          "is_active",
+          "created_at"
+        ],
+        "title": "ScheduledReportRead",
+        "description": "Scheduled report DTO."
+      },
+      "SettingUpsertRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Key"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 48,
+            "title": "Category",
+            "default": "clinical"
+          },
+          "value_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Value Json"
+          },
+          "threshold_status": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Threshold Status",
+            "default": "REQUIRES CLINICAL SIGN-OFF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "SettingUpsertRequest",
+        "description": "Create or update a configurable hospital setting."
       },
       "ShiftCloseRequest": {
         "properties": {

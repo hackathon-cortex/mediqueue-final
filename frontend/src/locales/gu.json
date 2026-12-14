@@ -544,6 +544,27 @@
     "workedMin": "કામ સમય (મિનિટ)",
     "savedMsg": "સ્ટાફ કામગીરી સાચવાઈ"
   },
+  "adminCmd": {
+    "liveOverview": "લાઇવ કમાન્ડ સેન્ટર (/ws/admin)",
+    "queueWaiting": "પ્રતીક્ષા કતાર",
+    "longestWait": "સૌથી વધુ રાહ (મિનિટ)",
+    "bedOcc": "બેડ ઓક્યુપન્સી",
+    "icuAlarms": "ICU એલાર્મ",
+    "delayedReports": "વિલંબિત રિપોર્ટ્સ",
+    "lowStock": "ઓછો સ્ટોક",
+    "doctorsOnDuty": "ડ્યુટી પર ડોક્ટર",
+    "dashboardsTitle": "એનાલિટિક્સ ડેશબોર્ડ્સ",
+    "exportPdf": "PDF નિકાસ",
+    "exportExcel": "Excel નિકાસ",
+    "settingsTitle": "હોસ્પિટલ નીતિ અને ક્લિનિકલ મર્યાદા (REQUIRES CLINICAL SIGN-OFF)",
+    "settingKey": "સેટિંગ કી",
+    "settingValue": "JSON મૂલ્ય",
+    "saveSettingBtn": "સેટિંગ સાચવો",
+    "feedbackTitle": "દર્દી પ્રતિસાદ અને ફરિયાદો",
+    "resolveBtn": "ઉકેલો",
+    "auditTitle": "તાજેતરના ઓડિટ લોગ",
+    "savedMsg": "સફળતાપૂર્વક સાચવાયું"
+  },
   "modules": {
     "reception": {
       "title": "ફ્રન્ટ ડેસ્ક અને રિસેપ્શન",

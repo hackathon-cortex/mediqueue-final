@@ -19,7 +19,7 @@
 | M13 | Review scheduling | Done | `01bac70` | Section 9 `report_published` rules, `/review-queue`, `/reports/{id}/review`, trend comparison, UI |
 | M14 | Beds and admission | Done | `90c259d` | Bed master/state machine, `ADM-`, best-fit suggest, waiting list, monitor check-in, transfers split charges, discharge PDF, housekeeping/porter tasks, daily charge job, `/ws/beds`, UI |
 | M15 | ICU | Done | `456ca21` | `/icu/readings`, configurable thresholds, NEWS2 interface, alarms + 2-min Celery escalation, ack, nursing reports, handover, round lists, `/ws/alarms`, UI |
-| M16 | Staff operations | Done | committed | Biometric attendance (device API key), rosters, ward nurse assignment, leave approvals, substitution + patient reassignment, overtime, UI |
-| M17 | Admin command centre | In Progress | — | `/admin/overview` live WS, 10 analytics dashboards + recharts, seasonal `Forecaster`, scheduled PDF/Excel reports, `/settings`, feedback/complaints, admin-level visibility, audit viewer |
-| M18 | Patient portal PWA | Pending | — | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |
+| M16 | Staff operations | Done | `ad9a792` | Biometric attendance (device API key), rosters, ward nurse assignment, leave approvals, substitution + patient reassignment, overtime, UI |
+| M17 | Admin command centre | Done | committed | `/admin/overview` live WS, 10 analytics dashboards + recharts, seasonal `Forecaster`, scheduled PDF/Excel reports, `/settings`, feedback/complaints, admin-level visibility, audit viewer |
+| M18 | Patient portal PWA | In Progress | — | OTP login, symptom booking, payment, live queue, verified reports, prescriptions, invoice PDFs, follow-ups, notifications, PWA manifest/installable |
 | M19 | Integration & release | Pending | — | Demo seed (50 patients + full catalog), full-journey E2E test, permission matrix test, rate limiting, prod docker-compose + nginx, backup/restore scripts, README, `API_CONTRACT.md`, role guides |
