@@ -565,6 +565,28 @@
     "auditTitle": "તાજેતરના ઓડિટ લોગ",
     "savedMsg": "સફળતાપૂર્વક સાચવાયું"
   },
+  "portal": {
+    "pwaReady": "ઇન્સ્ટોલેબલ PWA સક્રિય",
+    "bookTitle": "લક્ષણ ટ્રાયેજ સાથે એપોઇન્ટમેન્ટ બુક કરો",
+    "symptomsLabel": "લક્ષણો લખો (અંગ્રેજી / હિન્દી / ગુજરાતી)",
+    "doctorSelect": "ડોક્ટર પસંદ કરો",
+    "slotSelect": "ઉપલબ્ધ સમય સ્લોટ",
+    "bookBtn": "લક્ષણ તપાસો અને સ્લોટ બુક કરો",
+    "bookedMsg": "સ્લોટ હોલ્ડ થયો! પુષ્ટિ માટે ઓનલાઇન ચૂકવણી કરો.",
+    "payNowBtn": "ઓનલાઇન ચૂકવો",
+    "paymentCreated": "પેમેન્ટ ઓર્ડર બન્યો",
+    "liveQueueTitle": "મારી લાઇવ OPD કતાર (/ws/queue)",
+    "visitsTitle": "મારી વિઝિટ અને ફોલો-અપ",
+    "reportsTitle": "ચકાસાયેલ લેબ અને રેડિયોલોજી રિપોર્ટ્સ",
+    "prescriptionsTitle": "મારા પ્રિસ્ક્રિપ્શન",
+    "billsTitle": "મારા બિલ અને ઇન્વોઇસ PDF",
+    "invoicePdf": "ઇન્વોઇસ PDF",
+    "feedbackTitle": "પ્રતિસાદ અથવા ફરિયાદ મોકલો",
+    "rating": "રેટિંગ (1-5)",
+    "comment": "તમારી ટિપ્પણી",
+    "submitFeedbackBtn": "પ્રતિસાદ મોકલો",
+    "feedbackSent": "પ્રતિસાદ મોકલાયો"
+  },
   "modules": {
     "reception": {
       "title": "ફ્રન્ટ ડેસ્ક અને રિસેપ્શન",

@@ -11,7 +11,10 @@ import "../globals.css";
 
 export const metadata: Metadata = {
   title: "Roshan Multispeciality Hospital — HMS",
-  description: "Hospital Management System"
+  description: "Hospital Management System",
+  manifest: "/manifest.json",
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  appleWebApp: { capable: true, title: "Roshan HMS", statusBarStyle: "default" }
 };
 
 export default async function LocaleLayout({

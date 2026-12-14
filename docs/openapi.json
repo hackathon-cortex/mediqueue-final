@@ -1325,6 +1325,65 @@
         }
       }
     },
+    "/api/v1/doctors": {
+      "get": {
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "List Doctors Public",
+        "description": "List active hospital doctors for slot booking and patient portal.",
+        "operationId": "list_doctors_public_api_v1_doctors_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffRead"
+                  },
+                  "title": "Response List Doctors Public Api V1 Doctors Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/doctors/{doctor_id}/schedule": {
       "get": {
         "tags": [

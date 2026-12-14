@@ -1,0 +1,17 @@
+{
+  "name": "Roshan Hospital Patient Portal",
+  "short_name": "Roshan HMS",
+  "description": "Book appointments, pay online, track live OPD queue, and access verified lab & radiology reports, prescriptions, and invoices.",
+  "start_url": "/en/portal",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0d9488",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

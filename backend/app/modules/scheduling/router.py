@@ -22,8 +22,20 @@ from app.modules.scheduling.schemas import (
     DutyStatusUpdate,
     SlotRead,
 )
+from app.modules.staff.schemas import StaffRead
+from app.modules.staff.service import list_doctors_dto
 
 router = APIRouter(tags=["Scheduling"])
+
+
+@router.get("/doctors", response_model=list[StaffRead])
+async def list_doctors_public(
+    department: str | None = Query(default=None),
+    _current_user: CurrentUser = Depends(require_permission("scheduling:read")),
+    db: AsyncSession = Depends(get_db),
+) -> list[StaffRead]:
+    """List active hospital doctors for slot booking and patient portal."""
+    return await list_doctors_dto(db, department=department)
 
 
 @router.get("/doctors/{doctor_id}/schedule", response_model=DoctorScheduleResponse)

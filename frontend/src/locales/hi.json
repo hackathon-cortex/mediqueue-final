@@ -565,6 +565,28 @@
     "auditTitle": "नवीनतम ऑडिट लॉग",
     "savedMsg": "सफलतापूर्वक सहेजा गया"
   },
+  "portal": {
+    "pwaReady": "इंस्टॉल करने योग्य PWA सक्रिय",
+    "bookTitle": "लक्षण ट्रायज के साथ अपॉइंटमेंट बुक करें",
+    "symptomsLabel": "लक्षण लिखें (अंग्रेजी / हिंदी / गुजराती)",
+    "doctorSelect": "डॉक्टर चुनें",
+    "slotSelect": "उपलब्ध समय स्लॉट",
+    "bookBtn": "लक्षण जांचें व स्लॉट बुक करें",
+    "bookedMsg": "स्लॉट होल्ड हुआ! पुष्टि के लिए ऑनलाइन भुगतान करें।",
+    "payNowBtn": "ऑनलाइन भुगतान करें",
+    "paymentCreated": "भुगतान ऑर्डर बना",
+    "liveQueueTitle": "मेरी लाइव ओपीडी कतार (/ws/queue)",
+    "visitsTitle": "मेरी विज़िट व फॉलो-अप",
+    "reportsTitle": "सत्यापित लैब व रेडियोलॉजी रिपोर्ट",
+    "prescriptionsTitle": "मेरे प्रिस्क्रिप्शन",
+    "billsTitle": "मेरे बिल व चालान PDF",
+    "invoicePdf": "चालान PDF",
+    "feedbackTitle": "प्रतिक्रिया या शिकायत भेजें",
+    "rating": "रेटिंग (1-5)",
+    "comment": "आपकी टिप्पणी",
+    "submitFeedbackBtn": "प्रतिक्रिया भेजें",
+    "feedbackSent": "प्रतिक्रिया भेजी गई"
+  },
   "modules": {
     "reception": {
       "title": "फ्रंट डेस्क और रिसेप्शन",

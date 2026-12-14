@@ -565,6 +565,28 @@
     "auditTitle": "Recent Audit Logs",
     "savedMsg": "Saved successfully"
   },
+  "portal": {
+    "pwaReady": "Installable PWA Active",
+    "bookTitle": "Book Consultation with Symptom Triage",
+    "symptomsLabel": "Describe Symptoms (English / Hindi / Gujarati)",
+    "doctorSelect": "Select Doctor",
+    "slotSelect": "Available Time Slot",
+    "bookBtn": "Assess Symptoms & Book Slot",
+    "bookedMsg": "Slot held! Complete online payment to confirm.",
+    "payNowBtn": "Pay Online Now",
+    "paymentCreated": "Payment order created",
+    "liveQueueTitle": "My Live OPD Queue (/ws/queue)",
+    "visitsTitle": "My Visits & Follow-ups",
+    "reportsTitle": "Verified Lab & Radiology Reports",
+    "prescriptionsTitle": "My Prescriptions",
+    "billsTitle": "My Bills & Invoice PDFs",
+    "invoicePdf": "Invoice PDF",
+    "feedbackTitle": "Share Feedback or Complaint",
+    "rating": "Rating (1-5)",
+    "comment": "Your Comment",
+    "submitFeedbackBtn": "Submit Feedback",
+    "feedbackSent": "Feedback submitted"
+  },
   "modules": {
     "reception": {
       "title": "Front Desk & Reception",
