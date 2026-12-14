@@ -1295,6 +1295,293 @@
         }
       }
     },
+    "/api/v1/appointments": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Book Appointment",
+        "description": "Book an appointment (10-min slot hold), walk-in, or emergency bypass.",
+        "operationId": "book_appointment_api_v1_appointments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentBookingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/cancel": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Cancel Appointment",
+        "description": "Cancel an appointment, release slot, and flag refund eligibility.",
+        "operationId": "cancel_appointment_api_v1_appointments__appointment_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appointment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appointment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits/{visit_id}/check-in": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Check In Visit",
+        "description": "Mark patient arrival, issue token if missing, and notify nurse station.",
+        "operationId": "check_in_visit_api_v1_visits__visit_id__check_in_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue": {
+      "get": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Get Queue",
+        "description": "Return live priority-ordered queue for a doctor.",
+        "operationId": "get_queue_api_v1_queue_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doctor"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/{doctor_id}/next-patient": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Call Next Patient",
+        "description": "Call the highest-priority waiting patient for the doctor.",
+        "operationId": "call_next_patient_api_v1_doctors__doctor_id__next_patient_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doctor Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTokenRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -1463,6 +1750,235 @@
         "title": "AllergyItem",
         "description": "Structured allergy entry."
       },
+      "AppointmentBookRequest": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Id"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "booking_mode": {
+            "type": "string",
+            "pattern": "^(online|walk_in|emergency)$",
+            "title": "Booking Mode",
+            "default": "online"
+          },
+          "queue_type": {
+            "type": "string",
+            "pattern": "^(fresh|report_review|walk_in|emergency)$",
+            "title": "Queue Type",
+            "default": "fresh"
+          },
+          "urgency": {
+            "type": "string",
+            "pattern": "^(routine|urgent|critical)$",
+            "title": "Urgency",
+            "default": "routine"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Symptoms"
+          },
+          "chief_complaint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chief Complaint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_id"
+        ],
+        "title": "AppointmentBookRequest",
+        "description": "Book an appointment (online slot hold, walk-in, or emergency bypass)."
+      },
+      "AppointmentBookingResponse": {
+        "properties": {
+          "visit": {
+            "$ref": "#/components/schemas/VisitRead"
+          },
+          "appointment": {
+            "$ref": "#/components/schemas/AppointmentRead"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueTokenRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit",
+          "appointment"
+        ],
+        "title": "AppointmentBookingResponse",
+        "description": "Composite response returned upon appointment booking."
+      },
+      "AppointmentCancelRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 2,
+            "title": "Reason",
+            "default": "Patient requested cancellation"
+          }
+        },
+        "type": "object",
+        "title": "AppointmentCancelRequest",
+        "description": "Cancel an appointment."
+      },
+      "AppointmentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Id"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled Date"
+          },
+          "scheduled_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Time"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "hold_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Expires At"
+          },
+          "payment_verified": {
+            "type": "boolean",
+            "title": "Payment Verified"
+          },
+          "refund_eligible": {
+            "type": "boolean",
+            "title": "Refund Eligible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "visit_id",
+          "patient_id",
+          "doctor_id",
+          "slot_id",
+          "scheduled_date",
+          "scheduled_time",
+          "status",
+          "hold_expires_at",
+          "payment_verified",
+          "refund_eligible"
+        ],
+        "title": "AppointmentRead",
+        "description": "Appointment record schema."
+      },
       "AuditLogRead": {
         "properties": {
           "id": {
@@ -1580,6 +2096,34 @@
         ],
         "title": "AuditLogRead",
         "description": "Public schema for reading audit logs."
+      },
+      "CheckInResponse": {
+        "properties": {
+          "visit": {
+            "$ref": "#/components/schemas/VisitRead"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueTokenRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nurse_station_notified": {
+            "type": "boolean",
+            "title": "Nurse Station Notified",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit"
+        ],
+        "title": "CheckInResponse",
+        "description": "Response after marking patient arrival at check-in."
       },
       "CoveringDoctorSuggestion": {
         "properties": {
@@ -2695,6 +3239,119 @@
         "title": "PatientUpdate",
         "description": "Update patient demographics, allergies, or background."
       },
+      "QueueListResponse": {
+        "properties": {
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "queue_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Queue Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueTokenRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "wait_model_version": {
+            "type": "string",
+            "title": "Wait Model Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doctor_id",
+          "queue_date",
+          "items",
+          "wait_model_version"
+        ],
+        "title": "QueueListResponse",
+        "description": "Live ordered queue for a doctor."
+      },
+      "QueueTokenRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "token_number": {
+            "type": "integer",
+            "title": "Token Number"
+          },
+          "token_display": {
+            "type": "string",
+            "title": "Token Display"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "queue_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Queue Date"
+          },
+          "queue_type": {
+            "type": "string",
+            "title": "Queue Type"
+          },
+          "urgency": {
+            "type": "string",
+            "title": "Urgency"
+          },
+          "priority_rank": {
+            "type": "integer",
+            "title": "Priority Rank"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "estimated_wait_minutes": {
+            "type": "integer",
+            "title": "Estimated Wait Minutes"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "token_number",
+          "token_display",
+          "visit_id",
+          "patient_id",
+          "doctor_id",
+          "queue_date",
+          "queue_type",
+          "urgency",
+          "priority_rank",
+          "status",
+          "estimated_wait_minutes"
+        ],
+        "title": "QueueTokenRead",
+        "description": "Priority queue token schema."
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -3393,6 +4050,104 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VisitRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "visit_code": {
+            "type": "string",
+            "title": "Visit Code"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Id"
+          },
+          "visit_type": {
+            "type": "string",
+            "title": "Visit Type"
+          },
+          "booking_mode": {
+            "type": "string",
+            "title": "Booking Mode"
+          },
+          "urgency": {
+            "type": "string",
+            "title": "Urgency"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Symptoms"
+          },
+          "chief_complaint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chief Complaint"
+          },
+          "checked_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked In At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "visit_code",
+          "patient_id",
+          "doctor_id",
+          "visit_type",
+          "booking_mode",
+          "urgency",
+          "status",
+          "symptoms",
+          "chief_complaint",
+          "checked_in_at",
+          "created_at"
+        ],
+        "title": "VisitRead",
+        "description": "Visit record schema."
       }
     },
     "securitySchemes": {

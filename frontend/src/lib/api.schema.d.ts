@@ -196,6 +196,314 @@ export interface paths {
         patch: operations["update_staff_api_v1_staff__staff_id__patch"];
         trace?: never;
     };
+    "/api/v1/patients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Patients
+         * @description Search patients by phone, ID, or name (patients see only their own records).
+         */
+        get: operations["search_patients_api_v1_patients_get"];
+        put?: never;
+        /**
+         * Create Patient
+         * @description Register a patient with phone-based family suffix and PAT- ID.
+         */
+        post: operations["create_patient_api_v1_patients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Patient
+         * @description Get a single patient record (patients can read only their own).
+         */
+        get: operations["get_patient_api_v1_patients__patient_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Patient
+         * @description Update patient profile, allergies, chronic conditions, and current medicines.
+         */
+        patch: operations["update_patient_api_v1_patients__patient_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Patient History
+         * @description Get aggregated patient medical history with mandatory clinical read audit.
+         */
+        get: operations["get_patient_history_api_v1_patients__patient_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Doctor Schedule
+         * @description Return a doctor's profile, weekly rosters, and leave windows.
+         */
+        get: operations["get_doctor_schedule_api_v1_doctors__doctor_id__schedule_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upsert Doctor Profile
+         * @description Create or update a doctor's scheduling profile.
+         */
+        put: operations["upsert_doctor_profile_api_v1_doctors__doctor_id__profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/duty-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Duty Status
+         * @description Set doctor duty status (on_duty, off_duty, on_call) and suggest covering doctors if off duty.
+         */
+        put: operations["set_duty_status_api_v1_doctors__doctor_id__duty_status_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/rosters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Roster
+         * @description Add a weekly shift roster entry for a doctor.
+         */
+        post: operations["create_roster_api_v1_doctors__doctor_id__rosters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/leaves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Leave
+         * @description Record a doctor leave and block slots for the leave range.
+         */
+        post: operations["create_leave_api_v1_doctors__doctor_id__leaves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Available Slots
+         * @description Generate and list appointment slots (free, held, booked, blocked) for a date.
+         */
+        get: operations["get_available_slots_api_v1_doctors__doctor_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/covering-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Covering Suggestions
+         * @description Suggest available covering doctors matching specialty.
+         */
+        get: operations["get_covering_suggestions_api_v1_doctors__doctor_id__covering_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book Appointment
+         * @description Book an appointment (10-min slot hold), walk-in, or emergency bypass.
+         */
+        post: operations["book_appointment_api_v1_appointments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Appointment
+         * @description Cancel an appointment, release slot, and flag refund eligibility.
+         */
+        post: operations["cancel_appointment_api_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visit_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In Visit
+         * @description Mark patient arrival, issue token if missing, and notify nurse station.
+         */
+        post: operations["check_in_visit_api_v1_visits__visit_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Queue
+         * @description Return live priority-ordered queue for a doctor.
+         */
+        get: operations["get_queue_api_v1_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctor_id}/next-patient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call Next Patient
+         * @description Call the highest-priority waiting patient for the doctor.
+         */
+        post: operations["call_next_patient_api_v1_doctors__doctor_id__next_patient_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -220,6 +528,117 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AllergyItem
+         * @description Structured allergy entry.
+         */
+        AllergyItem: {
+            /** Substance */
+            substance: string;
+            /** Reaction */
+            reaction?: string | null;
+            /**
+             * Severity
+             * @default moderate
+             */
+            severity: string;
+        };
+        /**
+         * AppointmentBookRequest
+         * @description Book an appointment (online slot hold, walk-in, or emergency bypass).
+         */
+        AppointmentBookRequest: {
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Doctor Id */
+            doctor_id?: string | null;
+            /** Slot Id */
+            slot_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /**
+             * Booking Mode
+             * @default online
+             */
+            booking_mode: string;
+            /**
+             * Queue Type
+             * @default fresh
+             */
+            queue_type: string;
+            /**
+             * Urgency
+             * @default routine
+             */
+            urgency: string;
+            /** Symptoms */
+            symptoms?: string[];
+            /** Chief Complaint */
+            chief_complaint?: string | null;
+        };
+        /**
+         * AppointmentBookingResponse
+         * @description Composite response returned upon appointment booking.
+         */
+        AppointmentBookingResponse: {
+            visit: components["schemas"]["VisitRead"];
+            appointment: components["schemas"]["AppointmentRead"];
+            token?: components["schemas"]["QueueTokenRead"] | null;
+        };
+        /**
+         * AppointmentCancelRequest
+         * @description Cancel an appointment.
+         */
+        AppointmentCancelRequest: {
+            /**
+             * Reason
+             * @default Patient requested cancellation
+             */
+            reason: string;
+        };
+        /**
+         * AppointmentRead
+         * @description Appointment record schema.
+         */
+        AppointmentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Doctor Id */
+            doctor_id: string | null;
+            /** Slot Id */
+            slot_id: string | null;
+            /**
+             * Scheduled Date
+             * Format: date
+             */
+            scheduled_date: string;
+            /** Scheduled Time */
+            scheduled_time: string | null;
+            /** Status */
+            status: string;
+            /** Hold Expires At */
+            hold_expires_at: string | null;
+            /** Payment Verified */
+            payment_verified: boolean;
+            /** Refund Eligible */
+            refund_eligible: boolean;
+        };
         /**
          * AuditLogRead
          * @description Public schema for reading audit logs.
@@ -257,6 +676,265 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * CheckInResponse
+         * @description Response after marking patient arrival at check-in.
+         */
+        CheckInResponse: {
+            visit: components["schemas"]["VisitRead"];
+            token?: components["schemas"]["QueueTokenRead"] | null;
+            /**
+             * Nurse Station Notified
+             * @default true
+             */
+            nurse_station_notified: boolean;
+        };
+        /**
+         * CoveringDoctorSuggestion
+         * @description Suggested covering doctor of the same specialty.
+         */
+        CoveringDoctorSuggestion: {
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Specialty */
+            specialty: string;
+            /** Department */
+            department: string;
+            /** Duty Status */
+            duty_status: string;
+        };
+        /**
+         * CurrentMedicineItem
+         * @description Structured active medication entry.
+         */
+        CurrentMedicineItem: {
+            /** Name */
+            name: string;
+            /** Dose */
+            dose?: string | null;
+            /** Frequency */
+            frequency?: string | null;
+        };
+        /**
+         * DoctorLeaveCreate
+         * @description Create a doctor leave window.
+         */
+        DoctorLeaveCreate: {
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @default approved
+             */
+            status: string;
+            /** Covering Doctor Id */
+            covering_doctor_id?: string | null;
+        };
+        /**
+         * DoctorLeaveRead
+         * @description Doctor leave record schema.
+         */
+        DoctorLeaveRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Covering Doctor Id */
+            covering_doctor_id: string | null;
+        };
+        /**
+         * DoctorProfileRead
+         * @description Doctor scheduling profile schema.
+         */
+        DoctorProfileRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Department */
+            department: string;
+            /** Specialty */
+            specialty: string;
+            /** Consultation Fee */
+            consultation_fee: string;
+            /** Slot Duration Minutes */
+            slot_duration_minutes: number;
+            /** Duty Status */
+            duty_status: string;
+            /** Assignment Type */
+            assignment_type: string;
+        };
+        /**
+         * DoctorProfileUpsert
+         * @description Create or update a doctor's scheduling profile.
+         */
+        DoctorProfileUpsert: {
+            /** Specialty */
+            specialty: string;
+            /**
+             * Department
+             * @default General Medicine
+             */
+            department: string;
+            /**
+             * Consultation Fee
+             * @default 500.00
+             */
+            consultation_fee: number | string;
+            /**
+             * Slot Duration Minutes
+             * @default 15
+             */
+            slot_duration_minutes: number;
+            /**
+             * Duty Status
+             * @default on_duty
+             */
+            duty_status: string;
+            /**
+             * Assignment Type
+             * @default opd
+             */
+            assignment_type: string;
+        };
+        /**
+         * DoctorRosterCreate
+         * @description Add a weekly roster entry for a doctor.
+         */
+        DoctorRosterCreate: {
+            /** Day Of Week */
+            day_of_week: number;
+            /**
+             * Shift
+             * @default morning
+             */
+            shift: string;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /**
+             * Assignment
+             * @default opd
+             */
+            assignment: string;
+            /**
+             * Is On Call
+             * @default false
+             */
+            is_on_call: boolean;
+        };
+        /**
+         * DoctorRosterRead
+         * @description Doctor roster entry schema.
+         */
+        DoctorRosterRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Day Of Week */
+            day_of_week: number;
+            /** Shift */
+            shift: string;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /** Assignment */
+            assignment: string;
+            /** Is On Call */
+            is_on_call: boolean;
+        };
+        /**
+         * DoctorScheduleResponse
+         * @description Combined doctor schedule, rosters, and leaves.
+         */
+        DoctorScheduleResponse: {
+            profile: components["schemas"]["DoctorProfileRead"];
+            /** Rosters */
+            rosters: components["schemas"]["DoctorRosterRead"][];
+            /** Leaves */
+            leaves: components["schemas"]["DoctorLeaveRead"][];
+        };
+        /**
+         * DutyStatusResponse
+         * @description Response after updating duty status, including covering suggestions if off duty.
+         */
+        DutyStatusResponse: {
+            profile: components["schemas"]["DoctorProfileRead"];
+            /** Covering Suggestions */
+            covering_suggestions?: components["schemas"]["CoveringDoctorSuggestion"][];
+        };
+        /**
+         * DutyStatusUpdate
+         * @description Update doctor duty status.
+         */
+        DutyStatusUpdate: {
+            /** Duty Status */
+            duty_status: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -317,6 +995,223 @@ export interface components {
             tokens?: components["schemas"]["TokenResponse"] | null;
         };
         /**
+         * PatientCreate
+         * @description Register a patient with phone-based family suffix.
+         */
+        PatientCreate: {
+            /** Phone */
+            phone: string;
+            /** Family Suffix */
+            family_suffix?: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Age */
+            age?: number | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /**
+             * Gender
+             * @default other
+             */
+            gender: string;
+            /** Address */
+            address?: string | null;
+            /** Blood Group */
+            blood_group?: string | null;
+            /** Emergency Contact */
+            emergency_contact?: string | null;
+            /** Allergies */
+            allergies?: components["schemas"]["AllergyItem"][];
+            /** Chronic Conditions */
+            chronic_conditions?: string[];
+            /** Current Medicines */
+            current_medicines?: components["schemas"]["CurrentMedicineItem"][];
+            /** Background Notes */
+            background_notes?: string | null;
+        };
+        /**
+         * PatientHistoryResponse
+         * @description Aggregated patient clinical history.
+         */
+        PatientHistoryResponse: {
+            patient: components["schemas"]["PatientRead"];
+            /** Visits */
+            visits?: {
+                [key: string]: unknown;
+            }[];
+            /** Vitals */
+            vitals?: {
+                [key: string]: unknown;
+            }[];
+            /** Prescriptions */
+            prescriptions?: {
+                [key: string]: unknown;
+            }[];
+            /** Lab Reports */
+            lab_reports?: {
+                [key: string]: unknown;
+            }[];
+            /** Radiology Reports */
+            radiology_reports?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * PatientRead
+         * @description Public patient record schema.
+         */
+        PatientRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Patient Code */
+            patient_code: string;
+            /** Phone */
+            phone: string;
+            /** Family Suffix */
+            family_suffix: string;
+            /** Family Code */
+            family_code: string;
+            /** User Id */
+            user_id: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Age */
+            age: number | null;
+            /** Date Of Birth */
+            date_of_birth: string | null;
+            /** Gender */
+            gender: string;
+            /** Address */
+            address: string | null;
+            /** Blood Group */
+            blood_group: string | null;
+            /** Emergency Contact */
+            emergency_contact: string | null;
+            /** Allergies */
+            allergies: {
+                [key: string]: unknown;
+            }[];
+            /** Chronic Conditions */
+            chronic_conditions: string[];
+            /** Current Medicines */
+            current_medicines: {
+                [key: string]: unknown;
+            }[];
+            /** Background Notes */
+            background_notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * PatientUpdate
+         * @description Update patient demographics, allergies, or background.
+         */
+        PatientUpdate: {
+            /** Full Name */
+            full_name?: string | null;
+            /** Age */
+            age?: number | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Blood Group */
+            blood_group?: string | null;
+            /** Emergency Contact */
+            emergency_contact?: string | null;
+            /** Allergies */
+            allergies?: components["schemas"]["AllergyItem"][] | null;
+            /** Chronic Conditions */
+            chronic_conditions?: string[] | null;
+            /** Current Medicines */
+            current_medicines?: components["schemas"]["CurrentMedicineItem"][] | null;
+            /** Background Notes */
+            background_notes?: string | null;
+        };
+        /**
+         * QueueListResponse
+         * @description Live ordered queue for a doctor.
+         */
+        QueueListResponse: {
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /**
+             * Queue Date
+             * Format: date
+             */
+            queue_date: string;
+            /** Items */
+            items: components["schemas"]["QueueTokenRead"][];
+            /** Wait Model Version */
+            wait_model_version: string;
+        };
+        /**
+         * QueueTokenRead
+         * @description Priority queue token schema.
+         */
+        QueueTokenRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token Number */
+            token_number: number;
+            /** Token Display */
+            token_display: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /**
+             * Queue Date
+             * Format: date
+             */
+            queue_date: string;
+            /** Queue Type */
+            queue_type: string;
+            /** Urgency */
+            urgency: string;
+            /** Priority Rank */
+            priority_rank: number;
+            /** Status */
+            status: string;
+            /** Estimated Wait Minutes */
+            estimated_wait_minutes: number;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+        };
+        /**
          * RefreshRequest
          * @description Refresh token rotation request.
          */
@@ -350,6 +1245,43 @@ export interface components {
             is_system: boolean;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * SlotRead
+         * @description Generated appointment slot schema.
+         */
+        SlotRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /**
+             * Slot Date
+             * Format: date
+             */
+            slot_date: string;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /** State */
+            state: string;
+            /** Held Until */
+            held_until: string | null;
+            /** Held By Visit Id */
+            held_by_visit_id: string | null;
         };
         /**
          * StaffCreate
@@ -523,6 +1455,45 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VisitRead
+         * @description Visit record schema.
+         */
+        VisitRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Visit Code */
+            visit_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Doctor Id */
+            doctor_id: string | null;
+            /** Visit Type */
+            visit_type: string;
+            /** Booking Mode */
+            booking_mode: string;
+            /** Urgency */
+            urgency: string;
+            /** Status */
+            status: string;
+            /** Symptoms */
+            symptoms: string[];
+            /** Chief Complaint */
+            chief_complaint: string | null;
+            /** Checked In At */
+            checked_in_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -879,6 +1850,571 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_patients_api_v1_patients_get: {
+        parameters: {
+            query?: {
+                phone?: string | null;
+                patient_code?: string | null;
+                name?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_patient_api_v1_patients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_patient_api_v1_patients__patient_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_patient_api_v1_patients__patient_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_patient_history_api_v1_patients__patient_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_doctor_schedule_api_v1_doctors__doctor_id__schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_doctor_profile_api_v1_doctors__doctor_id__profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorProfileUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_duty_status_api_v1_doctors__doctor_id__duty_status_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DutyStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_roster_api_v1_doctors__doctor_id__rosters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorRosterCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorRosterRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_leave_api_v1_doctors__doctor_id__leaves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoctorLeaveCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorLeaveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_available_slots_api_v1_doctors__doctor_id__slots_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_covering_suggestions_api_v1_doctors__doctor_id__covering_suggestion_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoveringDoctorSuggestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_appointment_api_v1_appointments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentBookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentBookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_appointment_api_v1_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in_visit_api_v1_visits__visit_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_queue_api_v1_queue_get: {
+        parameters: {
+            query: {
+                doctor: string;
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_next_patient_api_v1_doctors__doctor_id__next_patient_post: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                doctor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueTokenRead"];
                 };
             };
             /** @description Validation Error */

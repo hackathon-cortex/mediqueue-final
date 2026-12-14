@@ -1,0 +1,122 @@
+"""Appointments and live consultation queue API endpoints."""
+
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import get_db
+from app.core.deps import (
+    CurrentUser,
+    get_client_ip,
+    require_any_permission,
+    require_permission,
+)
+from app.modules.appointments import service
+from app.modules.appointments.schemas import (
+    AppointmentBookingResponse,
+    AppointmentBookRequest,
+    AppointmentCancelRequest,
+    AppointmentRead,
+    CheckInResponse,
+    QueueListResponse,
+    QueueTokenRead,
+)
+
+router = APIRouter(tags=["Appointments & Queue"])
+
+
+@router.post(
+    "/appointments",
+    response_model=AppointmentBookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def book_appointment(
+    payload: AppointmentBookRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(
+        require_any_permission("appointments:write", "appointments:write_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> AppointmentBookingResponse:
+    """Book an appointment (10-min slot hold), walk-in, or emergency bypass."""
+    if payload.booking_mode in ("walk_in", "emergency") and not current_user.has_permission(
+        "appointments:write"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Staff permission required for walk-in or emergency booking",
+        )
+    return await service.book_appointment(
+        db,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.post("/appointments/{appointment_id}/cancel", response_model=AppointmentRead)
+async def cancel_appointment(
+    appointment_id: uuid.UUID,
+    payload: AppointmentCancelRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(
+        require_any_permission("appointments:write", "appointments:write_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> AppointmentRead:
+    """Cancel an appointment, release slot, and flag refund eligibility."""
+    appt = await service.cancel_appointment(
+        db,
+        appointment_id=appointment_id,
+        reason=payload.reason,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return AppointmentRead.model_validate(appt)
+
+
+@router.post("/visits/{visit_id}/check-in", response_model=CheckInResponse)
+async def check_in_visit(
+    visit_id: uuid.UUID,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("appointments:write")),
+    db: AsyncSession = Depends(get_db),
+) -> CheckInResponse:
+    """Mark patient arrival, issue token if missing, and notify nurse station."""
+    return await service.check_in_visit(
+        db,
+        visit_id=visit_id,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.get("/queue", response_model=QueueListResponse)
+async def get_queue(
+    doctor: uuid.UUID = Query(...),
+    queue_date: date | None = Query(default=None, alias="date"),
+    _current_user: CurrentUser = Depends(require_permission("queue:read")),
+    db: AsyncSession = Depends(get_db),
+) -> QueueListResponse:
+    """Return live priority-ordered queue for a doctor."""
+    return await service.get_doctor_queue(db, doctor_id=doctor, queue_date=queue_date)
+
+
+@router.post("/doctors/{doctor_id}/next-patient", response_model=QueueTokenRead)
+async def call_next_patient(
+    doctor_id: uuid.UUID,
+    request: Request,
+    queue_date: date | None = Query(default=None, alias="date"),
+    current_user: CurrentUser = Depends(require_permission("queue:manage")),
+    db: AsyncSession = Depends(get_db),
+) -> QueueTokenRead:
+    """Call the highest-priority waiting patient for the doctor."""
+    return await service.call_next_patient(
+        db,
+        doctor_id=doctor_id,
+        queue_date=queue_date,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )

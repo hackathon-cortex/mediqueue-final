@@ -5,9 +5,11 @@ import json
 import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from typing import Any
 
 import redis.asyncio as aioredis
+from fastapi import WebSocket, WebSocketDisconnect
 
 from app.core.config import settings
 
@@ -83,6 +85,45 @@ class LocalWebSocketHub:
                 await ws.send_text(text)
             except Exception:
                 await cls.disconnect(channel, ws)
+
+
+async def stream_channel_to_websocket(channel: str, websocket: WebSocket) -> None:
+    """Register websocket on LocalWebSocketHub and forward Redis pub/sub messages when available."""
+    await LocalWebSocketHub.connect(channel, websocket)
+    pubsub_task: asyncio.Task[None] | None = None
+
+    async def _redis_forwarder() -> None:
+        client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+        pubsub = client.pubsub()
+        try:
+            await pubsub.subscribe(channel)
+            async for msg in pubsub.listen():
+                if msg.get("type") == "message" and msg.get("data"):
+                    await websocket.send_text(str(msg["data"]))
+        finally:
+            with suppress(Exception):
+                await pubsub.unsubscribe(channel)
+                await client.aclose()
+
+    try:
+        try:
+            probe = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+            await asyncio.wait_for(probe.ping(), timeout=0.3)
+            await probe.aclose()
+            pubsub_task = asyncio.create_task(_redis_forwarder())
+        except Exception:
+            pubsub_task = None
+
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if pubsub_task is not None:
+            pubsub_task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await pubsub_task
+        await LocalWebSocketHub.disconnect(channel, websocket)
 
 
 event_bus = EventBus()

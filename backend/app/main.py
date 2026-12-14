@@ -1,11 +1,13 @@
 """FastAPI application entrypoint."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.audit import build_audit_router
 from app.core.config import settings
 from app.core.deps import require_permission
+from app.core.events import stream_channel_to_websocket
+from app.modules.appointments.router import router as appointments_router
 from app.modules.auth.router import router as auth_router
 from app.modules.patients.router import router as patients_router
 from app.modules.scheduling.router import router as scheduling_router
@@ -44,7 +46,13 @@ def create_app() -> FastAPI:
     application.include_router(staff_router, prefix=api_prefix)
     application.include_router(patients_router, prefix=api_prefix)
     application.include_router(scheduling_router, prefix=api_prefix)
+    application.include_router(appointments_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
+
+    @application.websocket("/ws/queue")
+    async def ws_queue(websocket: WebSocket) -> None:
+        """Real-time OPD queue and wait-time stream."""
+        await stream_channel_to_websocket("ws:queue", websocket)
 
     return application
 

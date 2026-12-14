@@ -1,0 +1,269 @@
+"""M5 Appointments & Queue tests: slot holds, timeout job, check-in, priority queue, emergency, /ws/queue."""
+
+import uuid
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.testclient import TestClient
+
+from app.core.events import LocalWebSocketHub
+from app.main import app
+from app.modules.appointments.models import Appointment
+from app.modules.appointments.service import expire_held_appointments
+from app.modules.scheduling.models import AppointmentSlot
+
+
+@pytest.mark.asyncio
+async def test_appointment_hold_cancel_check_in_and_priority_queue(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    auth_headers_for,
+) -> None:
+    """Verify booking, permission checks, priority queue sorting, check-in, and next-patient."""
+    front_desk = await auth_headers_for("front_desk")
+    doctor = await auth_headers_for("doctor")
+    housekeeping = await auth_headers_for("housekeeping")
+    patient_headers = await auth_headers_for("patient")
+
+    # Fetch doctor ID
+    doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
+
+    # Register 3 patients (one linked to seeded patient user)
+    p_own = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919800000014", "full_name": "Fresh Patient", "gender": "male"},
+        )
+    ).json()
+    p_review = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919855555551", "full_name": "Report Review Patient", "gender": "female"},
+        )
+    ).json()
+    p_crit = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919855555552", "full_name": "Critical Emergency Patient", "gender": "male"},
+        )
+    ).json()
+
+    today = date.today()
+    slots = (
+        await client.get(f"/api/v1/doctors/{doc_id}/slots?date={today.isoformat()}", headers=front_desk)
+    ).json()
+    slot_0_id = slots[0]["id"]
+    slot_1_id = slots[1]["id"]
+
+    # Permission-denied checks for all M5 endpoints
+    assert (
+        await client.post(
+            "/api/v1/appointments",
+            headers=housekeeping,
+            json={"patient_id": p_own["id"], "doctor_id": doc_id, "slot_id": slot_0_id},
+        )
+    ).status_code == 403
+    assert (
+        await client.post(
+            "/api/v1/appointments",
+            headers=patient_headers,
+            json={"patient_id": p_review["id"], "doctor_id": doc_id, "slot_id": slot_0_id},
+        )
+    ).status_code == 403
+    assert (await client.get(f"/api/v1/queue?doctor={doc_id}", headers=housekeeping)).status_code == 403
+    assert (
+        await client.post(f"/api/v1/doctors/{doc_id}/next-patient", headers=patient_headers)
+    ).status_code == 403
+
+    # 1. Patient books online slot -> 10-min hold
+    book1 = await client.post(
+        "/api/v1/appointments",
+        headers=patient_headers,
+        json={"patient_id": p_own["id"], "doctor_id": doc_id, "slot_id": slot_0_id},
+    )
+    assert book1.status_code == 201
+    b1 = book1.json()
+    assert b1["visit"]["visit_code"].startswith("VIS-")
+    assert b1["appointment"]["status"] == "held"
+    assert b1["appointment"]["hold_expires_at"] is not None
+
+    # Double-booking same held slot returns 409
+    dup = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={"patient_id": p_review["id"], "doctor_id": doc_id, "slot_id": slot_0_id},
+    )
+    assert dup.status_code == 409
+
+    # Check-in permission denied for patient, allowed for front_desk
+    v1_id = b1["visit"]["id"]
+    assert (
+        await client.post(f"/api/v1/visits/{v1_id}/check-in", headers=patient_headers)
+    ).status_code == 403
+    ci1 = await client.post(f"/api/v1/visits/{v1_id}/check-in", headers=front_desk)
+    assert ci1.status_code == 200
+    assert ci1.json()["visit"]["status"] == "checked_in"
+    assert ci1.json()["token"]["queue_type"] == "fresh"
+
+    # 2. Walk-in report-review return (arrives AFTER fresh patient)
+    book2 = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={
+            "patient_id": p_review["id"],
+            "doctor_id": doc_id,
+            "scheduled_date": today.isoformat(),
+            "booking_mode": "walk_in",
+            "queue_type": "report_review",
+        },
+    )
+    assert book2.status_code == 201
+    assert book2.json()["token"]["queue_type"] == "report_review"
+
+    # 3. Emergency bypass (arrives LAST, must be FIRST in queue!)
+    book3 = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={
+            "patient_id": p_crit["id"],
+            "doctor_id": doc_id,
+            "scheduled_date": today.isoformat(),
+            "booking_mode": "emergency",
+            "urgency": "critical",
+            "symptoms": ["chest pain"],
+        },
+    )
+    assert book3.status_code == 201
+    b3 = book3.json()
+    assert b3["visit"]["visit_type"] == "EMERGENCY"
+    assert b3["visit"]["status"] == "emergency_er"
+
+    # Live queue order: critical -> report_review -> fresh
+    q_res = await client.get(f"/api/v1/queue?doctor={doc_id}&date={today.isoformat()}", headers=doctor)
+    assert q_res.status_code == 200
+    items = q_res.json()["items"]
+    assert len(items) == 3
+    assert [i["patient_id"] for i in items] == [p_crit["id"], p_review["id"], p_own["id"]]
+
+    # Call next patient twice: critical first, then report_review
+    n1 = await client.post(
+        f"/api/v1/doctors/{doc_id}/next-patient?date={today.isoformat()}",
+        headers=doctor,
+    )
+    assert n1.status_code == 200
+    assert n1.json()["patient_id"] == p_crit["id"]
+
+    n2 = await client.post(
+        f"/api/v1/doctors/{doc_id}/next-patient?date={today.isoformat()}",
+        headers=doctor,
+    )
+    assert n2.status_code == 200
+    assert n2.json()["patient_id"] == p_review["id"]
+
+    # Cancel appointment test (book slot_1 then cancel -> slot returns to free)
+    book_cancel = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={"patient_id": p_own["id"], "doctor_id": doc_id, "slot_id": slot_1_id},
+    )
+    assert book_cancel.status_code == 201
+    appt_cancel_id = book_cancel.json()["appointment"]["id"]
+
+    assert (
+        await client.post(
+            f"/api/v1/appointments/{appt_cancel_id}/cancel",
+            headers=housekeeping,
+            json={"reason": "No reason"},
+        )
+    ).status_code == 403
+
+    cancel_res = await client.post(
+        f"/api/v1/appointments/{appt_cancel_id}/cancel",
+        headers=patient_headers,
+        json={"reason": "Cannot make it"},
+    )
+    assert cancel_res.status_code == 200
+    assert cancel_res.json()["status"] == "cancelled"
+
+    slot1_after = await db_session.get(AppointmentSlot, uuid.UUID(slot_1_id))
+    assert slot1_after is not None and slot1_after.state == "free"
+
+    # Patient history now includes visit
+    hist = await client.get(f"/api/v1/patients/{p_own['id']}/history", headers=patient_headers)
+    assert hist.status_code == 200
+    assert len(hist.json()["visits"]) >= 1
+
+
+@pytest.mark.asyncio
+async def test_slot_hold_timeout_expiration_releases_slot(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    auth_headers_for,
+) -> None:
+    """Verify expired 10-minute slot holds are released by the timeout job."""
+    front_desk = await auth_headers_for("front_desk")
+    doctor = await auth_headers_for("doctor")
+
+    doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
+    patient = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919866666666", "full_name": "Timeout Patient", "gender": "female"},
+        )
+    ).json()
+
+    tomorrow = date.today() + timedelta(days=1)
+    slots = (
+        await client.get(f"/api/v1/doctors/{doc_id}/slots?date={tomorrow.isoformat()}", headers=front_desk)
+    ).json()
+    slot_id = slots[0]["id"]
+
+    book = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={"patient_id": patient["id"], "doctor_id": doc_id, "slot_id": slot_id},
+    )
+    assert book.status_code == 201
+    appt_id = uuid.UUID(book.json()["appointment"]["id"])
+
+    # Fast-forward hold expiration into the past
+    past = datetime.now(timezone.utc) - timedelta(minutes=1)
+    slot_row = await db_session.get(AppointmentSlot, uuid.UUID(slot_id))
+    appt_row = (
+        await db_session.execute(select(Appointment).where(Appointment.id == appt_id))
+    ).scalar_one()
+    assert slot_row is not None
+    slot_row.held_until = past
+    appt_row.hold_expires_at = past
+    await db_session.commit()
+
+    expired_count = await expire_held_appointments(db_session)
+    assert expired_count >= 1
+
+    await db_session.refresh(slot_row)
+    await db_session.refresh(appt_row)
+    assert slot_row.state == "free"
+    assert appt_row.status == "expired"
+
+
+def test_ws_queue_receives_broadcast() -> None:
+    """Verify /ws/queue WebSocket accepts connections and receives queue broadcasts."""
+    with TestClient(app) as tc:
+        with tc.websocket_connect("/ws/queue") as ws:
+            import asyncio
+
+            asyncio.run(
+                LocalWebSocketHub.broadcast(
+                    "ws:queue",
+                    {"event": "queue_updated", "data": {"items": []}},
+                )
+            )
+            msg = ws.receive_json()
+            assert msg["event"] == "queue_updated"

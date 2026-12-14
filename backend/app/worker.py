@@ -1,4 +1,4 @@
-"""Celery application configuration."""
+"""Celery application configuration and beat schedule."""
 
 from celery import Celery
 
@@ -8,6 +8,7 @@ celery_app = Celery(
     "roshan_hms",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
+    include=["app.modules.appointments.tasks"],
 )
 
 celery_app.conf.update(
@@ -17,4 +18,10 @@ celery_app.conf.update(
     accept_content=["json"],
     result_serializer="json",
     task_track_started=True,
+    beat_schedule={
+        "release-expired-slot-holds": {
+            "task": "appointments.release_expired_slot_holds",
+            "schedule": 60.0,
+        },
+    },
 )
