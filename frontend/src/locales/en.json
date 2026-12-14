@@ -528,6 +528,22 @@
     "noAlarms": "No active alarms",
     "savedMsg": "ICU record saved"
   },
+  "staffOps": {
+    "title": "Staff Operations: Rosters, Attendance & Leave Approvals",
+    "rosterTitle": "Assign Shift & Ward Roster",
+    "staffSelect": "Staff Member",
+    "shift": "Shift",
+    "rosterDate": "Date",
+    "wardName": "Ward (optional)",
+    "assignRosterBtn": "Assign Roster",
+    "attendanceTitle": "Attendance & Overtime Report",
+    "leavesTitle": "Leave Requests & Substitute Reassignment",
+    "approveSubBtn": "Approve + Assign Substitute",
+    "rejectBtn": "Reject",
+    "overtimeMin": "Overtime (min)",
+    "workedMin": "Worked (min)",
+    "savedMsg": "Staff operation saved"
+  },
   "modules": {
     "reception": {
       "title": "Front Desk & Reception",

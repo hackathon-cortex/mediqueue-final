@@ -806,3 +806,45 @@ async def schedule_auto_follow_up(
         "scheduled_date": follow_up_date.isoformat(),
         "slot_time": free_slot.start_time.isoformat() if free_slot else None,
     }
+
+
+async def reassign_doctor_appointments_and_queue(
+    db: AsyncSession,
+    *,
+    from_doctor_id: uuid.UUID,
+    to_doctor_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+) -> int:
+    """Cross-module service: reassign active appointments, visits, and queue tokens to substitute doctor."""
+    appts = (
+        await db.execute(
+            select(Appointment).where(
+                Appointment.doctor_id == from_doctor_id,
+                Appointment.scheduled_date >= start_date,
+                Appointment.scheduled_date <= end_date,
+                Appointment.status.in_(["held", "confirmed", "checked_in"]),
+                Appointment.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    count = 0
+    for appt in appts:
+        appt.doctor_id = to_doctor_id
+        visit = await db.get(Visit, appt.visit_id)
+        if visit is not None:
+            visit.doctor_id = to_doctor_id
+        tokens = (
+            await db.execute(
+                select(QueueToken).where(
+                    QueueToken.visit_id == appt.visit_id,
+                    QueueToken.status.in_(["waiting", "ready"]),
+                    QueueToken.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        for tok in tokens:
+            tok.doctor_id = to_doctor_id
+        count += 1
+    await db.flush()
+    return count

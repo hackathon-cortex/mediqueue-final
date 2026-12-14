@@ -563,6 +563,461 @@
         }
       }
     },
+    "/api/v1/attendance/biometric": {
+      "post": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Biometric Attendance",
+        "description": "Ingest biometric check-in/out event authenticated with X-Device-API-Key.",
+        "operationId": "biometric_attendance_api_v1_attendance_biometric_post",
+        "parameters": [
+          {
+            "name": "x-device-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Device-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BiometricPunchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiometricAttendanceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/reports": {
+      "get": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Attendance Reports",
+        "description": "View attendance events, worked minutes, and overtime summary.",
+        "operationId": "attendance_reports_api_v1_attendance_reports_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "staff_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Staff Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Attendance Reports Api V1 Attendance Reports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rosters": {
+      "post": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Create Roster",
+        "description": "Assign staff shift and ward (ward-wise nurse roster).",
+        "operationId": "create_roster_api_v1_rosters_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffRosterCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRosterRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Get Rosters",
+        "description": "List shift and ward-wise staff rosters.",
+        "operationId": "get_rosters_api_v1_rosters_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roster_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Roster Date"
+            }
+          },
+          {
+            "name": "ward_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ward Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffRosterRead"
+                  },
+                  "title": "Response Get Rosters Api V1 Rosters Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/leaves": {
+      "post": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Submit Leave",
+        "description": "Submit a staff leave request.",
+        "operationId": "submit_leave_api_v1_staff_leaves_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffLeaveCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffLeaveRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Get Leaves",
+        "description": "List staff leave requests.",
+        "operationId": "get_leaves_api_v1_staff_leaves_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffLeaveRead"
+                  },
+                  "title": "Response Get Leaves Api V1 Staff Leaves Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/leaves/{leave_id}/substitutes": {
+      "get": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Get Leave Substitutes",
+        "description": "Suggest same-role/same-department substitutes for a leave request.",
+        "operationId": "get_leave_substitutes_api_v1_staff_leaves__leave_id__substitutes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "leave_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Leave Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffRead"
+                  },
+                  "title": "Response Get Leave Substitutes Api V1 Staff Leaves  Leave Id  Substitutes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/leaves/{leave_id}/decision": {
+      "put": {
+        "tags": [
+          "Staff Operations"
+        ],
+        "summary": "Decide Leave",
+        "description": "Approve or reject staff leave and reassign scheduled patients to substitute.",
+        "operationId": "decide_leave_api_v1_staff_leaves__leave_id__decision_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "leave_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Leave Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffLeaveDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffLeaveRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/patients": {
       "post": {
         "tags": [
@@ -8562,6 +9017,98 @@
         "title": "BillRead",
         "description": "Summary bill schema."
       },
+      "BiometricAttendanceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "staff_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staff Id"
+          },
+          "staff_code": {
+            "type": "string",
+            "title": "Staff Code"
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "worked_minutes": {
+            "type": "integer",
+            "title": "Worked Minutes"
+          },
+          "overtime_minutes": {
+            "type": "integer",
+            "title": "Overtime Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "staff_id",
+          "staff_code",
+          "device_id",
+          "event_type",
+          "recorded_at",
+          "worked_minutes",
+          "overtime_minutes"
+        ],
+        "title": "BiometricAttendanceRead",
+        "description": "Attendance record DTO."
+      },
+      "BiometricPunchRequest": {
+        "properties": {
+          "staff_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 2,
+            "title": "Staff Code"
+          },
+          "event_type": {
+            "type": "string",
+            "pattern": "^(check_in|check_out)$",
+            "title": "Event Type"
+          },
+          "device_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Device Id",
+            "default": "BIO-GATE-1"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_code",
+          "event_type"
+        ],
+        "title": "BiometricPunchRequest",
+        "description": "Biometric device check-in or check-out event."
+      },
       "Body_upload_image_api_v1_radiology_orders__order_id__images_post": {
         "properties": {
           "file": {
@@ -14651,6 +15198,178 @@
         "title": "StaffCreate",
         "description": "Create a staff member and optionally provision a login account."
       },
+      "StaffLeaveCreate": {
+        "properties": {
+          "staff_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staff Id"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_id",
+          "start_date",
+          "end_date",
+          "reason"
+        ],
+        "title": "StaffLeaveCreate",
+        "description": "Submit a staff leave request."
+      },
+      "StaffLeaveDecision": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(approved|rejected)$",
+            "title": "Status"
+          },
+          "substitute_staff_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Staff Id"
+          },
+          "decision_remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StaffLeaveDecision",
+        "description": "Approve or reject leave; optional substitute reassigns patients."
+      },
+      "StaffLeaveRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "staff_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staff Id"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "substitute_staff_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Staff Id"
+          },
+          "reassigned_patients_count": {
+            "type": "integer",
+            "title": "Reassigned Patients Count"
+          },
+          "decision_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Remarks"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "staff_id",
+          "start_date",
+          "end_date",
+          "reason",
+          "status",
+          "substitute_staff_id",
+          "reassigned_patients_count",
+          "decision_remarks",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "StaffLeaveRead",
+        "description": "Staff leave DTO."
+      },
       "StaffRead": {
         "properties": {
           "id": {
@@ -14769,6 +15488,118 @@
         ],
         "title": "StaffRead",
         "description": "Public representation of a staff record."
+      },
+      "StaffRosterCreate": {
+        "properties": {
+          "staff_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staff Id"
+          },
+          "shift": {
+            "type": "string",
+            "pattern": "^(morning|evening|night)$",
+            "title": "Shift"
+          },
+          "roster_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Roster Date"
+          },
+          "ward_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ward Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_id",
+          "shift",
+          "roster_date"
+        ],
+        "title": "StaffRosterCreate",
+        "description": "Assign staff shift and ward."
+      },
+      "StaffRosterRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "staff_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staff Id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          },
+          "shift": {
+            "type": "string",
+            "title": "Shift"
+          },
+          "roster_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Roster Date"
+          },
+          "ward_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ward Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "staff_id",
+          "role_name",
+          "shift",
+          "roster_date",
+          "ward_name",
+          "notes"
+        ],
+        "title": "StaffRosterRead",
+        "description": "Roster assignment DTO."
       },
       "StaffUpdate": {
         "properties": {

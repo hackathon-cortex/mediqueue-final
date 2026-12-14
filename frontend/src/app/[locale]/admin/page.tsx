@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { DiscountApprovalsPanel } from "@/features/billing/DiscountApprovalsPanel";
 import { AdminSchedulingPanel } from "@/features/scheduling/AdminSchedulingPanel";
+import { StaffOpsPanel } from "@/features/staff/StaffOpsPanel";
 
 export default function AdminPage() {
   const tMod = useTranslations("modules.admin");
@@ -16,6 +17,7 @@ export default function AdminPage() {
         <PageHeader title={tMod("title")} description={tMod("description")} />
         <DiscountApprovalsPanel />
         <AdminSchedulingPanel />
+        <StaffOpsPanel />
       </div>
     </AppShell>
   );

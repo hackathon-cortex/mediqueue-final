@@ -196,6 +196,134 @@ export interface paths {
         patch: operations["update_staff_api_v1_staff__staff_id__patch"];
         trace?: never;
     };
+    "/api/v1/attendance/biometric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Biometric Attendance
+         * @description Ingest biometric check-in/out event authenticated with X-Device-API-Key.
+         */
+        post: operations["biometric_attendance_api_v1_attendance_biometric_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attendance Reports
+         * @description View attendance events, worked minutes, and overtime summary.
+         */
+        get: operations["attendance_reports_api_v1_attendance_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rosters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rosters
+         * @description List shift and ward-wise staff rosters.
+         */
+        get: operations["get_rosters_api_v1_rosters_get"];
+        put?: never;
+        /**
+         * Create Roster
+         * @description Assign staff shift and ward (ward-wise nurse roster).
+         */
+        post: operations["create_roster_api_v1_rosters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/leaves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leaves
+         * @description List staff leave requests.
+         */
+        get: operations["get_leaves_api_v1_staff_leaves_get"];
+        put?: never;
+        /**
+         * Submit Leave
+         * @description Submit a staff leave request.
+         */
+        post: operations["submit_leave_api_v1_staff_leaves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/leaves/{leave_id}/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leave Substitutes
+         * @description Suggest same-role/same-department substitutes for a leave request.
+         */
+        get: operations["get_leave_substitutes_api_v1_staff_leaves__leave_id__substitutes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/leaves/{leave_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Leave
+         * @description Approve or reject staff leave and reassign scheduled patients to substitute.
+         */
+        put: operations["decide_leave_api_v1_staff_leaves__leave_id__decision_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patients": {
         parameters: {
             query?: never;
@@ -2947,6 +3075,54 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * BiometricAttendanceRead
+         * @description Attendance record DTO.
+         */
+        BiometricAttendanceRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /** Staff Code */
+            staff_code: string;
+            /** Device Id */
+            device_id: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Worked Minutes */
+            worked_minutes: number;
+            /** Overtime Minutes */
+            overtime_minutes: number;
+        };
+        /**
+         * BiometricPunchRequest
+         * @description Biometric device check-in or check-out event.
+         */
+        BiometricPunchRequest: {
+            /** Staff Code */
+            staff_code: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Device Id
+             * @default BIO-GATE-1
+             */
+            device_id: string;
+            /** Recorded At */
+            recorded_at?: string | null;
+        };
         /** Body_upload_image_api_v1_radiology_orders__order_id__images_post */
         Body_upload_image_api_v1_radiology_orders__order_id__images_post: {
             /**
@@ -5544,6 +5720,81 @@ export interface components {
             admin_level?: string | null;
         };
         /**
+         * StaffLeaveCreate
+         * @description Submit a staff leave request.
+         */
+        StaffLeaveCreate: {
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * StaffLeaveDecision
+         * @description Approve or reject leave; optional substitute reassigns patients.
+         */
+        StaffLeaveDecision: {
+            /** Status */
+            status: string;
+            /** Substitute Staff Id */
+            substitute_staff_id?: string | null;
+            /** Decision Remarks */
+            decision_remarks?: string | null;
+        };
+        /**
+         * StaffLeaveRead
+         * @description Staff leave DTO.
+         */
+        StaffLeaveRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Substitute Staff Id */
+            substitute_staff_id: string | null;
+            /** Reassigned Patients Count */
+            reassigned_patients_count: number;
+            /** Decision Remarks */
+            decision_remarks: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+        };
+        /**
          * StaffRead
          * @description Public representation of a staff record.
          */
@@ -5585,6 +5836,57 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * StaffRosterCreate
+         * @description Assign staff shift and ward.
+         */
+        StaffRosterCreate: {
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /** Shift */
+            shift: string;
+            /**
+             * Roster Date
+             * Format: date
+             */
+            roster_date: string;
+            /** Ward Name */
+            ward_name?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * StaffRosterRead
+         * @description Roster assignment DTO.
+         */
+        StaffRosterRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /** Role Name */
+            role_name: string;
+            /** Shift */
+            shift: string;
+            /**
+             * Roster Date
+             * Format: date
+             */
+            roster_date: string;
+            /** Ward Name */
+            ward_name: string | null;
+            /** Notes */
+            notes: string | null;
         };
         /**
          * StaffUpdate
@@ -6600,6 +6902,269 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    biometric_attendance_api_v1_attendance_biometric_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-device-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BiometricPunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiometricAttendanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attendance_reports_api_v1_attendance_reports_get: {
+        parameters: {
+            query?: {
+                staff_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rosters_api_v1_rosters_get: {
+        parameters: {
+            query?: {
+                roster_date?: string | null;
+                ward_name?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRosterRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_roster_api_v1_rosters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRosterCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRosterRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leaves_api_v1_staff_leaves_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_leave_api_v1_staff_leaves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leave_substitutes_api_v1_staff_leaves__leave_id__substitutes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leave_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_leave_api_v1_staff_leaves__leave_id__decision_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leave_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRead"];
                 };
             };
             /** @description Validation Error */

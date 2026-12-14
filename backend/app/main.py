@@ -23,6 +23,7 @@ from app.modules.pharmacy.router import router as pharmacy_router
 from app.modules.prescriptions.router import router as prescriptions_router
 from app.modules.radiology.router import router as radiology_router
 from app.modules.scheduling.router import router as scheduling_router
+from app.modules.staff.router import ops_router as staff_ops_router
 from app.modules.staff.router import router as staff_router
 
 
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     api_prefix = settings.API_V1_PREFIX
     application.include_router(auth_router, prefix=api_prefix)
     application.include_router(staff_router, prefix=api_prefix)
+    application.include_router(staff_ops_router, prefix=api_prefix)
     application.include_router(patients_router, prefix=api_prefix)
     application.include_router(scheduling_router, prefix=api_prefix)
     application.include_router(appointments_router, prefix=api_prefix)

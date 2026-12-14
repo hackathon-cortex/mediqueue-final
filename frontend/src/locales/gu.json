@@ -528,6 +528,22 @@
     "noAlarms": "કોઈ સક્રિય એલાર્મ નથી",
     "savedMsg": "ICU રેકોર્ડ સાચવાયો"
   },
+  "staffOps": {
+    "title": "સ્ટાફ સંચાલન: રોસ્ટર, હાજરી અને રજા મંજૂરી",
+    "rosterTitle": "શિફ્ટ અને વોર્ડ રોસ્ટર સોંપો",
+    "staffSelect": "સ્ટાફ સભ્ય",
+    "shift": "શિફ્ટ",
+    "rosterDate": "તારીખ",
+    "wardName": "વોર્ડ (વૈકલ્પિક)",
+    "assignRosterBtn": "રોસ્ટર સોંપો",
+    "attendanceTitle": "હાજરી અને ઓવરટાઇમ રિપોર્ટ",
+    "leavesTitle": "રજા વિનંતી અને વિકલ્પ સોંપણી",
+    "approveSubBtn": "મંજૂર + વિકલ્પ સોંપો",
+    "rejectBtn": "નામંજૂર",
+    "overtimeMin": "ઓવરટાઇમ (મિનિટ)",
+    "workedMin": "કામ સમય (મિનિટ)",
+    "savedMsg": "સ્ટાફ કામગીરી સાચવાઈ"
+  },
   "modules": {
     "reception": {
       "title": "ફ્રન્ટ ડેસ્ક અને રિસેપ્શન",
