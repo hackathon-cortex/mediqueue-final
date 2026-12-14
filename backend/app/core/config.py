@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     STORAGE_BACKEND: str = "local"
+    FEATURE_RADIOLOGY_IMAGE_UPLOAD: bool = True
     LOCAL_STORAGE_PATH: str = "./uploads"
     S3_ENDPOINT_URL: str = "http://localhost:9000"
     S3_BUCKET: str = "hms-files"

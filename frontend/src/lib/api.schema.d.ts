@@ -1532,6 +1532,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/radiology/modalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Modalities
+         * @description List configured imaging modalities.
+         */
+        get: operations["get_modalities_api_v1_radiology_modalities_get"];
+        put?: never;
+        /**
+         * Upsert Modality
+         * @description Create or update an imaging modality.
+         */
+        post: operations["upsert_modality_api_v1_radiology_modalities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Modality Slots
+         * @description View free and booked slots for a radiology modality on a given date.
+         */
+        get: operations["get_modality_slots_api_v1_radiology_slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Orders
+         * @description List radiology orders (patients see only published verified reports).
+         */
+        get: operations["list_orders_api_v1_radiology_orders_get"];
+        put?: never;
+        /**
+         * Create Order
+         * @description Doctor orders imaging study (generates RAD- ID and posts charge to Bill).
+         */
+        post: operations["create_order_api_v1_radiology_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schedule Order
+         * @description Book modality machine slot for an imaging order.
+         */
+        post: operations["schedule_order_api_v1_radiology_orders__order_id__schedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/arrival-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arrival Check
+         * @description Perform mandatory patient identity, contrast allergy, and pregnancy arrival check.
+         */
+        post: operations["arrival_check_api_v1_radiology_orders__order_id__arrival_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Scanned
+         * @description Mark scan complete and generate unique Accession ID.
+         */
+        post: operations["mark_scanned_api_v1_radiology_orders__order_id__scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Image
+         * @description Upload imaging file reference (flag-controlled S3 or local storage).
+         */
+        post: operations["upload_image_api_v1_radiology_orders__order_id__images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/report-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Draft
+         * @description Save imaging report draft with AI measurement assistance and urgent alerts.
+         */
+        post: operations["submit_draft_api_v1_radiology_orders__order_id__report_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Report
+         * @description Radiologist approves, edits & approves, or rejects a draft imaging report.
+         */
+        post: operations["verify_report_api_v1_radiology_orders__order_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiology/orders/{order_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Report
+         * @description Publish verified imaging report and emit report_published event.
+         */
+        post: operations["publish_report_api_v1_radiology_orders__order_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1731,6 +1939,35 @@ export interface components {
             refund_eligible: boolean;
         };
         /**
+         * ArrivalCheckRequest
+         * @description Mandatory imaging pre-scan safety checklist.
+         */
+        ArrivalCheckRequest: {
+            /** Identity Verified */
+            identity_verified: boolean;
+            /**
+             * Contrast Required
+             * @default false
+             */
+            contrast_required: boolean;
+            /** Allergy Checked */
+            allergy_checked: boolean;
+            /**
+             * Has Contrast Allergy
+             * @default false
+             */
+            has_contrast_allergy: boolean;
+            /** Pregnancy Screened */
+            pregnancy_screened: boolean;
+            /**
+             * Is Pregnant
+             * @default false
+             */
+            is_pregnant: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
          * AuditLogRead
          * @description Public schema for reading audit logs.
          */
@@ -1909,6 +2146,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** Body_upload_image_api_v1_radiology_orders__order_id__images_post */
+        Body_upload_image_api_v1_radiology_orders__order_id__images_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /**
          * CashierShiftRead
@@ -2891,6 +3136,80 @@ export interface components {
             batches: components["schemas"]["StockBatchRead"][];
         };
         /**
+         * ModalityCreate
+         * @description Create or update an imaging modality.
+         */
+        ModalityCreate: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Room Name
+             * @default Imaging Suite 1
+             */
+            room_name: string;
+            /**
+             * Slot Duration Minutes
+             * @default 30
+             */
+            slot_duration_minutes: number;
+            /**
+             * Price
+             * @default 1200.00
+             */
+            price: number | string;
+            /**
+             * Tax Percent
+             * @default 0.00
+             */
+            tax_percent: number | string;
+        };
+        /**
+         * ModalityRead
+         * @description Imaging modality DTO.
+         */
+        ModalityRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Room Name */
+            room_name: string;
+            /** Slot Duration Minutes */
+            slot_duration_minutes: number;
+            /** Price */
+            price: string;
+            /** Tax Percent */
+            tax_percent: string;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /**
+         * ModalitySlotRead
+         * @description Availability slot for an imaging modality on a date.
+         */
+        ModalitySlotRead: {
+            /** Modality Code */
+            modality_code: string;
+            /**
+             * Slot Date
+             * Format: date
+             */
+            slot_date: string;
+            /** Slot Time */
+            slot_time: string;
+            /** Status */
+            status: string;
+            /** Order Code */
+            order_code?: string | null;
+        };
+        /**
          * NotificationMessageRead
          * @description Notification delivery / in-app alert schema.
          */
@@ -3558,6 +3877,192 @@ export interface components {
              * @default 0
              */
             position: number;
+        };
+        /**
+         * RadiologyDraftRequest
+         * @description Technician/radiologist drafts report and runs AI quantitative measurements.
+         */
+        RadiologyDraftRequest: {
+            /** Draft Text */
+            draft_text: string;
+            /**
+             * Urgent Finding
+             * @default false
+             */
+            urgent_finding: boolean;
+            /** Urgent Notes */
+            urgent_notes?: string | null;
+        };
+        /**
+         * RadiologyOrderCreate
+         * @description Doctor imaging order payload.
+         */
+        RadiologyOrderCreate: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Modality Code */
+            modality_code: string;
+            /** Study Name */
+            study_name: string;
+            /**
+             * Priority
+             * @default routine
+             */
+            priority: string;
+            /** Clinical Notes */
+            clinical_notes?: string | null;
+        };
+        /**
+         * RadiologyOrderRead
+         * @description Radiology order DTO with nested report.
+         */
+        RadiologyOrderRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Patient Code */
+            patient_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Modality Code */
+            modality_code: string;
+            /** Study Name */
+            study_name: string;
+            /** Priority */
+            priority: string;
+            /** Clinical Notes */
+            clinical_notes: string | null;
+            /** Status */
+            status: string;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /** Slot Time */
+            slot_time: string | null;
+            /** Accession Id */
+            accession_id: string | null;
+            /** Arrival Checks */
+            arrival_checks: {
+                [key: string]: unknown;
+            };
+            /** Arrived At */
+            arrived_at: string | null;
+            /** Scanned At */
+            scanned_at: string | null;
+            /** Image Refs */
+            image_refs: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            report?: components["schemas"]["RadiologyReportRead"] | null;
+        };
+        /**
+         * RadiologyReportRead
+         * @description Radiology report DTO.
+         */
+        RadiologyReportRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Radiology Order Id
+             * Format: uuid
+             */
+            radiology_order_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Draft Text */
+            draft_text: string;
+            /** Drafted By */
+            drafted_by: string | null;
+            /** Drafted At */
+            drafted_at: string | null;
+            /** Ai Measurements */
+            ai_measurements: {
+                [key: string]: unknown;
+            };
+            /** Ai Summary */
+            ai_summary: string | null;
+            /** Ai Model Version */
+            ai_model_version: string | null;
+            /** Ai Generated At */
+            ai_generated_at: string | null;
+            /** Urgent Finding */
+            urgent_finding: boolean;
+            /** Urgent Notes */
+            urgent_notes: string | null;
+            /** Final Report Text */
+            final_report_text: string | null;
+            /** Verification Status */
+            verification_status: string;
+            /** Verified By */
+            verified_by: string | null;
+            /** Verified At */
+            verified_at: string | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Published By */
+            published_by: string | null;
+        };
+        /**
+         * RadiologyScheduleRequest
+         * @description Assign date and slot time to a radiology order.
+         */
+        RadiologyScheduleRequest: {
+            /**
+             * Scheduled Date
+             * Format: date
+             */
+            scheduled_date: string;
+            /** Slot Time */
+            slot_time: string;
+        };
+        /**
+         * RadiologyVerifyRequest
+         * @description Radiologist approves, edits & approves, or rejects a draft report.
+         */
+        RadiologyVerifyRequest: {
+            /** Action */
+            action: string;
+            /** Edited Report Text */
+            edited_report_text?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
         };
         /**
          * RawLabValuesRequest
@@ -7127,6 +7632,394 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_modalities_api_v1_radiology_modalities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityRead"][];
+                };
+            };
+        };
+    };
+    upsert_modality_api_v1_radiology_modalities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModalityCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_modality_slots_api_v1_radiology_slots_get: {
+        parameters: {
+            query: {
+                modality: string;
+                slot_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalitySlotRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_api_v1_radiology_orders_get: {
+        parameters: {
+            query?: {
+                patient_id?: string | null;
+                visit_id?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_order_api_v1_radiology_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiologyOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_order_api_v1_radiology_orders__order_id__schedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiologyScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrival_check_api_v1_radiology_orders__order_id__arrival_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivalCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_scanned_api_v1_radiology_orders__order_id__scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_image_api_v1_radiology_orders__order_id__images_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_image_api_v1_radiology_orders__order_id__images_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_draft_api_v1_radiology_orders__order_id__report_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiologyDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_report_api_v1_radiology_orders__order_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadiologyVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_report_api_v1_radiology_orders__order_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiologyOrderRead"];
                 };
             };
             /** @description Validation Error */

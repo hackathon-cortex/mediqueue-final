@@ -4553,6 +4553,676 @@
         }
       }
     },
+    "/api/v1/radiology/modalities": {
+      "get": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Get Modalities",
+        "description": "List configured imaging modalities.",
+        "operationId": "get_modalities_api_v1_radiology_modalities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModalityRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Modalities Api V1 Radiology Modalities Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Upsert Modality",
+        "description": "Create or update an imaging modality.",
+        "operationId": "upsert_modality_api_v1_radiology_modalities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModalityCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModalityRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/radiology/slots": {
+      "get": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Get Modality Slots",
+        "description": "View free and booked slots for a radiology modality on a given date.",
+        "operationId": "get_modality_slots_api_v1_radiology_slots_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "modality",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "title": "Modality"
+            }
+          },
+          {
+            "name": "slot_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Slot Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModalitySlotRead"
+                  },
+                  "title": "Response Get Modality Slots Api V1 Radiology Slots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Create Order",
+        "description": "Doctor orders imaging study (generates RAD- ID and posts charge to Bill).",
+        "operationId": "create_order_api_v1_radiology_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadiologyOrderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "List Orders",
+        "description": "List radiology orders (patients see only published verified reports).",
+        "operationId": "list_orders_api_v1_radiology_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "visit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RadiologyOrderRead"
+                  },
+                  "title": "Response List Orders Api V1 Radiology Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/schedule": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Schedule Order",
+        "description": "Book modality machine slot for an imaging order.",
+        "operationId": "schedule_order_api_v1_radiology_orders__order_id__schedule_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadiologyScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/arrival-check": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Arrival Check",
+        "description": "Perform mandatory patient identity, contrast allergy, and pregnancy arrival check.",
+        "operationId": "arrival_check_api_v1_radiology_orders__order_id__arrival_check_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivalCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/scan": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Mark Scanned",
+        "description": "Mark scan complete and generate unique Accession ID.",
+        "operationId": "mark_scanned_api_v1_radiology_orders__order_id__scan_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/images": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Upload Image",
+        "description": "Upload imaging file reference (flag-controlled S3 or local storage).",
+        "operationId": "upload_image_api_v1_radiology_orders__order_id__images_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_image_api_v1_radiology_orders__order_id__images_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/report-draft": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Submit Draft",
+        "description": "Save imaging report draft with AI measurement assistance and urgent alerts.",
+        "operationId": "submit_draft_api_v1_radiology_orders__order_id__report_draft_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadiologyDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/verify": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Verify Report",
+        "description": "Radiologist approves, edits & approves, or rejects a draft imaging report.",
+        "operationId": "verify_report_api_v1_radiology_orders__order_id__verify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadiologyVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radiology/orders/{order_id}/publish": {
+      "post": {
+        "tags": [
+          "Radiology & Imaging"
+        ],
+        "summary": "Publish Report",
+        "description": "Publish verified imaging report and emit report_published event.",
+        "operationId": "publish_report_api_v1_radiology_orders__order_id__publish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiologyOrderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -5071,6 +5741,57 @@
         "title": "AppointmentRead",
         "description": "Appointment record schema."
       },
+      "ArrivalCheckRequest": {
+        "properties": {
+          "identity_verified": {
+            "type": "boolean",
+            "title": "Identity Verified"
+          },
+          "contrast_required": {
+            "type": "boolean",
+            "title": "Contrast Required",
+            "default": false
+          },
+          "allergy_checked": {
+            "type": "boolean",
+            "title": "Allergy Checked"
+          },
+          "has_contrast_allergy": {
+            "type": "boolean",
+            "title": "Has Contrast Allergy",
+            "default": false
+          },
+          "pregnancy_screened": {
+            "type": "boolean",
+            "title": "Pregnancy Screened"
+          },
+          "is_pregnant": {
+            "type": "boolean",
+            "title": "Is Pregnant",
+            "default": false
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identity_verified",
+          "allergy_checked",
+          "pregnancy_screened"
+        ],
+        "title": "ArrivalCheckRequest",
+        "description": "Mandatory imaging pre-scan safety checklist."
+      },
       "AuditLogRead": {
         "properties": {
           "id": {
@@ -5512,6 +6233,21 @@
         ],
         "title": "BillRead",
         "description": "Summary bill schema."
+      },
+      "Body_upload_image_api_v1_radiology_orders__order_id__images_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_image_api_v1_radiology_orders__order_id__images_post"
       },
       "CashierShiftRead": {
         "properties": {
@@ -7691,6 +8427,160 @@
         "title": "MedicineStockSummary",
         "description": "Stock summary per medicine with batches and low-stock / near-expiry flags."
       },
+      "ModalityCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "room_name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Room Name",
+            "default": "Imaging Suite 1"
+          },
+          "slot_duration_minutes": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 10.0,
+            "title": "Slot Duration Minutes",
+            "default": 30
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price",
+            "default": "1200.00"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "default": "0.00"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "ModalityCreate",
+        "description": "Create or update an imaging modality."
+      },
+      "ModalityRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "room_name": {
+            "type": "string",
+            "title": "Room Name"
+          },
+          "slot_duration_minutes": {
+            "type": "integer",
+            "title": "Slot Duration Minutes"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "room_name",
+          "slot_duration_minutes",
+          "price",
+          "tax_percent",
+          "is_active"
+        ],
+        "title": "ModalityRead",
+        "description": "Imaging modality DTO."
+      },
+      "ModalitySlotRead": {
+        "properties": {
+          "modality_code": {
+            "type": "string",
+            "title": "Modality Code"
+          },
+          "slot_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Slot Date"
+          },
+          "slot_time": {
+            "type": "string",
+            "title": "Slot Time"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modality_code",
+          "slot_date",
+          "slot_time",
+          "status"
+        ],
+        "title": "ModalitySlotRead",
+        "description": "Availability slot for an imaging modality on a date."
+      },
       "NotificationMessageRead": {
         "properties": {
           "id": {
@@ -9399,6 +10289,518 @@
         ],
         "title": "QueueTokenRead",
         "description": "Priority queue token schema."
+      },
+      "RadiologyDraftRequest": {
+        "properties": {
+          "draft_text": {
+            "type": "string",
+            "minLength": 3,
+            "title": "Draft Text"
+          },
+          "urgent_finding": {
+            "type": "boolean",
+            "title": "Urgent Finding",
+            "default": false
+          },
+          "urgent_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgent Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_text"
+        ],
+        "title": "RadiologyDraftRequest",
+        "description": "Technician/radiologist drafts report and runs AI quantitative measurements."
+      },
+      "RadiologyOrderCreate": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "modality_code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 2,
+            "title": "Modality Code"
+          },
+          "study_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Study Name"
+          },
+          "priority": {
+            "type": "string",
+            "pattern": "^(routine|urgent|STAT)$",
+            "title": "Priority",
+            "default": "routine"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "modality_code",
+          "study_name"
+        ],
+        "title": "RadiologyOrderCreate",
+        "description": "Doctor imaging order payload."
+      },
+      "RadiologyOrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "order_code": {
+            "type": "string",
+            "title": "Order Code"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "patient_code": {
+            "type": "string",
+            "title": "Patient Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "modality_code": {
+            "type": "string",
+            "title": "Modality Code"
+          },
+          "study_name": {
+            "type": "string",
+            "title": "Study Name"
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority"
+          },
+          "clinical_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Notes"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "slot_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Time"
+          },
+          "accession_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accession Id"
+          },
+          "arrival_checks": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arrival Checks"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived At"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At"
+          },
+          "image_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Image Refs"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadiologyReportRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_code",
+          "patient_id",
+          "patient_code",
+          "visit_id",
+          "doctor_id",
+          "modality_code",
+          "study_name",
+          "priority",
+          "clinical_notes",
+          "status",
+          "scheduled_date",
+          "slot_time",
+          "accession_id",
+          "arrival_checks",
+          "arrived_at",
+          "scanned_at",
+          "image_refs",
+          "created_at"
+        ],
+        "title": "RadiologyOrderRead",
+        "description": "Radiology order DTO with nested report."
+      },
+      "RadiologyReportRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "radiology_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Radiology Order Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "draft_text": {
+            "type": "string",
+            "title": "Draft Text"
+          },
+          "drafted_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted By"
+          },
+          "drafted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted At"
+          },
+          "ai_measurements": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Ai Measurements"
+          },
+          "ai_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Summary"
+          },
+          "ai_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Model Version"
+          },
+          "ai_generated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Generated At"
+          },
+          "urgent_finding": {
+            "type": "boolean",
+            "title": "Urgent Finding"
+          },
+          "urgent_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgent Notes"
+          },
+          "final_report_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Report Text"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "radiology_order_id",
+          "patient_id",
+          "visit_id",
+          "draft_text",
+          "drafted_by",
+          "drafted_at",
+          "ai_measurements",
+          "ai_summary",
+          "ai_model_version",
+          "ai_generated_at",
+          "urgent_finding",
+          "urgent_notes",
+          "final_report_text",
+          "verification_status",
+          "verified_by",
+          "verified_at",
+          "rejection_reason",
+          "published_at",
+          "published_by"
+        ],
+        "title": "RadiologyReportRead",
+        "description": "Radiology report DTO."
+      },
+      "RadiologyScheduleRequest": {
+        "properties": {
+          "scheduled_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled Date"
+          },
+          "slot_time": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$",
+            "title": "Slot Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scheduled_date",
+          "slot_time"
+        ],
+        "title": "RadiologyScheduleRequest",
+        "description": "Assign date and slot time to a radiology order."
+      },
+      "RadiologyVerifyRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "pattern": "^(approve|edit_approve|reject)$",
+            "title": "Action"
+          },
+          "edited_report_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Report Text"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "RadiologyVerifyRequest",
+        "description": "Radiologist approves, edits & approves, or rejects a draft report."
       },
       "RawLabValuesRequest": {
         "properties": {

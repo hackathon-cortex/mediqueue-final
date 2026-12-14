@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { RadiologyConsole } from "@/features/radiology/RadiologyConsole";
 
 export default function RadiologyPage() {
-  return <ModulePlaceholder moduleKey="radiology" allowedRoles={["admin", "radiology_staff", "radiologist"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "doctor", "radiology_staff", "radiologist"]}>
+      <RadiologyConsole />
+    </AppShell>
+  );
 }
