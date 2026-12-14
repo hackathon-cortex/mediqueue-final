@@ -19,6 +19,7 @@ type SlotRead = components["schemas"]["SlotRead"];
 type PatientHistoryResponse = components["schemas"]["PatientHistoryResponse"];
 type AppointmentBookingResponse = components["schemas"]["AppointmentBookingResponse"];
 type QueueTokenRead = components["schemas"]["QueueTokenRead"];
+type TriageAssessmentRead = components["schemas"]["TriageAssessmentRead"];
 
 const SYMPTOM_KEYS = [
   "fever",
@@ -94,6 +95,9 @@ export function ReceptionConsole() {
   const [urgency, setUrgency] = useState<"routine" | "urgent" | "critical">("routine");
   const [booking, setBooking] = useState(false);
   const [lastBooking, setLastBooking] = useState<AppointmentBookingResponse | null>(null);
+  const [triage, setTriage] = useState<TriageAssessmentRead | null>(null);
+  const [triageReason, setTriageReason] = useState("");
+  const [triageBusy, setTriageBusy] = useState(false);
 
   // Live queue
   const [queueItems, setQueueItems] = useState<QueueTokenRead[]>([]);
@@ -657,6 +661,113 @@ export function ReceptionConsole() {
                   className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                 />
               </FormField>
+
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+                <button
+                  type="button"
+                  disabled={triageBusy}
+                  onClick={async () => {
+                    setTriageBusy(true);
+                    const { data, error } = await apiClient.POST("/api/v1/ai/triage", {
+                      body: {
+                        patient_id: selectedPatient.id,
+                        symptoms: selectedSymptoms,
+                        free_text: chiefComplaint.trim() || null,
+                        age: selectedPatient.age ?? null
+                      }
+                    });
+                    setTriageBusy(false);
+                    if (error || !data) {
+                      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+                      return;
+                    }
+                    setTriage(data);
+                    setUrgency(data.suggested_urgency as "routine" | "urgent" | "critical");
+                  }}
+                  className="min-h-[40px] rounded-lg border border-primary/40 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/5"
+                >
+                  {t("runAiTriage")}
+                </button>
+
+                {triage && (
+                  <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{t("aiSuggestionTitle")}</span>
+                      <StatusBadge
+                        label={tStatus(triage.final_urgency)}
+                        tone={statusTone(triage.final_urgency)}
+                      />
+                    </div>
+                    <p>
+                      {t("aiSpecialty")}: <strong>{triage.final_specialty}</strong> · {t("aiModel")}:{" "}
+                      <code>{triage.model_version}</code>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { data, error } = await apiClient.PATCH(
+                            "/api/v1/triage/{triage_id}/override",
+                            {
+                              params: { path: { triage_id: triage.id } },
+                              body: {
+                                action: "confirm",
+                                trigger_emergency: triage.suggested_urgency === "critical",
+                                doctor_id: selectedDoctorId || null
+                              }
+                            }
+                          );
+                          if (error || !data) {
+                            pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+                            return;
+                          }
+                          setTriage(data);
+                          if (data.final_urgency === "critical") {
+                            setBookingMode("emergency");
+                          }
+                          pushToast({ title: t("aiConfirmedToast"), variant: "success" });
+                        }}
+                        className="min-h-[36px] rounded-lg bg-primary px-3 font-semibold text-primary-foreground"
+                      >
+                        {t("aiConfirm")}
+                      </button>
+                      <input
+                        value={triageReason}
+                        onChange={(e) => setTriageReason(e.target.value)}
+                        placeholder={t("aiOverrideReason")}
+                        className="min-h-[36px] flex-1 rounded-lg border border-input bg-background px-2"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { data, error } = await apiClient.PATCH(
+                            "/api/v1/triage/{triage_id}/override",
+                            {
+                              params: { path: { triage_id: triage.id } },
+                              body: {
+                                action: "override",
+                                final_urgency: urgency,
+                                reason: triageReason.trim(),
+                                trigger_emergency: urgency === "critical",
+                                doctor_id: selectedDoctorId || null
+                              }
+                            }
+                          );
+                          if (error || !data) {
+                            pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+                            return;
+                          }
+                          setTriage(data);
+                          pushToast({ title: t("aiOverriddenToast"), variant: "info" });
+                        }}
+                        className="min-h-[36px] rounded-lg border border-border bg-secondary px-3 font-semibold"
+                      >
+                        {t("aiOverride")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <FormField id="bookingMode" label={t("bookingMode")}>

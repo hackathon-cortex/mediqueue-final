@@ -7,6 +7,7 @@ from app.core.audit import build_audit_router
 from app.core.config import settings
 from app.core.deps import require_permission
 from app.core.events import stream_channel_to_websocket
+from app.modules.ai.router import router as ai_router
 from app.modules.appointments.router import router as appointments_router
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     application.include_router(appointments_router, prefix=api_prefix)
     application.include_router(billing_router, prefix=api_prefix)
     application.include_router(clinical_router, prefix=api_prefix)
+    application.include_router(ai_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     @application.websocket("/ws/queue")

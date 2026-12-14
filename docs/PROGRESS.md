@@ -10,7 +10,7 @@
 | M5 | Appointments and queue | Done | `8b0d7ba` | Visits, appointments, 10-min hold + timeout job, check-in, priority queue, emergency bypass, walk-ins, `/ws/queue` |
 | U | Frontend catch-up (M3–M5) | Done | `879c33e` | Reception search/register, symptom entry, doctor/slot picker, booking + token print, check-in, live `/ws/queue` board, admin doctor/roster views |
 | M6 | Billing and payments | Done | `ec83e76` | Bills, `add_charge`, tariff/tax, discounts + approvals, sequential invoices + credit notes, Razorpay/mock + webhook, counter pay, refunds, shift closing, PDF, accounting stub |
-| M7 | Clinical | Done | `HEAD` | Vitals + critical alerts/queue bump, consultations + multi-orders, visit summary, doctor & nurse UI |
+| M7 | Clinical | Done | `75b7593` | Vitals + critical alerts/queue bump, consultations + multi-orders, visit summary, doctor & nurse UI |
 | M8 | AI triage | In Progress | — | `TriageEngine` (`en`/`hi`/`gu`), `/ai/triage`, `/triage/{id}/override`, emergency path, UI |
 | M9 | Notifications | Pending | — | Event bus templates (`en`/`hi`/`gu`), in-app, SMTP email, WhatsApp mock, Celery retries, Section 16 recipients, UI |
 | M10 | Prescriptions and pharmacy | Pending | — | Versioned `RX-`, medicines, batches, FEFO transaction, safety checks, doctor substitute approval, PO/GRN/returns/write-offs, ward doses, walk-in sales, concurrency test, UI |

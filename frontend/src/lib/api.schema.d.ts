@@ -932,6 +932,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess Triage
+         * @description Assess urgency and specialty from en/hi/gu symptoms, age, and vitals.
+         */
+        post: operations["assess_triage_api_v1_ai_triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/triage/{triage_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Override Or Confirm Triage
+         * @description Staff confirm or override AI triage (mandatory reason on override).
+         */
+        patch: operations["override_or_confirm_triage_api_v1_triage__triage_id__override_patch"];
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -2558,6 +2598,114 @@ export interface components {
             patient_id?: string | null;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * TriageAssessmentRead
+         * @description Stored AI triage assessment with human decision status.
+         */
+        TriageAssessmentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Visit Id */
+            visit_id: string | null;
+            /** Inputs Json */
+            inputs_json: {
+                [key: string]: unknown;
+            };
+            /** Model Version */
+            model_version: string;
+            /** Suggested Urgency */
+            suggested_urgency: string;
+            /** Suggested Specialty */
+            suggested_specialty: string;
+            /** Suggested Doctors */
+            suggested_doctors: {
+                [key: string]: unknown;
+            }[];
+            /** Matched Rules */
+            matched_rules: string[];
+            /** Human Decision */
+            human_decision: string;
+            /** Final Urgency */
+            final_urgency: string;
+            /** Final Specialty */
+            final_specialty: string;
+            /** Override Reason */
+            override_reason: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Emergency Triggered */
+            emergency_triggered: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * TriageOverrideRequest
+         * @description Human confirmation or override on an AI triage suggestion.
+         */
+        TriageOverrideRequest: {
+            /** Action */
+            action: string;
+            /** Final Urgency */
+            final_urgency?: string | null;
+            /** Final Specialty */
+            final_specialty?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Trigger Emergency
+             * @default false
+             */
+            trigger_emergency: boolean;
+            /** Doctor Id */
+            doctor_id?: string | null;
+        };
+        /**
+         * TriageRequest
+         * @description Input payload for POST /ai/triage.
+         */
+        TriageRequest: {
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Visit Id */
+            visit_id?: string | null;
+            /** Symptoms */
+            symptoms?: string[];
+            /** Free Text */
+            free_text?: string | null;
+            /** Age */
+            age?: number | null;
+            vitals?: components["schemas"]["TriageVitalsInput"] | null;
+        };
+        /**
+         * TriageVitalsInput
+         * @description Optional vitals passed to AI triage.
+         */
+        TriageVitalsInput: {
+            /** Bp Systolic */
+            bp_systolic?: number | null;
+            /** Pulse Bpm */
+            pulse_bpm?: number | null;
+            /** Spo2 Pct */
+            spo2_pct?: number | null;
+            /** Temperature C */
+            temperature_c?: number | null;
         };
         /**
          * UserMeResponse
@@ -4358,6 +4506,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assess_triage_api_v1_ai_triage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageAssessmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    override_or_confirm_triage_api_v1_triage__triage_id__override_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                triage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageAssessmentRead"];
                 };
             };
             /** @description Validation Error */

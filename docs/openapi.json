@@ -2763,6 +2763,112 @@
         }
       }
     },
+    "/api/v1/ai/triage": {
+      "post": {
+        "tags": [
+          "AI Decision Support"
+        ],
+        "summary": "Assess Triage",
+        "description": "Assess urgency and specialty from en/hi/gu symptoms, age, and vitals.",
+        "operationId": "assess_triage_api_v1_ai_triage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageAssessmentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/triage/{triage_id}/override": {
+      "patch": {
+        "tags": [
+          "AI Decision Support"
+        ],
+        "summary": "Override Or Confirm Triage",
+        "description": "Staff confirm or override AI triage (mandatory reason on override).",
+        "operationId": "override_or_confirm_triage_api_v1_triage__triage_id__override_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "triage_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Triage Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageOverrideRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageAssessmentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -6714,6 +6820,330 @@
         ],
         "title": "TokenResponse",
         "description": "Access and refresh JWT pair with user metadata."
+      },
+      "TriageAssessmentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "inputs_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Inputs Json"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "suggested_urgency": {
+            "type": "string",
+            "title": "Suggested Urgency"
+          },
+          "suggested_specialty": {
+            "type": "string",
+            "title": "Suggested Specialty"
+          },
+          "suggested_doctors": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Suggested Doctors"
+          },
+          "matched_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Rules"
+          },
+          "human_decision": {
+            "type": "string",
+            "title": "Human Decision"
+          },
+          "final_urgency": {
+            "type": "string",
+            "title": "Final Urgency"
+          },
+          "final_specialty": {
+            "type": "string",
+            "title": "Final Specialty"
+          },
+          "override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "emergency_triggered": {
+            "type": "boolean",
+            "title": "Emergency Triggered"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "inputs_json",
+          "model_version",
+          "suggested_urgency",
+          "suggested_specialty",
+          "suggested_doctors",
+          "matched_rules",
+          "human_decision",
+          "final_urgency",
+          "final_specialty",
+          "override_reason",
+          "decided_by",
+          "decided_at",
+          "emergency_triggered",
+          "created_at"
+        ],
+        "title": "TriageAssessmentRead",
+        "description": "Stored AI triage assessment with human decision status."
+      },
+      "TriageOverrideRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "pattern": "^(confirm|override)$",
+            "title": "Action"
+          },
+          "final_urgency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(routine|urgent|critical)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Urgency"
+          },
+          "final_specialty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Specialty"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "trigger_emergency": {
+            "type": "boolean",
+            "title": "Trigger Emergency",
+            "default": false
+          },
+          "doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "TriageOverrideRequest",
+        "description": "Human confirmation or override on an AI triage suggestion."
+      },
+      "TriageRequest": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Symptoms"
+          },
+          "free_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Text"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 130.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "vitals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageVitalsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_id"
+        ],
+        "title": "TriageRequest",
+        "description": "Input payload for POST /ai/triage."
+      },
+      "TriageVitalsInput": {
+        "properties": {
+          "bp_systolic": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bp Systolic"
+          },
+          "pulse_bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pulse Bpm"
+          },
+          "spo2_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spo2 Pct"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          }
+        },
+        "type": "object",
+        "title": "TriageVitalsInput",
+        "description": "Optional vitals passed to AI triage."
       },
       "UserMeResponse": {
         "properties": {
