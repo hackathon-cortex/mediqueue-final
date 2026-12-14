@@ -972,6 +972,110 @@ export interface paths {
         patch: operations["override_or_confirm_triage_api_v1_triage__triage_id__override_patch"];
         trace?: never;
     };
+    "/api/v1/notify/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Whatsapp
+         * @description Send a WhatsApp template message.
+         */
+        post: operations["send_whatsapp_api_v1_notify_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email
+         * @description Send an email notification.
+         */
+        post: operations["send_email_api_v1_notify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notifications
+         * @description List in-app notifications & delivery logs scoped to the current user/role.
+         */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark Read
+         * @description Mark a notification as read.
+         */
+        patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
+        trace?: never;
+    };
+    "/api/v1/notifications/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Templates
+         * @description List multilingual notification templates.
+         */
+        get: operations["get_templates_api_v1_notifications_templates_get"];
+        /**
+         * Upsert Template
+         * @description Create or update a notification template.
+         */
+        put: operations["upsert_template_api_v1_notifications_templates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1832,6 +1936,36 @@ export interface components {
             /** Duty Status */
             duty_status: string;
         };
+        /**
+         * EmailNotifyRequest
+         * @description Send an email notification.
+         */
+        EmailNotifyRequest: {
+            /**
+             * To Email
+             * Format: email
+             */
+            to_email: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
+            /**
+             * Event Key
+             * @default manual_email
+             */
+            event_key: string;
+            /**
+             * Simulate Failure
+             * @default false
+             */
+            simulate_failure: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1934,6 +2068,100 @@ export interface components {
             otp?: string | null;
             /** Biometric Token */
             biometric_token?: string | null;
+        };
+        /**
+         * NotificationMessageRead
+         * @description Notification delivery / in-app alert schema.
+         */
+        NotificationMessageRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Recipient User Id */
+            recipient_user_id: string | null;
+            /** Recipient Role */
+            recipient_role: string | null;
+            /** Recipient Patient Id */
+            recipient_patient_id: string | null;
+            /** Recipient Contact */
+            recipient_contact: string | null;
+            /** Event Key */
+            event_key: string;
+            /** Channel */
+            channel: string;
+            /** Language */
+            language: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Status */
+            status: string;
+            /** Attempts */
+            attempts: number;
+            /** Error Message */
+            error_message: string | null;
+            /** Provider Message Id */
+            provider_message_id: string | null;
+            /** Is Read */
+            is_read: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Metadata Json */
+            metadata_json: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * NotificationTemplateRead
+         * @description Notification template schema.
+         */
+        NotificationTemplateRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Event Key */
+            event_key: string;
+            /** Channel */
+            channel: string;
+            /** Language */
+            language: string;
+            /** Subject */
+            subject: string | null;
+            /** Body Template */
+            body_template: string;
+            /** Provider Template Name */
+            provider_template_name: string | null;
+        };
+        /**
+         * NotificationTemplateUpsert
+         * @description Create or update a notification template.
+         */
+        NotificationTemplateUpsert: {
+            /** Event Key */
+            event_key: string;
+            /** Channel */
+            channel: string;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
+            /** Subject */
+            subject?: string | null;
+            /** Body Template */
+            body_template: string;
+            /** Provider Template Name */
+            provider_template_name?: string | null;
         };
         /**
          * OtpRequest
@@ -2874,6 +3102,35 @@ export interface components {
             critical_flags: string[];
             /** Threshold Status */
             threshold_status: string;
+        };
+        /**
+         * WhatsAppNotifyRequest
+         * @description Send a WhatsApp template notification.
+         */
+        WhatsAppNotifyRequest: {
+            /** Phone */
+            phone: string;
+            /** Template Name */
+            template_name: string;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Event Key
+             * @default manual_whatsapp
+             */
+            event_key: string;
+            /**
+             * Simulate Failure
+             * @default false
+             */
+            simulate_failure: boolean;
         };
     };
     responses: never;
@@ -4574,6 +4831,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TriageAssessmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_whatsapp_api_v1_notify_whatsapp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppNotifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationMessageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_api_v1_notify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailNotifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationMessageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                channel?: string | null;
+                unread_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationMessageRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_v1_notifications__notification_id__read_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationMessageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_templates_api_v1_notifications_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateRead"][];
+                };
+            };
+        };
+    };
+    upsert_template_api_v1_notifications_templates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationTemplateUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateRead"];
                 };
             };
             /** @description Validation Error */

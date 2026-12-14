@@ -78,6 +78,19 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
+_session_factory_override: async_sessionmaker[AsyncSession] | None = None
+
+
+def set_session_factory_override(factory: async_sessionmaker[AsyncSession] | None) -> None:
+    """Allow isolated tests to route event-bus DB writes to the active test session factory."""
+    global _session_factory_override
+    _session_factory_override = factory
+
+
+def get_active_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Return active async session factory (prod or test override)."""
+    return _session_factory_override or AsyncSessionLocal
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Yield an async database session."""

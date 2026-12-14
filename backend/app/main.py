@@ -12,6 +12,8 @@ from app.modules.appointments.router import router as appointments_router
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.clinical.router import router as clinical_router
+from app.modules.notifications.router import router as notifications_router
+from app.modules.notifications.service import register_notification_handlers
 from app.modules.patients.router import router as patients_router
 from app.modules.scheduling.router import router as scheduling_router
 from app.modules.staff.router import router as staff_router
@@ -53,7 +55,10 @@ def create_app() -> FastAPI:
     application.include_router(billing_router, prefix=api_prefix)
     application.include_router(clinical_router, prefix=api_prefix)
     application.include_router(ai_router, prefix=api_prefix)
+    application.include_router(notifications_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
+
+    register_notification_handlers()
 
     @application.websocket("/ws/queue")
     async def ws_queue(websocket: WebSocket) -> None:

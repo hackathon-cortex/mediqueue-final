@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
-from app.core.db import Base, get_db
+from app.core.db import Base, get_db, set_session_factory_override
 from app.main import app
 from seed.seed_core import DEV_DEFAULT_PASSWORD, SEED_USERS, seed_core_data
 
@@ -30,9 +30,13 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
         autoflush=False,
     )
 
-    async with session_factory() as session:
-        await seed_core_data(session)
-        yield session
+    set_session_factory_override(session_factory)
+    try:
+        async with session_factory() as session:
+            await seed_core_data(session)
+            yield session
+    finally:
+        set_session_factory_override(None)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)

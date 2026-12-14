@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import serialize_model, write_audit
 from app.core.config import settings
 from app.core.deps import CurrentUser
+from app.core.events import event_bus
 from app.core.ids import next_business_id
 from app.modules.appointments.service import (
     confirm_appointment_payment,
@@ -539,6 +540,10 @@ async def request_discount(
     )
     await db.commit()
     await db.refresh(req)
+    await event_bus.publish(
+        "discount_pending_approval",
+        {"discount_id": str(req.id), "bill_id": str(req.bill_id)},
+    )
     return req
 
 
@@ -909,6 +914,25 @@ async def process_payment_webhook(
         bill = (await db.execute(select(Bill).where(Bill.id == tx.bill_id))).scalar_one()
         await _recalculate_bill(db, bill)
         await confirm_appointment_payment(db, visit_id=tx.visit_id)
+        patient_dto = await get_patient_dto(db, tx.patient_id)
+        await event_bus.publish(
+            "payment_receipt",
+            {
+                "patient_id": str(tx.patient_id),
+                "phone": patient_dto.phone,
+                "amount": str(tx.amount),
+                "bill_code": bill.bill_code,
+            },
+        )
+        await event_bus.publish(
+            "booking_confirmed",
+            {
+                "patient_id": str(tx.patient_id),
+                "phone": patient_dto.phone,
+                "visit_code": str(tx.visit_id),
+                "token_display": "Confirmed",
+            },
+        )
     else:
         tx.status = "failed"
         await fail_appointment_payment(db, visit_id=tx.visit_id)

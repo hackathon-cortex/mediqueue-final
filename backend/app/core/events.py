@@ -48,7 +48,12 @@ class EventBus:
     async def publish_ws(self, channel: str, message: dict[str, Any]) -> None:
         """Publish a real-time message to Redis pub/sub without failing if Redis is offline."""
         try:
-            client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+            client = aioredis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=0.15,
+                socket_timeout=0.15,
+            )
             try:
                 await client.publish(channel, json.dumps(message, default=str))
             finally:

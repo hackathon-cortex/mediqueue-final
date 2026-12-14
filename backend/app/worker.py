@@ -8,7 +8,10 @@ celery_app = Celery(
     "roshan_hms",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
-    include=["app.modules.appointments.tasks"],
+    include=[
+        "app.modules.appointments.tasks",
+        "app.modules.notifications.tasks",
+    ],
 )
 
 celery_app.conf.update(

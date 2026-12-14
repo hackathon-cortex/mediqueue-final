@@ -2869,6 +2869,294 @@
         }
       }
     },
+    "/api/v1/notify/whatsapp": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Send Whatsapp",
+        "description": "Send a WhatsApp template message.",
+        "operationId": "send_whatsapp_api_v1_notify_whatsapp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppNotifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationMessageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notify/email": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Send Email",
+        "description": "Send an email notification.",
+        "operationId": "send_email_api_v1_notify_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailNotifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationMessageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List Notifications",
+        "description": "List in-app notifications & delivery logs scoped to the current user/role.",
+        "operationId": "list_notifications_api_v1_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unread Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationMessageRead"
+                  },
+                  "title": "Response List Notifications Api V1 Notifications Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{notification_id}/read": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark Read",
+        "description": "Mark a notification as read.",
+        "operationId": "mark_read_api_v1_notifications__notification_id__read_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationMessageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/templates": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Get Templates",
+        "description": "List multilingual notification templates.",
+        "operationId": "get_templates_api_v1_notifications_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationTemplateRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Templates Api V1 Notifications Templates Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Upsert Template",
+        "description": "Create or update a notification template.",
+        "operationId": "upsert_template_api_v1_notifications_templates_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationTemplateUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTemplateRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -4835,6 +5123,52 @@
         "title": "DutyStatusUpdate",
         "description": "Update doctor duty status."
       },
+      "EmailNotifyRequest": {
+        "properties": {
+          "to_email": {
+            "type": "string",
+            "format": "email",
+            "title": "To Email"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 2,
+            "title": "Body"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^(en|hi|gu)$",
+            "title": "Language",
+            "default": "en"
+          },
+          "event_key": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Event Key",
+            "default": "manual_email"
+          },
+          "simulate_failure": {
+            "type": "boolean",
+            "title": "Simulate Failure",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "to_email",
+          "subject",
+          "body"
+        ],
+        "title": "EmailNotifyRequest",
+        "description": "Send an email notification."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5086,6 +5420,278 @@
         "type": "object",
         "title": "LoginRequest",
         "description": "Login request supporting password, patient OTP, or biometric token."
+      },
+      "NotificationMessageRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "recipient_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient User Id"
+          },
+          "recipient_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Role"
+          },
+          "recipient_patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Patient Id"
+          },
+          "recipient_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Contact"
+          },
+          "event_key": {
+            "type": "string",
+            "title": "Event Key"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "provider_message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Message Id"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "metadata_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata Json"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "recipient_user_id",
+          "recipient_role",
+          "recipient_patient_id",
+          "recipient_contact",
+          "event_key",
+          "channel",
+          "language",
+          "title",
+          "body",
+          "status",
+          "attempts",
+          "error_message",
+          "provider_message_id",
+          "is_read",
+          "read_at",
+          "metadata_json",
+          "created_at"
+        ],
+        "title": "NotificationMessageRead",
+        "description": "Notification delivery / in-app alert schema."
+      },
+      "NotificationTemplateRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_key": {
+            "type": "string",
+            "title": "Event Key"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "body_template": {
+            "type": "string",
+            "title": "Body Template"
+          },
+          "provider_template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Template Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_key",
+          "channel",
+          "language",
+          "subject",
+          "body_template",
+          "provider_template_name"
+        ],
+        "title": "NotificationTemplateRead",
+        "description": "Notification template schema."
+      },
+      "NotificationTemplateUpsert": {
+        "properties": {
+          "event_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Event Key"
+          },
+          "channel": {
+            "type": "string",
+            "pattern": "^(in_app|email|whatsapp)$",
+            "title": "Channel"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^(en|hi|gu)$",
+            "title": "Language",
+            "default": "en"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "body_template": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Body Template"
+          },
+          "provider_template_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Template Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_key",
+          "channel",
+          "body_template"
+        ],
+        "title": "NotificationTemplateUpsert",
+        "description": "Create or update a notification template."
       },
       "OtpRequest": {
         "properties": {
@@ -7584,6 +8190,51 @@
         ],
         "title": "VitalRead",
         "description": "Recorded vitals with critical range flags."
+      },
+      "WhatsAppNotifyRequest": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Phone"
+          },
+          "template_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Template Name"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^(en|hi|gu)$",
+            "title": "Language",
+            "default": "en"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "event_key": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Event Key",
+            "default": "manual_whatsapp"
+          },
+          "simulate_failure": {
+            "type": "boolean",
+            "title": "Simulate Failure",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone",
+          "template_name"
+        ],
+        "title": "WhatsAppNotifyRequest",
+        "description": "Send a WhatsApp template notification."
       }
     },
     "securitySchemes": {
