@@ -6327,6 +6327,643 @@
         }
       }
     },
+    "/api/v1/icu/thresholds": {
+      "get": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Get Thresholds",
+        "description": "Get admin-configurable ICU alarm thresholds & escalation timings.",
+        "operationId": "get_thresholds_api_v1_icu_thresholds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcuThresholdRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Put Thresholds",
+        "description": "Update ICU alarm thresholds and escalation interval.",
+        "operationId": "put_thresholds_api_v1_icu_thresholds_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IcuThresholdUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcuThresholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/icu/readings": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Create Reading",
+        "description": "Record bedside ICU vitals, calculate NEWS2 score, and trigger alarm if threshold crossed.",
+        "operationId": "create_reading_api_v1_icu_readings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IcuReadingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Reading Api V1 Icu Readings Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/icu/alerts": {
+      "get": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "List Alerts",
+        "description": "List ICU physiological alarms and emergency codes.",
+        "operationId": "list_alerts_api_v1_icu_alerts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IcuAlarmRead"
+                  },
+                  "title": "Response List Alerts Api V1 Icu Alerts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icu/alerts/{alarm_id}/ack": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Ack Alert",
+        "description": "Acknowledge an ICU alarm and halt escalation.",
+        "operationId": "ack_alert_api_v1_icu_alerts__alarm_id__ack_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alarm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alarm Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlarmAckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcuAlarmRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icu/alarms/check-escalations": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Trigger Escalations",
+        "description": "Run ICU escalation sweep (accepts controllable clock `now` for automated verification).",
+        "operationId": "trigger_escalations_api_v1_icu_alarms_check_escalations_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Now"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Trigger Escalations Api V1 Icu Alarms Check Escalations Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icu/emergency-codes": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Trigger Code",
+        "description": "Broadcast a hospital emergency code (e.g. CODE BLUE) over /ws/alarms and notifications.",
+        "operationId": "trigger_code_api_v1_icu_emergency_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyCodeBroadcast"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcuAlarmRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/nursing/reports": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Create Nursing Report",
+        "description": "Save ICU nursing assessment report and medication administration entries.",
+        "operationId": "create_nursing_report_api_v1_nursing_reports_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NursingReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NursingReportRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "List Nursing Reports",
+        "description": "List ICU nursing care reports.",
+        "operationId": "list_nursing_reports_api_v1_nursing_reports_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bed_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bed Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NursingReportRead"
+                  },
+                  "title": "Response List Nursing Reports Api V1 Nursing Reports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/handover": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Create Handover",
+        "description": "Create SBAR shift handover note.",
+        "operationId": "create_handover_api_v1_handover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "List Handovers",
+        "description": "List ICU shift handovers.",
+        "operationId": "list_handovers_api_v1_handover_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bed_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bed Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HandoverRead"
+                  },
+                  "title": "Response List Handovers Api V1 Handover Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/handover/{handover_id}/ack": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Ack Handover",
+        "description": "Acknowledge receipt of ICU shift handover.",
+        "operationId": "ack_handover_api_v1_handover__handover_id__ack_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Handover Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icu/rounds": {
+      "get": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Get Rounds",
+        "description": "Return ICU/HDU inpatient round list with latest NEWS2, vitals, and active alarms.",
+        "operationId": "get_rounds_api_v1_icu_rounds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response Get Rounds Api V1 Icu Rounds Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -6821,6 +7458,25 @@
         ],
         "title": "AiLabCalculateRequest",
         "description": "Trigger deterministic AI lab calculation for an order."
+      },
+      "AlarmAckRequest": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "AlarmAckRequest",
+        "description": "Nurse/doctor acknowledges an active ICU alarm."
       },
       "AllergyItem": {
         "properties": {
@@ -9116,6 +9772,34 @@
         "title": "EmailNotifyRequest",
         "description": "Send an email notification."
       },
+      "EmergencyCodeBroadcast": {
+        "properties": {
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "code_name": {
+            "type": "string",
+            "maxLength": 48,
+            "title": "Code Name",
+            "default": "CODE BLUE"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 2,
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bed_id",
+          "notes"
+        ],
+        "title": "EmergencyCodeBroadcast",
+        "description": "Broadcast a hospital emergency code (CODE BLUE, CODE RED, etc.)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9128,6 +9812,170 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HandoverCreate": {
+        "properties": {
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "to_nurse_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Nurse Id"
+          },
+          "shift_from": {
+            "type": "string",
+            "pattern": "^(morning|evening|night)$",
+            "title": "Shift From"
+          },
+          "shift_to": {
+            "type": "string",
+            "pattern": "^(morning|evening|night)$",
+            "title": "Shift To"
+          },
+          "sbar_summary": {
+            "type": "string",
+            "minLength": 3,
+            "title": "Sbar Summary"
+          },
+          "pending_tasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bed_id",
+          "shift_from",
+          "shift_to",
+          "sbar_summary"
+        ],
+        "title": "HandoverCreate",
+        "description": "Create shift handover note for an occupied ICU bed."
+      },
+      "HandoverRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "from_nurse_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "From Nurse Id"
+          },
+          "to_nurse_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Nurse Id"
+          },
+          "shift_from": {
+            "type": "string",
+            "title": "Shift From"
+          },
+          "shift_to": {
+            "type": "string",
+            "title": "Shift To"
+          },
+          "sbar_summary": {
+            "type": "string",
+            "title": "Sbar Summary"
+          },
+          "pending_tasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Tasks"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bed_id",
+          "patient_id",
+          "visit_id",
+          "from_nurse_id",
+          "to_nurse_id",
+          "shift_from",
+          "shift_to",
+          "sbar_summary",
+          "pending_tasks",
+          "status",
+          "acknowledged_by",
+          "acknowledged_at",
+          "created_at"
+        ],
+        "title": "HandoverRead",
+        "description": "ICU shift handover DTO."
       },
       "HospitalTaskRead": {
         "properties": {
@@ -9265,6 +10113,402 @@
         ],
         "title": "HospitalTaskRead",
         "description": "Housekeeping / porter task DTO."
+      },
+      "IcuAlarmRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "bed_code": {
+            "type": "string",
+            "title": "Bed Code"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "patient_code": {
+            "type": "string",
+            "title": "Patient Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "admission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admission Id"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "trigger_reason": {
+            "type": "string",
+            "title": "Trigger Reason"
+          },
+          "escalation_level": {
+            "type": "integer",
+            "title": "Escalation Level"
+          },
+          "emergency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "escalation_seconds": {
+            "type": "integer",
+            "title": "Escalation Seconds"
+          },
+          "triggered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Triggered At"
+          },
+          "escalated_l1_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalated L1 At"
+          },
+          "escalated_l2_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalated L2 At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledgement_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledgement Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bed_id",
+          "bed_code",
+          "patient_id",
+          "patient_code",
+          "visit_id",
+          "admission_id",
+          "severity",
+          "trigger_reason",
+          "escalation_level",
+          "emergency_code",
+          "status",
+          "escalation_seconds",
+          "triggered_at",
+          "escalated_l1_at",
+          "escalated_l2_at",
+          "acknowledged_by",
+          "acknowledged_at",
+          "acknowledgement_note"
+        ],
+        "title": "IcuAlarmRead",
+        "description": "ICU alarm DTO."
+      },
+      "IcuReadingCreate": {
+        "properties": {
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^(monitor|manual)$",
+            "title": "Source",
+            "default": "monitor"
+          },
+          "hr_bpm": {
+            "type": "integer",
+            "maximum": 250.0,
+            "minimum": 20.0,
+            "title": "Hr Bpm"
+          },
+          "bp_sys": {
+            "type": "integer",
+            "maximum": 280.0,
+            "minimum": 40.0,
+            "title": "Bp Sys"
+          },
+          "bp_dia": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 20.0,
+            "title": "Bp Dia"
+          },
+          "spo2_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 40.0,
+            "title": "Spo2 Pct"
+          },
+          "resp_rate": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 4.0,
+            "title": "Resp Rate",
+            "default": 16
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 44.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Temp C",
+            "default": "37.0"
+          },
+          "consciousness": {
+            "type": "string",
+            "pattern": "^(alert|voice|pain|unresponsive)$",
+            "title": "Consciousness",
+            "default": "alert"
+          },
+          "on_supplemental_o2": {
+            "type": "boolean",
+            "title": "On Supplemental O2",
+            "default": false
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bed_id",
+          "hr_bpm",
+          "bp_sys",
+          "bp_dia",
+          "spo2_pct"
+        ],
+        "title": "IcuReadingCreate",
+        "description": "Record monitor or manual ICU vital signs for an occupied bed."
+      },
+      "IcuThresholdRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hr_min": {
+            "type": "integer",
+            "title": "Hr Min"
+          },
+          "hr_max": {
+            "type": "integer",
+            "title": "Hr Max"
+          },
+          "spo2_min": {
+            "type": "integer",
+            "title": "Spo2 Min"
+          },
+          "bp_sys_min": {
+            "type": "integer",
+            "title": "Bp Sys Min"
+          },
+          "bp_sys_max": {
+            "type": "integer",
+            "title": "Bp Sys Max"
+          },
+          "rr_min": {
+            "type": "integer",
+            "title": "Rr Min"
+          },
+          "rr_max": {
+            "type": "integer",
+            "title": "Rr Max"
+          },
+          "temp_max": {
+            "type": "string",
+            "title": "Temp Max"
+          },
+          "escalation_seconds": {
+            "type": "integer",
+            "title": "Escalation Seconds"
+          },
+          "threshold_status": {
+            "type": "string",
+            "title": "Threshold Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "hr_min",
+          "hr_max",
+          "spo2_min",
+          "bp_sys_min",
+          "bp_sys_max",
+          "rr_min",
+          "rr_max",
+          "temp_max",
+          "escalation_seconds",
+          "threshold_status"
+        ],
+        "title": "IcuThresholdRead",
+        "description": "ICU threshold config DTO."
+      },
+      "IcuThresholdUpdate": {
+        "properties": {
+          "hr_min": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 20.0,
+            "title": "Hr Min",
+            "default": 50
+          },
+          "hr_max": {
+            "type": "integer",
+            "maximum": 220.0,
+            "minimum": 80.0,
+            "title": "Hr Max",
+            "default": 120
+          },
+          "spo2_min": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 60.0,
+            "title": "Spo2 Min",
+            "default": 90
+          },
+          "bp_sys_min": {
+            "type": "integer",
+            "maximum": 140.0,
+            "minimum": 50.0,
+            "title": "Bp Sys Min",
+            "default": 90
+          },
+          "bp_sys_max": {
+            "type": "integer",
+            "maximum": 260.0,
+            "minimum": 120.0,
+            "title": "Bp Sys Max",
+            "default": 180
+          },
+          "rr_min": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 4.0,
+            "title": "Rr Min",
+            "default": 10
+          },
+          "rr_max": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 18.0,
+            "title": "Rr Max",
+            "default": 28
+          },
+          "temp_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 43.0,
+                "minimum": 36.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Temp Max",
+            "default": "39.0"
+          },
+          "escalation_seconds": {
+            "type": "integer",
+            "maximum": 1800.0,
+            "minimum": 5.0,
+            "title": "Escalation Seconds",
+            "default": 120
+          }
+        },
+        "type": "object",
+        "title": "IcuThresholdUpdate",
+        "description": "Admin-configurable ICU alarm & escalation rules (REQUIRES CLINICAL SIGN-OFF)."
       },
       "InvoiceCreateRequest": {
         "properties": {
@@ -10692,6 +11936,105 @@
         ],
         "title": "NotificationTemplateUpsert",
         "description": "Create or update a notification template."
+      },
+      "NursingReportCreate": {
+        "properties": {
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "shift": {
+            "type": "string",
+            "pattern": "^(morning|evening|night)$",
+            "title": "Shift",
+            "default": "morning"
+          },
+          "assessment_notes": {
+            "type": "string",
+            "minLength": 2,
+            "title": "Assessment Notes"
+          },
+          "medication_log": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Medication Log"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bed_id",
+          "assessment_notes"
+        ],
+        "title": "NursingReportCreate",
+        "description": "Create ICU nursing assessment and medication log."
+      },
+      "NursingReportRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bed_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bed Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "shift": {
+            "type": "string",
+            "title": "Shift"
+          },
+          "assessment_notes": {
+            "type": "string",
+            "title": "Assessment Notes"
+          },
+          "medication_log": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Medication Log"
+          },
+          "logged_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Logged By"
+          },
+          "logged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Logged At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bed_id",
+          "patient_id",
+          "visit_id",
+          "shift",
+          "assessment_notes",
+          "medication_log",
+          "logged_by",
+          "logged_at"
+        ],
+        "title": "NursingReportRead",
+        "description": "ICU nursing report DTO."
       },
       "OtpRequest": {
         "properties": {

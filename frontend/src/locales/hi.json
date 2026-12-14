@@ -503,6 +503,31 @@
     "noTasks": "कोई लंबित कार्य नहीं",
     "savedMsg": "बेड संचालन पूर्ण हुआ"
   },
+  "icu": {
+    "roundsTitle": "आईसीयू और एचडीयू मॉनिटर ग्रिड",
+    "alarmsTitle": "सक्रिय अलार्म व एस्केलेशन टाइमर (/ws/alarms)",
+    "thresholdsSignOff": "आईसीयू सीमाएं और एस्केलेशन (REQUIRES CLINICAL SIGN-OFF)",
+    "recordTitle": "आईसीयू वाइटल्स दर्ज करें",
+    "bedSelect": "भर्ती बेड चुनें",
+    "hrLabel": "हृदय गति (bpm)",
+    "bpSysLabel": "BP सिस्टोलिक",
+    "bpDiaLabel": "BP डायस्टोलिक",
+    "spo2Label": "SpO2 (%)",
+    "rrLabel": "श्वसन दर",
+    "tempLabel": "तापमान (°C)",
+    "recordBtn": "आईसीयू रीडिंग सहेजें",
+    "ackBtn": "अलार्म स्वीकार करें",
+    "codeBlueBtn": "CODE BLUE प्रसारित करें",
+    "nursingTitle": "आईसीयू नर्सिंग रिपोर्ट",
+    "nursingNotes": "शिफ्ट नर्सिंग नोट्स",
+    "saveNursingBtn": "नर्सिंग रिपोर्ट सहेजें",
+    "handoverTitle": "शिफ्ट हैंडओवर (SBAR)",
+    "sbarSummary": "SBAR हैंडओवर सारांश",
+    "createHandoverBtn": "हैंडओवर भेजें",
+    "ackHandoverBtn": "हैंडओवर स्वीकार करें",
+    "noAlarms": "कोई सक्रिय अलार्म नहीं",
+    "savedMsg": "आईसीयू रिकॉर्ड सहेजा गया"
+  },
   "modules": {
     "reception": {
       "title": "फ्रंट डेस्क और रिसेप्शन",

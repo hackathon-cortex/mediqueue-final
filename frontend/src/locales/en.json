@@ -503,6 +503,31 @@
     "noTasks": "No tasks pending",
     "savedMsg": "Bed operation completed"
   },
+  "icu": {
+    "roundsTitle": "ICU & HDU Monitor Grid",
+    "alarmsTitle": "Active Alarms & Escalation Countdowns (/ws/alarms)",
+    "thresholdsSignOff": "Configured ICU limits & escalation (REQUIRES CLINICAL SIGN-OFF)",
+    "recordTitle": "Record ICU Vitals / Simulate Monitor",
+    "bedSelect": "Occupied Bed",
+    "hrLabel": "Heart Rate (bpm)",
+    "bpSysLabel": "BP Systolic",
+    "bpDiaLabel": "BP Diastolic",
+    "spo2Label": "SpO2 (%)",
+    "rrLabel": "Resp Rate",
+    "tempLabel": "Temp (°C)",
+    "recordBtn": "Submit ICU Reading",
+    "ackBtn": "Acknowledge Alarm",
+    "codeBlueBtn": "Broadcast CODE BLUE",
+    "nursingTitle": "ICU Nursing Assessment",
+    "nursingNotes": "Shift Nursing Notes",
+    "saveNursingBtn": "Save Nursing Report",
+    "handoverTitle": "Shift Handover (SBAR)",
+    "sbarSummary": "SBAR Handover Summary",
+    "createHandoverBtn": "Send Handover",
+    "ackHandoverBtn": "Acknowledge Handover",
+    "noAlarms": "No active alarms",
+    "savedMsg": "ICU record saved"
+  },
   "modules": {
     "reception": {
       "title": "Front Desk & Reception",

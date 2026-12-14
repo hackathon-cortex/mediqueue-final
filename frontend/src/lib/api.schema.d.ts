@@ -2092,6 +2092,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/icu/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Thresholds
+         * @description Get admin-configurable ICU alarm thresholds & escalation timings.
+         */
+        get: operations["get_thresholds_api_v1_icu_thresholds_get"];
+        /**
+         * Put Thresholds
+         * @description Update ICU alarm thresholds and escalation interval.
+         */
+        put: operations["put_thresholds_api_v1_icu_thresholds_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Reading
+         * @description Record bedside ICU vitals, calculate NEWS2 score, and trigger alarm if threshold crossed.
+         */
+        post: operations["create_reading_api_v1_icu_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Alerts
+         * @description List ICU physiological alarms and emergency codes.
+         */
+        get: operations["list_alerts_api_v1_icu_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/alerts/{alarm_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ack Alert
+         * @description Acknowledge an ICU alarm and halt escalation.
+         */
+        post: operations["ack_alert_api_v1_icu_alerts__alarm_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/alarms/check-escalations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Escalations
+         * @description Run ICU escalation sweep (accepts controllable clock `now` for automated verification).
+         */
+        post: operations["trigger_escalations_api_v1_icu_alarms_check_escalations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/emergency-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Code
+         * @description Broadcast a hospital emergency code (e.g. CODE BLUE) over /ws/alarms and notifications.
+         */
+        post: operations["trigger_code_api_v1_icu_emergency_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nursing/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Nursing Reports
+         * @description List ICU nursing care reports.
+         */
+        get: operations["list_nursing_reports_api_v1_nursing_reports_get"];
+        put?: never;
+        /**
+         * Create Nursing Report
+         * @description Save ICU nursing assessment report and medication administration entries.
+         */
+        post: operations["create_nursing_report_api_v1_nursing_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Handovers
+         * @description List ICU shift handovers.
+         */
+        get: operations["list_handovers_api_v1_handover_get"];
+        put?: never;
+        /**
+         * Create Handover
+         * @description Create SBAR shift handover note.
+         */
+        post: operations["create_handover_api_v1_handover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/handover/{handover_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ack Handover
+         * @description Acknowledge receipt of ICU shift handover.
+         */
+        post: operations["ack_handover_api_v1_handover__handover_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/icu/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rounds
+         * @description Return ICU/HDU inpatient round list with latest NEWS2, vitals, and active alarms.
+         */
+        get: operations["get_rounds_api_v1_icu_rounds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -2268,6 +2480,14 @@ export interface components {
              * Format: uuid
              */
             lab_order_id: string;
+        };
+        /**
+         * AlarmAckRequest
+         * @description Nurse/doctor acknowledges an active ICU alarm.
+         */
+        AlarmAckRequest: {
+            /** Note */
+            note?: string | null;
         };
         /**
          * AllergyItem
@@ -3325,10 +3545,101 @@ export interface components {
              */
             simulate_failure: boolean;
         };
+        /**
+         * EmergencyCodeBroadcast
+         * @description Broadcast a hospital emergency code (CODE BLUE, CODE RED, etc.).
+         */
+        EmergencyCodeBroadcast: {
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /**
+             * Code Name
+             * @default CODE BLUE
+             */
+            code_name: string;
+            /** Notes */
+            notes: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HandoverCreate
+         * @description Create shift handover note for an occupied ICU bed.
+         */
+        HandoverCreate: {
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /** To Nurse Id */
+            to_nurse_id?: string | null;
+            /** Shift From */
+            shift_from: string;
+            /** Shift To */
+            shift_to: string;
+            /** Sbar Summary */
+            sbar_summary: string;
+            /** Pending Tasks */
+            pending_tasks?: string[];
+        };
+        /**
+         * HandoverRead
+         * @description ICU shift handover DTO.
+         */
+        HandoverRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * From Nurse Id
+             * Format: uuid
+             */
+            from_nurse_id: string;
+            /** To Nurse Id */
+            to_nurse_id: string | null;
+            /** Shift From */
+            shift_from: string;
+            /** Shift To */
+            shift_to: string;
+            /** Sbar Summary */
+            sbar_summary: string;
+            /** Pending Tasks */
+            pending_tasks: string[];
+            /** Status */
+            status: string;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * HospitalTaskRead
@@ -3367,6 +3678,198 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * IcuAlarmRead
+         * @description ICU alarm DTO.
+         */
+        IcuAlarmRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /** Bed Code */
+            bed_code: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Patient Code */
+            patient_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+            /** Severity */
+            severity: string;
+            /** Trigger Reason */
+            trigger_reason: string;
+            /** Escalation Level */
+            escalation_level: number;
+            /** Emergency Code */
+            emergency_code: string | null;
+            /** Status */
+            status: string;
+            /** Escalation Seconds */
+            escalation_seconds: number;
+            /**
+             * Triggered At
+             * Format: date-time
+             */
+            triggered_at: string;
+            /** Escalated L1 At */
+            escalated_l1_at: string | null;
+            /** Escalated L2 At */
+            escalated_l2_at: string | null;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Acknowledgement Note */
+            acknowledgement_note: string | null;
+        };
+        /**
+         * IcuReadingCreate
+         * @description Record monitor or manual ICU vital signs for an occupied bed.
+         */
+        IcuReadingCreate: {
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /**
+             * Source
+             * @default monitor
+             */
+            source: string;
+            /** Hr Bpm */
+            hr_bpm: number;
+            /** Bp Sys */
+            bp_sys: number;
+            /** Bp Dia */
+            bp_dia: number;
+            /** Spo2 Pct */
+            spo2_pct: number;
+            /**
+             * Resp Rate
+             * @default 16
+             */
+            resp_rate: number;
+            /**
+             * Temp C
+             * @default 37.0
+             */
+            temp_c: number | string;
+            /**
+             * Consciousness
+             * @default alert
+             */
+            consciousness: string;
+            /**
+             * On Supplemental O2
+             * @default false
+             */
+            on_supplemental_o2: boolean;
+            /** Recorded At */
+            recorded_at?: string | null;
+        };
+        /**
+         * IcuThresholdRead
+         * @description ICU threshold config DTO.
+         */
+        IcuThresholdRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Hr Min */
+            hr_min: number;
+            /** Hr Max */
+            hr_max: number;
+            /** Spo2 Min */
+            spo2_min: number;
+            /** Bp Sys Min */
+            bp_sys_min: number;
+            /** Bp Sys Max */
+            bp_sys_max: number;
+            /** Rr Min */
+            rr_min: number;
+            /** Rr Max */
+            rr_max: number;
+            /** Temp Max */
+            temp_max: string;
+            /** Escalation Seconds */
+            escalation_seconds: number;
+            /** Threshold Status */
+            threshold_status: string;
+        };
+        /**
+         * IcuThresholdUpdate
+         * @description Admin-configurable ICU alarm & escalation rules (REQUIRES CLINICAL SIGN-OFF).
+         */
+        IcuThresholdUpdate: {
+            /**
+             * Hr Min
+             * @default 50
+             */
+            hr_min: number;
+            /**
+             * Hr Max
+             * @default 120
+             */
+            hr_max: number;
+            /**
+             * Spo2 Min
+             * @default 90
+             */
+            spo2_min: number;
+            /**
+             * Bp Sys Min
+             * @default 90
+             */
+            bp_sys_min: number;
+            /**
+             * Bp Sys Max
+             * @default 180
+             */
+            bp_sys_max: number;
+            /**
+             * Rr Min
+             * @default 10
+             */
+            rr_min: number;
+            /**
+             * Rr Max
+             * @default 28
+             */
+            rr_max: number;
+            /**
+             * Temp Max
+             * @default 39.0
+             */
+            temp_max: number | string;
+            /**
+             * Escalation Seconds
+             * @default 120
+             */
+            escalation_seconds: number;
         };
         /**
          * InvoiceCreateRequest
@@ -3935,6 +4438,72 @@ export interface components {
             body_template: string;
             /** Provider Template Name */
             provider_template_name?: string | null;
+        };
+        /**
+         * NursingReportCreate
+         * @description Create ICU nursing assessment and medication log.
+         */
+        NursingReportCreate: {
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /**
+             * Shift
+             * @default morning
+             */
+            shift: string;
+            /** Assessment Notes */
+            assessment_notes: string;
+            /** Medication Log */
+            medication_log?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * NursingReportRead
+         * @description ICU nursing report DTO.
+         */
+        NursingReportRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bed Id
+             * Format: uuid
+             */
+            bed_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Shift */
+            shift: string;
+            /** Assessment Notes */
+            assessment_notes: string;
+            /** Medication Log */
+            medication_log: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Logged By
+             * Format: uuid
+             */
+            logged_by: string;
+            /**
+             * Logged At
+             * Format: date-time
+             */
+            logged_at: string;
         };
         /**
          * OtpRequest
@@ -9427,6 +9996,407 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_thresholds_api_v1_icu_thresholds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuThresholdRead"];
+                };
+            };
+        };
+    };
+    put_thresholds_api_v1_icu_thresholds_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IcuThresholdUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuThresholdRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reading_api_v1_icu_readings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IcuReadingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_alerts_api_v1_icu_alerts_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuAlarmRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ack_alert_api_v1_icu_alerts__alarm_id__ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alarm_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlarmAckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuAlarmRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_escalations_api_v1_icu_alarms_check_escalations_post: {
+        parameters: {
+            query?: {
+                now?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_code_api_v1_icu_emergency_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmergencyCodeBroadcast"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuAlarmRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_nursing_reports_api_v1_nursing_reports_get: {
+        parameters: {
+            query?: {
+                bed_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NursingReportRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_nursing_report_api_v1_nursing_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NursingReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NursingReportRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_handovers_api_v1_handover_get: {
+        parameters: {
+            query?: {
+                bed_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_handover_api_v1_handover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ack_handover_api_v1_handover__handover_id__ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rounds_api_v1_icu_rounds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
         };

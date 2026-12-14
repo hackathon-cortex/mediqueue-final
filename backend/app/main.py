@@ -14,6 +14,7 @@ from app.modules.beds.router import router as beds_router
 from app.modules.billing.router import router as billing_router
 from app.modules.clinical.review_service import register_review_handlers
 from app.modules.clinical.router import router as clinical_router
+from app.modules.icu.router import router as icu_router
 from app.modules.lab.router import router as lab_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.notifications.service import register_notification_handlers
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     application.include_router(lab_router, prefix=api_prefix)
     application.include_router(radiology_router, prefix=api_prefix)
     application.include_router(beds_router, prefix=api_prefix)
+    application.include_router(icu_router, prefix=api_prefix)
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     register_notification_handlers()
@@ -81,6 +83,11 @@ def create_app() -> FastAPI:
     async def ws_beds(websocket: WebSocket) -> None:
         """Real-time inpatient bed board stream."""
         await stream_channel_to_websocket("ws:beds", websocket)
+
+    @application.websocket("/ws/alarms")
+    async def ws_alarms(websocket: WebSocket) -> None:
+        """Real-time ICU physiological alarm & emergency code stream."""
+        await stream_channel_to_websocket("ws:alarms", websocket)
 
     return application
 

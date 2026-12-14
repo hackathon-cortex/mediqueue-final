@@ -12,6 +12,7 @@ celery_app = Celery(
         "app.modules.appointments.tasks",
         "app.modules.notifications.tasks",
         "app.modules.beds.tasks",
+        "app.modules.icu.tasks",
     ],
 )
 
@@ -30,6 +31,10 @@ celery_app.conf.update(
         "bill-daily-bed-charges": {
             "task": "beds.bill_daily_bed_charges",
             "schedule": 86400.0,
+        },
+        "check-icu-alarm-escalations": {
+            "task": "icu.check_alarm_escalations",
+            "schedule": 30.0,
         },
     },
 )

@@ -1,5 +1,12 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+"use client";
+
+import { AppShell } from "@/components/AppShell";
+import { IcuMonitorConsole } from "@/features/icu/IcuMonitorConsole";
 
 export default function IcuPage() {
-  return <ModulePlaceholder moduleKey="icu" allowedRoles={["admin", "icu_nurse", "doctor"]} />;
+  return (
+    <AppShell allowedRoles={["admin", "icu_nurse", "doctor"]}>
+      <IcuMonitorConsole />
+    </AppShell>
+  );
 }

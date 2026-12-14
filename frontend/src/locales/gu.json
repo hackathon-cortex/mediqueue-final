@@ -503,6 +503,31 @@
     "noTasks": "કોઈ બાકી કાર્ય નથી",
     "savedMsg": "બેડ કાર્ય પૂર્ણ થયું"
   },
+  "icu": {
+    "roundsTitle": "ICU અને HDU મોનિટર ગ્રીડ",
+    "alarmsTitle": "સક્રિય એલાર્મ અને એસ્કેલેશન કાઉન્ટડાઉન (/ws/alarms)",
+    "thresholdsSignOff": "ICU મર્યાદા અને એસ્કેલેશન (REQUIRES CLINICAL SIGN-OFF)",
+    "recordTitle": "ICU વાઇટલ્સ નોંધો",
+    "bedSelect": "ઓક્યુપાઇડ બેડ",
+    "hrLabel": "હાર્ટ રેટ (bpm)",
+    "bpSysLabel": "BP સિસ્ટોલિક",
+    "bpDiaLabel": "BP ડાયસ્ટોલિક",
+    "spo2Label": "SpO2 (%)",
+    "rrLabel": "શ્વસન દર",
+    "tempLabel": "તાપમાન (°C)",
+    "recordBtn": "ICU રીડિંગ સેવ કરો",
+    "ackBtn": "એલાર્મ સ્વીકારો",
+    "codeBlueBtn": "CODE BLUE પ્રસારિત કરો",
+    "nursingTitle": "ICU નર્સિંગ રિપોર્ટ",
+    "nursingNotes": "શિફ્ટ નર્સિંગ નોંધ",
+    "saveNursingBtn": "નર્સિંગ રિપોર્ટ સાચવો",
+    "handoverTitle": "શિફ્ટ હેન્ડઓવર (SBAR)",
+    "sbarSummary": "SBAR હેન્ડઓવર સારાંશ",
+    "createHandoverBtn": "હેન્ડઓવર મોકલો",
+    "ackHandoverBtn": "હેન્ડઓવર સ્વીકારો",
+    "noAlarms": "કોઈ સક્રિય એલાર્મ નથી",
+    "savedMsg": "ICU રેકોર્ડ સાચવાયો"
+  },
   "modules": {
     "reception": {
       "title": "ફ્રન્ટ ડેસ્ક અને રિસેપ્શન",
