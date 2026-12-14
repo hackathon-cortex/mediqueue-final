@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.db import Base
 from app.core.ids import IdSequenceCounter  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.patients import models as patients_models  # noqa: F401
 from app.modules.staff import models as staff_models  # noqa: F401
 
 config = context.config
