@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
+import { DiscountApprovalsPanel } from "@/features/billing/DiscountApprovalsPanel";
 import { AdminSchedulingPanel } from "@/features/scheduling/AdminSchedulingPanel";
 
 export default function AdminPage() {
@@ -11,8 +12,11 @@ export default function AdminPage() {
 
   return (
     <AppShell allowedRoles={["admin"]}>
-      <PageHeader title={tMod("title")} description={tMod("description")} />
-      <AdminSchedulingPanel />
+      <div className="space-y-8">
+        <PageHeader title={tMod("title")} description={tMod("description")} />
+        <DiscountApprovalsPanel />
+        <AdminSchedulingPanel />
+      </div>
     </AppShell>
   );
 }

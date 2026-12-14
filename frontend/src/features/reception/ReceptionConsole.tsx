@@ -783,19 +783,63 @@ export function ReceptionConsole() {
         </div>
       )}
 
-      {/* Token Confirmation Print View */}
+      {/* Token Confirmation & Payment Step */}
       {lastBooking && (
         <section className="rounded-xl border-2 border-primary/30 bg-card p-5 shadow-sm print:border-black">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-primary">{t("tokenPrintTitle")}</h2>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold print:hidden"
-            >
-              <Printer className="h-4 w-4" />
-              <span>{t("printToken")}</span>
-            </button>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={async () => {
+                  const { error } = await apiClient.POST("/api/v1/payments/cash", {
+                    body: {
+                      visit_id: lastBooking.visit.id,
+                      amount: "500.00",
+                      payment_mode: "cash",
+                      is_advance: false
+                    }
+                  });
+                  if (error) {
+                    pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+                    return;
+                  }
+                  pushToast({ title: t("paymentCollected"), variant: "success" });
+                  if (selectedPatient) void loadHistory(selectedPatient.id);
+                }}
+                className="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+              >
+                {t("collectCounterPay")}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { data, error } = await apiClient.POST("/api/v1/payments/create-order", {
+                    body: { visit_id: lastBooking.visit.id, payment_mode: "upi", is_advance: false }
+                  });
+                  if (error || !data) {
+                    pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+                    return;
+                  }
+                  pushToast({
+                    title: t("orderCreated"),
+                    description: data.gateway_order_id,
+                    variant: "info"
+                  });
+                }}
+                className="min-h-[40px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold"
+              >
+                {t("createOnlineOrder")}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold"
+              >
+                <Printer className="h-4 w-4" />
+                <span>{t("printToken")}</span>
+              </button>
+            </div>
           </div>
           <div className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
             <div>

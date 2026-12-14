@@ -1674,6 +1674,889 @@
         }
       }
     },
+    "/api/v1/tariffs": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "List Tariffs",
+        "description": "List configurable tariff items with GST rates.",
+        "operationId": "list_tariffs_api_v1_tariffs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TariffItemRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Tariffs Api V1 Tariffs Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Upsert Tariff",
+        "description": "Create or update a tariff master entry.",
+        "operationId": "upsert_tariff_api_v1_tariffs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffItemRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bills": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "List Bills",
+        "description": "List bills (patients see only their own bills).",
+        "operationId": "list_bills_api_v1_bills_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillRead"
+                  },
+                  "title": "Response List Bills Api V1 Bills Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Get Bill",
+        "description": "Get full bill details including items, discounts, payments, and invoices.",
+        "operationId": "get_bill_api_v1_bills__bill_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}/items": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Add Bill Item",
+        "description": "Add a charge line item to a bill.",
+        "operationId": "add_bill_item_api_v1_bills__bill_id__items_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillItemCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}/discounts": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Request Discount",
+        "description": "Raise a discount request with mandatory reason (pending admin approval).",
+        "operationId": "request_discount_api_v1_bills__bill_id__discounts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountRequestCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountRequestRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/approvals": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "List Discount Approvals",
+        "description": "Return pending discount approval queue for admin.",
+        "operationId": "list_discount_approvals_api_v1_admin_approvals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DiscountRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Discount Approvals Api V1 Admin Approvals Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/discounts/{discount_id}/decision": {
+      "put": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Decide Discount",
+        "description": "Approve, modify, or reject a pending discount request.",
+        "operationId": "decide_discount_api_v1_discounts__discount_id__decision_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "discount_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Discount Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountRequestRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}/invoice": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Generate Invoice",
+        "description": "Generate an immutable sequential invoice or credit note.",
+        "operationId": "generate_invoice_api_v1_bills__bill_id__invoice_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}/pdf": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Download Invoice Pdf",
+        "description": "Download PDF invoice.",
+        "operationId": "download_invoice_pdf_api_v1_invoices__invoice_id__pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/create-order": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Create Payment Order",
+        "description": "Start an online payment order through the configured PaymentGateway.",
+        "operationId": "create_payment_order_api_v1_payments_create_order_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentOrderCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/payments/webhook": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Payment Webhook",
+        "description": "Signed, idempotent gateway webhook confirming or failing online payments.",
+        "operationId": "payment_webhook_api_v1_payments_webhook_post",
+        "parameters": [
+          {
+            "name": "X-Webhook-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Webhook-Signature"
+            }
+          },
+          {
+            "name": "X-Razorpay-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Razorpay-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Payment Webhook Api V1 Payments Webhook Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/cash": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Record Counter Payment",
+        "description": "Record a cash, card terminal, or UPI QR counter payment.",
+        "operationId": "record_counter_payment_api_v1_payments_cash_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterPaymentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentTransactionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bills/{bill_id}/refund": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Create Refund",
+        "description": "Process a refund against a Bill ID.",
+        "operationId": "create_refund_api_v1_bills__bill_id__refund_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shifts/open": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Open Shift",
+        "description": "Open a cashier collection shift.",
+        "operationId": "open_shift_api_v1_shifts_open_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashierShiftRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shifts/close": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Close Shift",
+        "description": "Close cashier shift and reconcile declared vs expected collections.",
+        "operationId": "close_shift_api_v1_shifts_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftCloseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashierShiftRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shifts": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "List Shifts",
+        "description": "List cashier shifts and mismatches.",
+        "operationId": "list_shifts_api_v1_shifts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CashierShiftRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Shifts Api V1 Shifts Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounting/sync": {
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Accounting Sync",
+        "description": "Push invoices/payments to accounting software stub or retry failed syncs.",
+        "operationId": "accounting_sync_api_v1_accounting_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountingSyncLogRead"
+                  },
+                  "type": "array",
+                  "title": "Response Accounting Sync Api V1 Accounting Sync Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -1808,6 +2691,112 @@
   },
   "components": {
     "schemas": {
+      "AccountingSyncLogRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "target_system": {
+            "type": "string",
+            "title": "Target System"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "payload_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload Json"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "entity_type",
+          "entity_id",
+          "target_system",
+          "status",
+          "attempts",
+          "error_message",
+          "payload_json",
+          "last_synced_at"
+        ],
+        "title": "AccountingSyncLogRead",
+        "description": "Accounting sync log schema."
+      },
+      "AccountingSyncRequest": {
+        "properties": {
+          "target_system": {
+            "type": "string",
+            "pattern": "^(tally|zoho_books)$",
+            "title": "Target System",
+            "default": "tally"
+          },
+          "bill_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "retry_failed": {
+            "type": "boolean",
+            "title": "Retry Failed",
+            "default": false
+          },
+          "simulate_failure": {
+            "type": "boolean",
+            "title": "Simulate Failure",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "AccountingSyncRequest",
+        "description": "Trigger accounting export/sync or retry failed entries."
+      },
       "AllergyItem": {
         "properties": {
           "substance": {
@@ -2189,6 +3178,426 @@
         "title": "AuditLogRead",
         "description": "Public schema for reading audit logs."
       },
+      "BillDetailResponse": {
+        "properties": {
+          "bill": {
+            "$ref": "#/components/schemas/BillRead"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillItemRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "discounts": {
+            "items": {
+              "$ref": "#/components/schemas/DiscountRequestRead"
+            },
+            "type": "array",
+            "title": "Discounts"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentTransactionRead"
+            },
+            "type": "array",
+            "title": "Payments"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceRead"
+            },
+            "type": "array",
+            "title": "Invoices"
+          },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/RefundRead"
+            },
+            "type": "array",
+            "title": "Refunds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bill",
+          "items",
+          "discounts",
+          "payments",
+          "invoices",
+          "refunds"
+        ],
+        "title": "BillDetailResponse",
+        "description": "Full bill breakdown including line items, discounts, payments, and invoices."
+      },
+      "BillItemCreate": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^(consult|lab|radiology|pharmacy|bed|procedure)$",
+            "title": "Source"
+          },
+          "tariff_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Code"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 2,
+            "title": "Description"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity",
+            "default": "1.00"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Percent"
+          },
+          "discount_allowed": {
+            "type": "boolean",
+            "title": "Discount Allowed",
+            "default": true
+          },
+          "is_implant": {
+            "type": "boolean",
+            "title": "Is Implant",
+            "default": false
+          },
+          "reference_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "description",
+          "unit_price"
+        ],
+        "title": "BillItemCreate",
+        "description": "Add a charge line item to a bill."
+      },
+      "BillItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "reference_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "type": "string",
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "tax_amount": {
+            "type": "string",
+            "title": "Tax Amount"
+          },
+          "line_total": {
+            "type": "string",
+            "title": "Line Total"
+          },
+          "discount_allowed": {
+            "type": "boolean",
+            "title": "Discount Allowed"
+          },
+          "is_implant": {
+            "type": "boolean",
+            "title": "Is Implant"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill_id",
+          "visit_id",
+          "patient_id",
+          "source",
+          "reference_id",
+          "description",
+          "quantity",
+          "unit_price",
+          "tax_percent",
+          "tax_amount",
+          "line_total",
+          "discount_allowed",
+          "is_implant"
+        ],
+        "title": "BillItemRead",
+        "description": "Bill line item schema."
+      },
+      "BillRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bill_code": {
+            "type": "string",
+            "title": "Bill Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "subtotal": {
+            "type": "string",
+            "title": "Subtotal"
+          },
+          "tax_total": {
+            "type": "string",
+            "title": "Tax Total"
+          },
+          "discount_total": {
+            "type": "string",
+            "title": "Discount Total"
+          },
+          "net_total": {
+            "type": "string",
+            "title": "Net Total"
+          },
+          "paid_total": {
+            "type": "string",
+            "title": "Paid Total"
+          },
+          "refunded_total": {
+            "type": "string",
+            "title": "Refunded Total"
+          },
+          "balance_due": {
+            "type": "string",
+            "title": "Balance Due"
+          },
+          "is_emergency": {
+            "type": "boolean",
+            "title": "Is Emergency"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill_code",
+          "visit_id",
+          "patient_id",
+          "status",
+          "subtotal",
+          "tax_total",
+          "discount_total",
+          "net_total",
+          "paid_total",
+          "refunded_total",
+          "balance_due",
+          "is_emergency",
+          "created_at"
+        ],
+        "title": "BillRead",
+        "description": "Summary bill schema."
+      },
+      "CashierShiftRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "cashier_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cashier Id"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "expected_cash": {
+            "type": "string",
+            "title": "Expected Cash"
+          },
+          "expected_card": {
+            "type": "string",
+            "title": "Expected Card"
+          },
+          "expected_upi": {
+            "type": "string",
+            "title": "Expected Upi"
+          },
+          "declared_cash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Cash"
+          },
+          "mismatch_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mismatch Amount"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cashier_id",
+          "opened_at",
+          "closed_at",
+          "status",
+          "expected_cash",
+          "expected_card",
+          "expected_upi",
+          "declared_cash",
+          "mismatch_amount",
+          "notes"
+        ],
+        "title": "CashierShiftRead",
+        "description": "Cashier shift reconciliation schema."
+      },
       "CheckInResponse": {
         "properties": {
           "visit": {
@@ -2216,6 +3625,57 @@
         ],
         "title": "CheckInResponse",
         "description": "Response after marking patient arrival at check-in."
+      },
+      "CounterPaymentRequest": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "payment_mode": {
+            "type": "string",
+            "pattern": "^(cash|card|upi_qr|insurance)$",
+            "title": "Payment Mode"
+          },
+          "reference_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Number"
+          },
+          "is_advance": {
+            "type": "boolean",
+            "title": "Is Advance",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "amount",
+          "payment_mode"
+        ],
+        "title": "CounterPaymentRequest",
+        "description": "Record a counter payment (cash, card machine ref, UPI QR ref, insurance)."
       },
       "CoveringDoctorSuggestion": {
         "properties": {
@@ -2291,6 +3751,213 @@
         ],
         "title": "CurrentMedicineItem",
         "description": "Structured active medication entry."
+      },
+      "DiscountDecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "pattern": "^(approve|modify|reject)$",
+            "title": "Decision"
+          },
+          "approved_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Value"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DiscountDecisionRequest",
+        "description": "Admin decision on a pending discount request."
+      },
+      "DiscountRequestCreate": {
+        "properties": {
+          "discount_type": {
+            "type": "string",
+            "pattern": "^(amount|percent)$",
+            "title": "Discount Type",
+            "default": "amount"
+          },
+          "requested_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Requested Value"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "is_post_emergency": {
+            "type": "boolean",
+            "title": "Is Post Emergency",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "requested_value",
+          "reason"
+        ],
+        "title": "DiscountRequestCreate",
+        "description": "Request a discount on a bill (reason mandatory)."
+      },
+      "DiscountRequestRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "requested_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requested By"
+          },
+          "requested_role": {
+            "type": "string",
+            "title": "Requested Role"
+          },
+          "discount_type": {
+            "type": "string",
+            "title": "Discount Type"
+          },
+          "requested_value": {
+            "type": "string",
+            "title": "Requested Value"
+          },
+          "approved_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Value"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Remarks"
+          },
+          "is_post_emergency": {
+            "type": "boolean",
+            "title": "Is Post Emergency"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill_id",
+          "visit_id",
+          "patient_id",
+          "requested_by",
+          "requested_role",
+          "discount_type",
+          "requested_value",
+          "approved_value",
+          "reason",
+          "status",
+          "decided_by",
+          "decided_at",
+          "decision_remarks",
+          "is_post_emergency",
+          "created_at"
+        ],
+        "title": "DiscountRequestRead",
+        "description": "Discount request schema."
       },
       "DoctorLeaveCreate": {
         "properties": {
@@ -2678,6 +4345,168 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InvoiceCreateRequest": {
+        "properties": {
+          "invoice_type": {
+            "type": "string",
+            "pattern": "^(OPD|pharmacy|lab|IPD_final|advance_receipt|credit_note|duplicate)$",
+            "title": "Invoice Type",
+            "default": "OPD"
+          },
+          "parent_invoice_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Invoice Id"
+          },
+          "credit_amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Amount"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "finalize": {
+            "type": "boolean",
+            "title": "Finalize",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "InvoiceCreateRequest",
+        "description": "Generate an immutable sequential invoice."
+      },
+      "InvoiceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "invoice_number": {
+            "type": "string",
+            "title": "Invoice Number"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "invoice_type": {
+            "type": "string",
+            "title": "Invoice Type"
+          },
+          "parent_invoice_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Invoice Id"
+          },
+          "subtotal": {
+            "type": "string",
+            "title": "Subtotal"
+          },
+          "tax_total": {
+            "type": "string",
+            "title": "Tax Total"
+          },
+          "discount_total": {
+            "type": "string",
+            "title": "Discount Total"
+          },
+          "net_total": {
+            "type": "string",
+            "title": "Net Total"
+          },
+          "issued_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "is_finalized": {
+            "type": "boolean",
+            "title": "Is Finalized"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "invoice_number",
+          "bill_id",
+          "visit_id",
+          "patient_id",
+          "invoice_type",
+          "parent_invoice_id",
+          "subtotal",
+          "tax_total",
+          "discount_total",
+          "net_total",
+          "issued_by",
+          "issued_at",
+          "is_finalized",
+          "notes"
+        ],
+        "title": "InvoiceRead",
+        "description": "Immutable sequential invoice schema."
       },
       "LoginRequest": {
         "properties": {
@@ -3331,6 +5160,198 @@
         "title": "PatientUpdate",
         "description": "Update patient demographics, allergies, or background."
       },
+      "PaymentOrderCreateRequest": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "payment_mode": {
+            "type": "string",
+            "pattern": "^(upi|card|net_banking)$",
+            "title": "Payment Mode",
+            "default": "upi"
+          },
+          "is_advance": {
+            "type": "boolean",
+            "title": "Is Advance",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id"
+        ],
+        "title": "PaymentOrderCreateRequest",
+        "description": "Start an online payment order for a visit or bill."
+      },
+      "PaymentOrderCreateResponse": {
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transaction Id"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "gateway_order_id": {
+            "type": "string",
+            "title": "Gateway Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "bill_id",
+          "provider",
+          "gateway_order_id",
+          "amount_paise",
+          "currency",
+          "key_id"
+        ],
+        "title": "PaymentOrderCreateResponse",
+        "description": "Gateway order payload returned to frontend checkout."
+      },
+      "PaymentTransactionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "payment_mode": {
+            "type": "string",
+            "title": "Payment Mode"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "is_advance": {
+            "type": "boolean",
+            "title": "Is Advance"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "gateway_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Order Id"
+          },
+          "gateway_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Payment Id"
+          },
+          "reference_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill_id",
+          "visit_id",
+          "patient_id",
+          "channel",
+          "payment_mode",
+          "amount",
+          "is_advance",
+          "status",
+          "provider",
+          "gateway_order_id",
+          "gateway_payment_id",
+          "reference_number",
+          "created_at"
+        ],
+        "title": "PaymentTransactionRead",
+        "description": "Payment transaction record (no card numbers stored)."
+      },
       "QueueListResponse": {
         "properties": {
           "doctor_id": {
@@ -3458,6 +5479,114 @@
         "title": "RefreshRequest",
         "description": "Refresh token rotation request."
       },
+      "RefundCreateRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "reason"
+        ],
+        "title": "RefundCreateRequest",
+        "description": "Process a refund against a bill."
+      },
+      "RefundRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "gateway_refund_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Refund Id"
+          },
+          "processed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Processed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill_id",
+          "payment_id",
+          "amount",
+          "reason",
+          "status",
+          "gateway_refund_id",
+          "processed_at"
+        ],
+        "title": "RefundRead",
+        "description": "Refund record schema."
+      },
       "RolePermissionsUpdate": {
         "properties": {
           "permissions": {
@@ -3512,6 +5641,40 @@
         ],
         "title": "RoleRead",
         "description": "Role with assigned permission codes."
+      },
+      "ShiftCloseRequest": {
+        "properties": {
+          "declared_cash": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Declared Cash"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "declared_cash"
+        ],
+        "title": "ShiftCloseRequest",
+        "description": "Close cashier shift with declared cash amount."
       },
       "SlotRead": {
         "properties": {
@@ -3946,6 +6109,127 @@
         "type": "object",
         "title": "StaffUpdate",
         "description": "Update mutable fields on a staff record."
+      },
+      "TariffItemCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "item_type": {
+            "type": "string",
+            "pattern": "^(consult|lab|radiology|pharmacy|bed|procedure)$",
+            "title": "Item Type"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "default": "0.00"
+          },
+          "discount_allowed": {
+            "type": "boolean",
+            "title": "Discount Allowed",
+            "default": true
+          },
+          "is_implant": {
+            "type": "boolean",
+            "title": "Is Implant",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "item_type",
+          "unit_price"
+        ],
+        "title": "TariffItemCreate",
+        "description": "Create or update a tariff catalog item."
+      },
+      "TariffItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "item_type": {
+            "type": "string",
+            "title": "Item Type"
+          },
+          "unit_price": {
+            "type": "string",
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "discount_allowed": {
+            "type": "boolean",
+            "title": "Discount Allowed"
+          },
+          "is_implant": {
+            "type": "boolean",
+            "title": "Is Implant"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "item_type",
+          "unit_price",
+          "tax_percent",
+          "discount_allowed",
+          "is_implant",
+          "is_active"
+        ],
+        "title": "TariffItemRead",
+        "description": "Tariff catalog item schema."
       },
       "TokenResponse": {
         "properties": {

@@ -277,6 +277,29 @@ async def confirm_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) 
     return appt
 
 
+async def fail_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) -> Appointment | None:
+    """Cross-module service called when online payment fails/times out to release held slot."""
+    appt = (
+        await db.execute(
+            select(Appointment).where(
+                Appointment.visit_id == visit_id,
+                Appointment.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if appt is None:
+        return None
+    if appt.slot_id is not None and appt.status == "held":
+        await release_slot(db, slot_id=appt.slot_id)
+    if appt.status == "held":
+        appt.status = "expired"
+    visit = await db.get(Visit, visit_id)
+    if visit is not None and visit.status == "hold":
+        visit.status = "expired"
+    await db.flush()
+    return appt
+
+
 async def cancel_appointment(
     db: AsyncSession,
     *,

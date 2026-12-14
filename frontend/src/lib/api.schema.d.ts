@@ -524,6 +524,350 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tariffs
+         * @description List configurable tariff items with GST rates.
+         */
+        get: operations["list_tariffs_api_v1_tariffs_get"];
+        put?: never;
+        /**
+         * Upsert Tariff
+         * @description Create or update a tariff master entry.
+         */
+        post: operations["upsert_tariff_api_v1_tariffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bills
+         * @description List bills (patients see only their own bills).
+         */
+        get: operations["list_bills_api_v1_bills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Bill
+         * @description Get full bill details including items, discounts, payments, and invoices.
+         */
+        get: operations["get_bill_api_v1_bills__bill_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Bill Item
+         * @description Add a charge line item to a bill.
+         */
+        post: operations["add_bill_item_api_v1_bills__bill_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Discount
+         * @description Raise a discount request with mandatory reason (pending admin approval).
+         */
+        post: operations["request_discount_api_v1_bills__bill_id__discounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Discount Approvals
+         * @description Return pending discount approval queue for admin.
+         */
+        get: operations["list_discount_approvals_api_v1_admin_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discounts/{discount_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Discount
+         * @description Approve, modify, or reject a pending discount request.
+         */
+        put: operations["decide_discount_api_v1_discounts__discount_id__decision_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Invoice
+         * @description Generate an immutable sequential invoice or credit note.
+         */
+        post: operations["generate_invoice_api_v1_bills__bill_id__invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{invoice_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Invoice Pdf
+         * @description Download PDF invoice.
+         */
+        get: operations["download_invoice_pdf_api_v1_invoices__invoice_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/create-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Payment Order
+         * @description Start an online payment order through the configured PaymentGateway.
+         */
+        post: operations["create_payment_order_api_v1_payments_create_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Webhook
+         * @description Signed, idempotent gateway webhook confirming or failing online payments.
+         */
+        post: operations["payment_webhook_api_v1_payments_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Counter Payment
+         * @description Record a cash, card terminal, or UPI QR counter payment.
+         */
+        post: operations["record_counter_payment_api_v1_payments_cash_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Refund
+         * @description Process a refund against a Bill ID.
+         */
+        post: operations["create_refund_api_v1_bills__bill_id__refund_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Shift
+         * @description Open a cashier collection shift.
+         */
+        post: operations["open_shift_api_v1_shifts_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Shift
+         * @description Close cashier shift and reconcile declared vs expected collections.
+         */
+        post: operations["close_shift_api_v1_shifts_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shifts
+         * @description List cashier shifts and mismatches.
+         */
+        get: operations["list_shifts_api_v1_shifts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accounting Sync
+         * @description Push invoices/payments to accounting software stub or retry failed syncs.
+         */
+        post: operations["accounting_sync_api_v1_accounting_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -548,6 +892,58 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountingSyncLogRead
+         * @description Accounting sync log schema.
+         */
+        AccountingSyncLogRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Target System */
+            target_system: string;
+            /** Status */
+            status: string;
+            /** Attempts */
+            attempts: number;
+            /** Error Message */
+            error_message: string | null;
+            /** Payload Json */
+            payload_json: {
+                [key: string]: unknown;
+            };
+            /** Last Synced At */
+            last_synced_at: string | null;
+        };
+        /**
+         * AccountingSyncRequest
+         * @description Trigger accounting export/sync or retry failed entries.
+         */
+        AccountingSyncRequest: {
+            /**
+             * Target System
+             * @default tally
+             */
+            target_system: string;
+            /** Bill Id */
+            bill_id?: string | null;
+            /**
+             * Retry Failed
+             * @default false
+             */
+            retry_failed: boolean;
+            /**
+             * Simulate Failure
+             * @default false
+             */
+            simulate_failure: boolean;
+        };
         /**
          * AllergyItem
          * @description Structured allergy entry.
@@ -698,6 +1094,185 @@ export interface components {
             created_at: string;
         };
         /**
+         * BillDetailResponse
+         * @description Full bill breakdown including line items, discounts, payments, and invoices.
+         */
+        BillDetailResponse: {
+            bill: components["schemas"]["BillRead"];
+            /** Items */
+            items: components["schemas"]["BillItemRead"][];
+            /** Discounts */
+            discounts: components["schemas"]["DiscountRequestRead"][];
+            /** Payments */
+            payments: components["schemas"]["PaymentTransactionRead"][];
+            /** Invoices */
+            invoices: components["schemas"]["InvoiceRead"][];
+            /** Refunds */
+            refunds: components["schemas"]["RefundRead"][];
+        };
+        /**
+         * BillItemCreate
+         * @description Add a charge line item to a bill.
+         */
+        BillItemCreate: {
+            /** Source */
+            source: string;
+            /** Tariff Code */
+            tariff_code?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Quantity
+             * @default 1.00
+             */
+            quantity: number | string;
+            /** Unit Price */
+            unit_price: number | string;
+            /** Tax Percent */
+            tax_percent?: number | string | null;
+            /**
+             * Discount Allowed
+             * @default true
+             */
+            discount_allowed: boolean;
+            /**
+             * Is Implant
+             * @default false
+             */
+            is_implant: boolean;
+            /** Reference Id */
+            reference_id?: string | null;
+        };
+        /**
+         * BillItemRead
+         * @description Bill line item schema.
+         */
+        BillItemRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Source */
+            source: string;
+            /** Reference Id */
+            reference_id: string | null;
+            /** Description */
+            description: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Tax Percent */
+            tax_percent: string;
+            /** Tax Amount */
+            tax_amount: string;
+            /** Line Total */
+            line_total: string;
+            /** Discount Allowed */
+            discount_allowed: boolean;
+            /** Is Implant */
+            is_implant: boolean;
+        };
+        /**
+         * BillRead
+         * @description Summary bill schema.
+         */
+        BillRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Bill Code */
+            bill_code: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Status */
+            status: string;
+            /** Subtotal */
+            subtotal: string;
+            /** Tax Total */
+            tax_total: string;
+            /** Discount Total */
+            discount_total: string;
+            /** Net Total */
+            net_total: string;
+            /** Paid Total */
+            paid_total: string;
+            /** Refunded Total */
+            refunded_total: string;
+            /** Balance Due */
+            balance_due: string;
+            /** Is Emergency */
+            is_emergency: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CashierShiftRead
+         * @description Cashier shift reconciliation schema.
+         */
+        CashierShiftRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Cashier Id
+             * Format: uuid
+             */
+            cashier_id: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /** Status */
+            status: string;
+            /** Expected Cash */
+            expected_cash: string;
+            /** Expected Card */
+            expected_card: string;
+            /** Expected Upi */
+            expected_upi: string;
+            /** Declared Cash */
+            declared_cash: string | null;
+            /** Mismatch Amount */
+            mismatch_amount: string | null;
+            /** Notes */
+            notes: string | null;
+        };
+        /**
          * CheckInResponse
          * @description Response after marking patient arrival at check-in.
          */
@@ -709,6 +1284,28 @@ export interface components {
              * @default true
              */
             nurse_station_notified: boolean;
+        };
+        /**
+         * CounterPaymentRequest
+         * @description Record a counter payment (cash, card machine ref, UPI QR ref, insurance).
+         */
+        CounterPaymentRequest: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Amount */
+            amount: number | string;
+            /** Payment Mode */
+            payment_mode: string;
+            /** Reference Number */
+            reference_number?: string | null;
+            /**
+             * Is Advance
+             * @default false
+             */
+            is_advance: boolean;
         };
         /**
          * CoveringDoctorSuggestion
@@ -740,6 +1337,94 @@ export interface components {
             dose?: string | null;
             /** Frequency */
             frequency?: string | null;
+        };
+        /**
+         * DiscountDecisionRequest
+         * @description Admin decision on a pending discount request.
+         */
+        DiscountDecisionRequest: {
+            /** Decision */
+            decision: string;
+            /** Approved Value */
+            approved_value?: number | string | null;
+            /** Remarks */
+            remarks?: string | null;
+        };
+        /**
+         * DiscountRequestCreate
+         * @description Request a discount on a bill (reason mandatory).
+         */
+        DiscountRequestCreate: {
+            /**
+             * Discount Type
+             * @default amount
+             */
+            discount_type: string;
+            /** Requested Value */
+            requested_value: number | string;
+            /** Reason */
+            reason: string;
+            /**
+             * Is Post Emergency
+             * @default false
+             */
+            is_post_emergency: boolean;
+        };
+        /**
+         * DiscountRequestRead
+         * @description Discount request schema.
+         */
+        DiscountRequestRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Requested By
+             * Format: uuid
+             */
+            requested_by: string;
+            /** Requested Role */
+            requested_role: string;
+            /** Discount Type */
+            discount_type: string;
+            /** Requested Value */
+            requested_value: string;
+            /** Approved Value */
+            approved_value: string | null;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Remarks */
+            decision_remarks: string | null;
+            /** Is Post Emergency */
+            is_post_emergency: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * DoctorLeaveCreate
@@ -962,6 +1647,82 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * InvoiceCreateRequest
+         * @description Generate an immutable sequential invoice.
+         */
+        InvoiceCreateRequest: {
+            /**
+             * Invoice Type
+             * @default OPD
+             */
+            invoice_type: string;
+            /** Parent Invoice Id */
+            parent_invoice_id?: string | null;
+            /** Credit Amount */
+            credit_amount?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Finalize
+             * @default true
+             */
+            finalize: boolean;
+        };
+        /**
+         * InvoiceRead
+         * @description Immutable sequential invoice schema.
+         */
+        InvoiceRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Invoice Type */
+            invoice_type: string;
+            /** Parent Invoice Id */
+            parent_invoice_id: string | null;
+            /** Subtotal */
+            subtotal: string;
+            /** Tax Total */
+            tax_total: string;
+            /** Discount Total */
+            discount_total: string;
+            /** Net Total */
+            net_total: string;
+            /**
+             * Issued By
+             * Format: uuid
+             */
+            issued_by: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Is Finalized */
+            is_finalized: boolean;
+            /** Notes */
+            notes: string | null;
+        };
+        /**
          * LoginRequest
          * @description Login request supporting password, patient OTP, or biometric token.
          */
@@ -1162,6 +1923,104 @@ export interface components {
             background_notes?: string | null;
         };
         /**
+         * PaymentOrderCreateRequest
+         * @description Start an online payment order for a visit or bill.
+         */
+        PaymentOrderCreateRequest: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Payment Mode
+             * @default upi
+             */
+            payment_mode: string;
+            /**
+             * Is Advance
+             * @default false
+             */
+            is_advance: boolean;
+        };
+        /**
+         * PaymentOrderCreateResponse
+         * @description Gateway order payload returned to frontend checkout.
+         */
+        PaymentOrderCreateResponse: {
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Provider */
+            provider: string;
+            /** Gateway Order Id */
+            gateway_order_id: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /** Currency */
+            currency: string;
+            /** Key Id */
+            key_id: string;
+        };
+        /**
+         * PaymentTransactionRead
+         * @description Payment transaction record (no card numbers stored).
+         */
+        PaymentTransactionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Channel */
+            channel: string;
+            /** Payment Mode */
+            payment_mode: string;
+            /** Amount */
+            amount: string;
+            /** Is Advance */
+            is_advance: boolean;
+            /** Status */
+            status: string;
+            /** Provider */
+            provider: string;
+            /** Gateway Order Id */
+            gateway_order_id: string | null;
+            /** Gateway Payment Id */
+            gateway_payment_id: string | null;
+            /** Reference Number */
+            reference_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * QueueListResponse
          * @description Live ordered queue for a doctor.
          */
@@ -1240,6 +2099,49 @@ export interface components {
             refresh_token: string;
         };
         /**
+         * RefundCreateRequest
+         * @description Process a refund against a bill.
+         */
+        RefundCreateRequest: {
+            /** Amount */
+            amount: number | string;
+            /** Reason */
+            reason: string;
+            /** Payment Id */
+            payment_id?: string | null;
+        };
+        /**
+         * RefundRead
+         * @description Refund record schema.
+         */
+        RefundRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Payment Id */
+            payment_id: string | null;
+            /** Amount */
+            amount: string;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Gateway Refund Id */
+            gateway_refund_id: string | null;
+            /**
+             * Processed At
+             * Format: date-time
+             */
+            processed_at: string;
+        };
+        /**
          * RolePermissionsUpdate
          * @description Update permission codes assigned to a role.
          */
@@ -1265,6 +2167,16 @@ export interface components {
             is_system: boolean;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * ShiftCloseRequest
+         * @description Close cashier shift with declared cash amount.
+         */
+        ShiftCloseRequest: {
+            /** Declared Cash */
+            declared_cash: number | string;
+            /** Notes */
+            notes?: string | null;
         };
         /**
          * SlotRead
@@ -1405,6 +2317,62 @@ export interface components {
             joining_date?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /**
+         * TariffItemCreate
+         * @description Create or update a tariff catalog item.
+         */
+        TariffItemCreate: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Item Type */
+            item_type: string;
+            /** Unit Price */
+            unit_price: number | string;
+            /**
+             * Tax Percent
+             * @default 0.00
+             */
+            tax_percent: number | string;
+            /**
+             * Discount Allowed
+             * @default true
+             */
+            discount_allowed: boolean;
+            /**
+             * Is Implant
+             * @default false
+             */
+            is_implant: boolean;
+        };
+        /**
+         * TariffItemRead
+         * @description Tariff catalog item schema.
+         */
+        TariffItemRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Item Type */
+            item_type: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Tax Percent */
+            tax_percent: string;
+            /** Discount Allowed */
+            discount_allowed: boolean;
+            /** Is Implant */
+            is_implant: boolean;
+            /** Is Active */
+            is_active: boolean;
         };
         /**
          * TokenResponse
@@ -2468,6 +3436,554 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueTokenRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tariffs_api_v1_tariffs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffItemRead"][];
+                };
+            };
+        };
+    };
+    upsert_tariff_api_v1_tariffs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bills_api_v1_bills_get: {
+        parameters: {
+            query?: {
+                visit_id?: string | null;
+                patient_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bill_api_v1_bills__bill_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_bill_item_api_v1_bills__bill_id__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_discount_api_v1_bills__bill_id__discounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_discount_approvals_api_v1_admin_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRequestRead"][];
+                };
+            };
+        };
+    };
+    decide_discount_api_v1_discounts__discount_id__decision_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                discount_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_invoice_api_v1_bills__bill_id__invoice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_invoice_pdf_api_v1_invoices__invoice_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_payment_order_api_v1_payments_create_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentOrderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOrderCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_webhook_api_v1_payments_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Webhook-Signature"?: string;
+                "X-Razorpay-Signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_counter_payment_api_v1_payments_cash_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTransactionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_refund_api_v1_bills__bill_id__refund_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_shift_api_v1_shifts_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierShiftRead"];
+                };
+            };
+        };
+    };
+    close_shift_api_v1_shifts_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftCloseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierShiftRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shifts_api_v1_shifts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierShiftRead"][];
+                };
+            };
+        };
+    };
+    accounting_sync_api_v1_accounting_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSyncLogRead"][];
                 };
             };
             /** @description Validation Error */
