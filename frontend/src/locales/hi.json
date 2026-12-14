@@ -347,7 +347,14 @@
     "fully_dispensed": "पूर्ण वितरित",
     "superseded": "नवीनीकृत",
     "ordered": "ऑर्डर किया गया",
-    "received": "प्राप्त"
+    "received": "प्राप्त",
+    "reviewQueueTitle": "रिपोर्ट प्रकाशन समीक्षा कतार",
+    "noReviews": "कोई लंबित रिपोर्ट समीक्षा नहीं",
+    "markReviewedBtn": "समीक्षित चिह्नित करें",
+    "reviewedSaved": "रिपोर्ट समीक्षित चिह्नित हुई",
+    "viewTrendsBtn": "ट्रेंड तुलना देखें",
+    "trendsTitle": "दीर्घकालिक रिपोर्ट ट्रेंड",
+    "reviewNotes": "समीक्षा टिप्पणी"
   },
   "pharmacy": {
     "worklistTitle": "प्रिस्क्रिप्शन कार्यसूची",

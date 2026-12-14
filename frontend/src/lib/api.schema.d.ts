@@ -932,6 +932,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review Queue
+         * @description List post-publication Section 9 report reviews ordered with critical alerts first.
+         */
+        get: operations["get_review_queue_api_v1_review_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Report
+         * @description Doctor marks a published lab/radiology report as reviewed.
+         */
+        post: operations["review_report_api_v1_reports__report_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report Trends
+         * @description Compare longitudinal lab values and radiology studies for a patient.
+         */
+        get: operations["get_report_trends_api_v1_reports_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/triage": {
         parameters: {
             query?: never;
@@ -4126,6 +4186,102 @@ export interface components {
             processed_at: string;
         };
         /**
+         * ReportReviewActionRequest
+         * @description Doctor marks a published report as reviewed.
+         */
+        ReportReviewActionRequest: {
+            /** Review Notes */
+            review_notes?: string | null;
+        };
+        /**
+         * ReportReviewRead
+         * @description Section 9 doctor review queue item.
+         */
+        ReportReviewRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+            /** Report Type */
+            report_type: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /**
+             * Original Doctor Id
+             * Format: uuid
+             */
+            original_doctor_id: string;
+            /** Routing Outcome */
+            routing_outcome: string;
+            /** Is Critical */
+            is_critical: boolean;
+            /** Critical Flags */
+            critical_flags: string[];
+            /** Follow Up Visit Id */
+            follow_up_visit_id: string | null;
+            /** Follow Up Date */
+            follow_up_date: string | null;
+            /** Status */
+            status: string;
+            /** Review Notes */
+            review_notes: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ReportTrendResponse
+         * @description Chronological lab and radiology trend comparison for a patient.
+         */
+        ReportTrendResponse: {
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Lab Series */
+            lab_series: {
+                [key: string]: unknown;
+            }[];
+            /** Radiology Series */
+            radiology_series: {
+                [key: string]: unknown;
+            }[];
+            /** Numeric Deltas */
+            numeric_deltas: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        /**
          * RolePermissionsUpdate
          * @description Update permission codes assigned to a role.
          */
@@ -6545,6 +6701,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_queue_api_v1_review_queue_get: {
+        parameters: {
+            query?: {
+                doctor?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReviewRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_report_api_v1_reports__report_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReviewActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReviewRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_trends_api_v1_reports_trends_get: {
+        parameters: {
+            query: {
+                patient_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTrendResponse"];
                 };
             };
             /** @description Validation Error */

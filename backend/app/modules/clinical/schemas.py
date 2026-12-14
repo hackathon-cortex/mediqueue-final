@@ -89,3 +89,43 @@ class VisitSummaryResponse(BaseModel):
     vitals: list[VitalRead]
     consultations: list[ConsultationRead]
     bill: dict[str, Any] | None = None
+
+
+class ReportReviewRead(BaseModel):
+    """Section 9 doctor review queue item."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    visit_id: uuid.UUID
+    report_id: uuid.UUID
+    report_type: str
+    order_code: str
+    doctor_id: uuid.UUID
+    original_doctor_id: uuid.UUID
+    routing_outcome: str
+    is_critical: bool
+    critical_flags: list[str]
+    follow_up_visit_id: uuid.UUID | None
+    follow_up_date: date | None
+    status: str
+    review_notes: str | None
+    reviewed_by: uuid.UUID | None
+    reviewed_at: datetime | None
+    created_at: datetime
+
+
+class ReportReviewActionRequest(BaseModel):
+    """Doctor marks a published report as reviewed."""
+
+    review_notes: str | None = Field(default=None, max_length=500)
+
+
+class ReportTrendResponse(BaseModel):
+    """Chronological lab and radiology trend comparison for a patient."""
+
+    patient_id: uuid.UUID
+    lab_series: list[dict[str, Any]]
+    radiology_series: list[dict[str, Any]]
+    numeric_deltas: dict[str, dict[str, Any]]

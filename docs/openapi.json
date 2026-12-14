@@ -2763,6 +2763,190 @@
         }
       }
     },
+    "/api/v1/review-queue": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Get Review Queue",
+        "description": "List post-publication Section 9 report reviews ordered with critical alerts first.",
+        "operationId": "get_review_queue_api_v1_review_queue_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doctor"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportReviewRead"
+                  },
+                  "title": "Response Get Review Queue Api V1 Review Queue Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{report_id}/review": {
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Review Report",
+        "description": "Doctor marks a published lab/radiology report as reviewed.",
+        "operationId": "review_report_api_v1_reports__report_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportReviewActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReviewRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/trends": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Get Report Trends",
+        "description": "Compare longitudinal lab values and radiology studies for a patient.",
+        "operationId": "get_report_trends_api_v1_reports_trends_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportTrendResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/triage": {
       "post": {
         "tags": [
@@ -10941,6 +11125,215 @@
         ],
         "title": "RefundRead",
         "description": "Refund record schema."
+      },
+      "ReportReviewActionRequest": {
+        "properties": {
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          }
+        },
+        "type": "object",
+        "title": "ReportReviewActionRequest",
+        "description": "Doctor marks a published report as reviewed."
+      },
+      "ReportReviewRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Report Id"
+          },
+          "report_type": {
+            "type": "string",
+            "title": "Report Type"
+          },
+          "order_code": {
+            "type": "string",
+            "title": "Order Code"
+          },
+          "doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Doctor Id"
+          },
+          "original_doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Original Doctor Id"
+          },
+          "routing_outcome": {
+            "type": "string",
+            "title": "Routing Outcome"
+          },
+          "is_critical": {
+            "type": "boolean",
+            "title": "Is Critical"
+          },
+          "critical_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Critical Flags"
+          },
+          "follow_up_visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Visit Id"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "report_id",
+          "report_type",
+          "order_code",
+          "doctor_id",
+          "original_doctor_id",
+          "routing_outcome",
+          "is_critical",
+          "critical_flags",
+          "follow_up_visit_id",
+          "follow_up_date",
+          "status",
+          "review_notes",
+          "reviewed_by",
+          "reviewed_at",
+          "created_at"
+        ],
+        "title": "ReportReviewRead",
+        "description": "Section 9 doctor review queue item."
+      },
+      "ReportTrendResponse": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "lab_series": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Lab Series"
+          },
+          "radiology_series": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Radiology Series"
+          },
+          "numeric_deltas": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Numeric Deltas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_id",
+          "lab_series",
+          "radiology_series",
+          "numeric_deltas"
+        ],
+        "title": "ReportTrendResponse",
+        "description": "Chronological lab and radiology trend comparison for a patient."
       },
       "RolePermissionsUpdate": {
         "properties": {

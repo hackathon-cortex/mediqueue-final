@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -541,3 +542,31 @@ async def release_expired_slot_holds(db: AsyncSession) -> list[uuid.UUID]:
             slot.held_by_visit_id = None
     await db.flush()
     return released_visit_ids
+
+
+async def get_doctor_schedule_status(
+    db: AsyncSession, *, doctor_id: uuid.UUID, ref_date: date | None = None
+) -> dict[str, Any]:
+    """Cross-module helper: return doctor's duty_status and next active roster date."""
+    prof = await ensure_doctor_profile(db, doctor_id)
+    base_date = ref_date or datetime.now(timezone.utc).date()
+    rosters = (
+        await db.execute(
+            select(DoctorRoster).where(
+                DoctorRoster.doctor_id == doctor_id,
+                DoctorRoster.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    active_days = {r.day_of_week for r in rosters}
+    next_day = base_date + timedelta(days=1)
+    for offset in range(1, 8):
+        cand = base_date + timedelta(days=offset)
+        if not active_days or cand.weekday() in active_days:
+            next_day = cand
+            break
+    return {
+        "doctor_id": doctor_id,
+        "duty_status": prof.duty_status,
+        "next_on_duty_date": next_day,
+    }

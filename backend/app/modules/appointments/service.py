@@ -752,3 +752,57 @@ async def list_patient_visits_summary(db: AsyncSession, patient_id: uuid.UUID) -
         )
     ).scalars().all()
     return [VisitRead.model_validate(v).model_dump(mode="json") for v in rows]
+
+
+async def schedule_auto_follow_up(
+    db: AsyncSession,
+    *,
+    patient_id: uuid.UUID,
+    doctor_id: uuid.UUID,
+    follow_up_date: date,
+    urgency: str = "routine",
+    reason: str = "Report review follow-up",
+) -> dict[str, Any]:
+    """Cross-module helper: create an automatic confirmed follow-up visit/appointment per Section 9."""
+    from app.modules.scheduling.service import get_or_generate_slots
+
+    slots = await get_or_generate_slots(db, doctor_id=doctor_id, slot_date=follow_up_date)
+    free_slot = next((s for s in slots if s.state == "free"), None)
+
+    visit_code = await next_business_id(db, "VIS")
+    visit = Visit(
+        visit_code=visit_code,
+        patient_id=patient_id,
+        doctor_id=doctor_id,
+        visit_type="OPD",
+        booking_mode="follow_up",
+        urgency=urgency,
+        status="confirmed",
+        symptoms=[],
+        chief_complaint=reason,
+    )
+    db.add(visit)
+    await db.flush()
+
+    if free_slot is not None:
+        await confirm_slot_booking(db, slot_id=free_slot.id, visit_id=visit.id)
+
+    appt = Appointment(
+        visit_id=visit.id,
+        patient_id=patient_id,
+        doctor_id=doctor_id,
+        slot_id=free_slot.id if free_slot else None,
+        scheduled_date=follow_up_date,
+        scheduled_time=free_slot.start_time if free_slot else None,
+        status="confirmed",
+        payment_verified=True,
+        metadata_json={"auto_review_follow_up": True, "reason": reason},
+    )
+    db.add(appt)
+    await db.flush()
+    return {
+        "visit_id": str(visit.id),
+        "visit_code": visit.visit_code,
+        "scheduled_date": follow_up_date.isoformat(),
+        "slot_time": free_slot.start_time.isoformat() if free_slot else None,
+    }

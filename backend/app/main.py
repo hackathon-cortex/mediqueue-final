@@ -11,6 +11,7 @@ from app.modules.ai.router import router as ai_router
 from app.modules.appointments.router import router as appointments_router
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
+from app.modules.clinical.review_service import register_review_handlers
 from app.modules.clinical.router import router as clinical_router
 from app.modules.lab.router import router as lab_router
 from app.modules.notifications.router import router as notifications_router
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     application.include_router(build_audit_router(require_permission), prefix=api_prefix)
 
     register_notification_handlers()
+    register_review_handlers()
 
     @application.websocket("/ws/queue")
     async def ws_queue(websocket: WebSocket) -> None:

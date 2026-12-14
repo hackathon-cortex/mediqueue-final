@@ -13,6 +13,7 @@ import type { components } from "@/lib/api.schema";
 import { useAuth } from "@/lib/auth";
 import { useWebSocket } from "@/lib/ws";
 import { PrescriptionBuilder } from "@/features/pharmacy/PrescriptionBuilder";
+import { ReviewQueuePanel } from "@/features/clinical/ReviewQueuePanel";
 
 type QueueTokenRead = components["schemas"]["QueueTokenRead"];
 type VisitSummaryResponse = components["schemas"]["VisitSummaryResponse"];
@@ -364,6 +365,7 @@ export function DoctorConsole() {
         </form>
       </div>
       {selectedVisitId && <PrescriptionBuilder visitId={selectedVisitId} />}
+      <ReviewQueuePanel doctorId={doctorId} />
     </div>
   );
 }

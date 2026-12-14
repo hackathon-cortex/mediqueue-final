@@ -347,7 +347,14 @@
     "fully_dispensed": "સંપૂર્ણ વિતરિત",
     "superseded": "નવીનીકૃત",
     "ordered": "ઓર્ડર કરેલ",
-    "received": "પ્રાપ્ત"
+    "received": "પ્રાપ્ત",
+    "reviewQueueTitle": "રિપોર્ટ પ્રકાશન રિવ્યૂ કતાર",
+    "noReviews": "કોઈ બાકી રિપોર્ટ રિવ્યૂ નથી",
+    "markReviewedBtn": "રિવ્યૂ પૂર્ણ ચિહ્નિત કરો",
+    "reviewedSaved": "રિપોર્ટ રિવ્યૂ પૂર્ણ થયો",
+    "viewTrendsBtn": "ટ્રેન્ડ તુલના જુઓ",
+    "trendsTitle": "લાંબા ગાળાના રિપોર્ટ ટ્રેન્ડ",
+    "reviewNotes": "રિવ્યૂ નોંધ"
   },
   "pharmacy": {
     "worklistTitle": "પ્રિસ્ક્રિપ્શન વર્કલિસ્ટ",

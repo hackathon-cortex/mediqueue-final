@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
@@ -12,10 +12,13 @@ from app.core.deps import (
     require_any_permission,
     require_permission,
 )
-from app.modules.clinical import service
+from app.modules.clinical import review_service, service
 from app.modules.clinical.schemas import (
     ConsultationCreate,
     ConsultationRead,
+    ReportReviewActionRequest,
+    ReportReviewRead,
+    ReportTrendResponse,
     VisitSummaryResponse,
     VitalCreate,
     VitalRead,
@@ -99,3 +102,51 @@ async def get_visit_summary(
         actor=current_user,
         ip_address=get_client_ip(request),
     )
+
+
+@router.get("/review-queue", response_model=list[ReportReviewRead])
+async def get_review_queue(
+    doctor: uuid.UUID | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    _current_user: CurrentUser = Depends(require_any_permission("clinical:read", "clinical:write")),
+    db: AsyncSession = Depends(get_db),
+) -> list[ReportReviewRead]:
+    """List post-publication Section 9 report reviews ordered with critical alerts first."""
+    rows = await review_service.list_review_queue(
+        db, doctor_id=doctor, status_filter=status_filter
+    )
+    return [ReportReviewRead.model_validate(r) for r in rows]
+
+
+@router.post("/reports/{report_id}/review", response_model=ReportReviewRead)
+async def review_report(
+    report_id: uuid.UUID,
+    payload: ReportReviewActionRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("clinical:write")),
+    db: AsyncSession = Depends(get_db),
+) -> ReportReviewRead:
+    """Doctor marks a published lab/radiology report as reviewed."""
+    row = await review_service.mark_report_reviewed(
+        db,
+        report_id=report_id,
+        review_notes=payload.review_notes,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return ReportReviewRead.model_validate(row)
+
+
+@router.get("/reports/trends", response_model=ReportTrendResponse)
+async def get_report_trends(
+    patient_id: uuid.UUID = Query(...),
+    current_user: CurrentUser = Depends(require_any_permission("clinical:read", "clinical:read_own")),
+    db: AsyncSession = Depends(get_db),
+) -> ReportTrendResponse:
+    """Compare longitudinal lab values and radiology studies for a patient."""
+    if current_user.role == "patient" and current_user.patient_id != patient_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Patients can view only their own report trends",
+        )
+    return await review_service.compare_patient_report_trends(db, patient_id=patient_id)

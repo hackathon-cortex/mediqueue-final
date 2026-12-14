@@ -347,7 +347,14 @@
     "fully_dispensed": "Fully Dispensed",
     "superseded": "Superseded",
     "ordered": "Ordered",
-    "received": "Received"
+    "received": "Received",
+    "reviewQueueTitle": "Post-Publication Report Review Queue",
+    "noReviews": "No pending report reviews",
+    "markReviewedBtn": "Mark Reviewed",
+    "reviewedSaved": "Report marked reviewed",
+    "viewTrendsBtn": "View Trends",
+    "trendsTitle": "Longitudinal Report Trends",
+    "reviewNotes": "Review Note"
   },
   "pharmacy": {
     "worklistTitle": "Prescription Worklist",
