@@ -23,28 +23,53 @@ export default function KioskPage() {
     e.preventDefault();
     setSubmitting(true);
     setCheckedToken(null);
-    const { data: visits } = await apiClient.GET("/api/v1/visits", {
-      params: { query: { visit_code: visitCode.trim().toUpperCase() } }
-    });
-    const match = visits?.[0];
-    if (!match) {
-      setSubmitting(false);
-      pushToast({ title: t("visitNotFound"), variant: "error" });
-      return;
-    }
-    const { data: checkRes, error } = await apiClient.POST(
-      "/api/v1/visits/{visit_id}/check-in",
-      {
-        params: { path: { visit_id: match.id } }
+    try {
+      const {
+        data: visits,
+        error: visitError,
+        response: visitResp
+      } = await apiClient.GET("/api/v1/visits", {
+        params: { query: { visit_code: visitCode.trim().toUpperCase() } }
+      });
+      if (visitError) {
+        pushToast({
+          title:
+            visitResp.status === 401 || visitResp.status === 403
+              ? t("authRequired")
+              : t("visitNotFound"),
+          variant: "error"
+        });
+        return;
       }
-    );
-    setSubmitting(false);
-    if (error || !checkRes) {
-      pushToast({ title: t("visitNotFound"), variant: "error" });
-      return;
+      const match = visits?.[0];
+      if (!match) {
+        pushToast({ title: t("visitNotFound"), variant: "error" });
+        return;
+      }
+      const {
+        data: checkRes,
+        error,
+        response: checkResp
+      } = await apiClient.POST("/api/v1/visits/{visit_id}/check-in", {
+        params: { path: { visit_id: match.id } }
+      });
+      if (error || !checkRes) {
+        pushToast({
+          title:
+            checkResp.status === 401 || checkResp.status === 403
+              ? t("authRequired")
+              : t("visitNotFound"),
+          variant: "error"
+        });
+        return;
+      }
+      setCheckedToken(checkRes.token?.token_display ?? match.visit_code);
+      pushToast({ title: t("checkInSuccess"), variant: "success" });
+    } catch {
+      pushToast({ title: t("networkError"), variant: "error" });
+    } finally {
+      setSubmitting(false);
     }
-    setCheckedToken(checkRes.token?.token_display ?? match.visit_code);
-    pushToast({ title: t("checkInSuccess"), variant: "success" });
   };
 
   return (
