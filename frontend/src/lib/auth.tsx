@@ -17,6 +17,8 @@ import { useRouter } from "./i18n";
 
 export type AuthUser = components["schemas"]["UserMeResponse"];
 
+export type PatientSignupInput = components["schemas"]["PatientSignupRequest"];
+
 export const ROLE_HOME_ROUTES: Record<string, string> = {
   admin: "/admin",
   front_desk: "/reception",
@@ -38,6 +40,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   loginPassword: (username: string, password: string) => Promise<AuthUser>;
+  signupPatient: (payload: PatientSignupInput) => Promise<AuthUser>;
   sendOtp: (phone: string) => Promise<void>;
   loginOtp: (phone: string, otp: string) => Promise<AuthUser>;
   logout: () => void;
@@ -131,6 +134,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me;
   }, []);
 
+  const signupPatient = useCallback(async (payload: PatientSignupInput) => {
+    const { data, error } = await apiClient.POST("/api/v1/auth/signup", {
+      body: payload
+    });
+    if (error || !data) {
+      throw new Error("SIGNUP_FAILED");
+    }
+    setStoredTokens({
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token
+    });
+    const me: AuthUser = {
+      id: data.user_id,
+      username: data.username,
+      role: data.role,
+      admin_level: data.admin_level ?? null,
+      staff_id: data.staff_id ?? null,
+      patient_id: data.patient_id ?? null,
+      permissions: data.permissions
+    };
+    setUser(me);
+    return me;
+  }, []);
+
   const logout = useCallback(() => {
     setStoredTokens(null);
     setUser(null);
@@ -150,13 +177,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       loginPassword,
+      signupPatient,
       sendOtp,
       loginOtp,
       logout,
       hasPermission,
       refreshMe
     }),
-    [user, isLoading, loginPassword, sendOtp, loginOtp, logout, hasPermission, refreshMe]
+    [user, isLoading, loginPassword, signupPatient, sendOtp, loginOtp, logout, hasPermission, refreshMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

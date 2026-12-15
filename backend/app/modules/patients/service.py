@@ -46,14 +46,13 @@ def _assert_patient_access(patient: Patient, actor: CurrentUser) -> None:
             )
 
 
-async def register_patient(
+async def _create_patient_record(
     db: AsyncSession,
     *,
     payload: PatientCreate,
-    actor: CurrentUser,
-    ip_address: str,
+    user_id: uuid.UUID | None = None,
 ) -> Patient:
-    """Register a patient with sequential PAT- ID and phone-based family suffix."""
+    """Create and flush a Patient ORM row with sequential PAT- ID and phone suffix."""
     norm_phone = normalize_phone(payload.phone)
 
     count_stmt = select(func.count()).select_from(Patient).where(Patient.phone == norm_phone)
@@ -77,6 +76,7 @@ async def register_patient(
         phone=norm_phone,
         family_suffix=suffix,
         family_code=family_code,
+        user_id=user_id,
         full_name=payload.full_name,
         age=payload.age,
         date_of_birth=payload.date_of_birth,
@@ -91,8 +91,51 @@ async def register_patient(
     )
     db.add(patient)
     await db.flush()
+    return patient
 
-    linked_user_id = await link_user_patient_id(db, norm_phone, patient.id)
+
+async def register_patient_for_signup(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    full_name: str,
+    phone: str,
+    age: int | None,
+    gender: str,
+    ip_address: str,
+) -> tuple[uuid.UUID, str, str]:
+    """Create and audit a patient record during self-service signup without committing."""
+    payload = PatientCreate(
+        full_name=full_name,
+        phone=phone,
+        age=age,
+        gender=gender,
+    )
+    patient = await _create_patient_record(db, payload=payload, user_id=user_id)
+    await write_audit(
+        db,
+        user_id=user_id,
+        user_role="patient",
+        action="create",
+        entity_type="patient",
+        entity_id=patient.id,
+        after=serialize_model(patient),
+        ip_address=ip_address,
+    )
+    return patient.id, patient.patient_code, patient.phone
+
+
+async def register_patient(
+    db: AsyncSession,
+    *,
+    payload: PatientCreate,
+    actor: CurrentUser,
+    ip_address: str,
+) -> Patient:
+    """Register a patient with sequential PAT- ID and phone-based family suffix."""
+    patient = await _create_patient_record(db, payload=payload)
+
+    linked_user_id = await link_user_patient_id(db, patient.phone, patient.id)
     if linked_user_id is not None:
         patient.user_id = linked_user_id
         await db.flush()

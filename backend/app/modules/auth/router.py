@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
@@ -12,6 +12,7 @@ from app.modules.auth.schemas import (
     LoginRequest,
     OtpRequest,
     OtpResponse,
+    PatientSignupRequest,
     RefreshRequest,
     RolePermissionsUpdate,
     RoleRead,
@@ -20,6 +21,21 @@ from app.modules.auth.schemas import (
 )
 
 router = APIRouter(tags=["Auth & RBAC"])
+
+
+@router.post("/auth/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+async def signup_patient(
+    payload: PatientSignupRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """Self-service patient account registration; always assigns the 'patient' role."""
+    return await service.signup_patient(
+        db,
+        payload=payload,
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
 
 
 @router.post("/auth/login", response_model=TokenResponse)

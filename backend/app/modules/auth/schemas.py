@@ -17,6 +17,19 @@ class LoginRequest(BaseModel):
     biometric_token: str | None = Field(default=None, max_length=256)
 
 
+class PatientSignupRequest(BaseModel):
+    """Self-service patient registration payload; role is always fixed to 'patient'."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str = Field(min_length=2, max_length=160)
+    phone: str = Field(min_length=6, max_length=32)
+    email: str = Field(min_length=5, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    age: int | None = Field(default=None, ge=0, le=130)
+    gender: str = Field(default="other", pattern="^(male|female|other)$")
+
+
 class TokenResponse(BaseModel):
     """Access and refresh JWT pair with user metadata."""
 

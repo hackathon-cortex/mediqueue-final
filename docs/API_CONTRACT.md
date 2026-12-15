@@ -32,6 +32,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/auth/me` | Me | Bearer JWT |
 | `POST` | `/api/v1/auth/otp` | Otp Action | Public / Signature / Device Key |
 | `POST` | `/api/v1/auth/refresh` | Refresh | Public / Signature / Device Key |
+| `POST` | `/api/v1/auth/signup` | Patient Self-Signup | Public / Signature / Device Key |
 | `GET` | `/api/v1/beds` | List Beds | Bearer JWT |
 | `POST` | `/api/v1/beds` | Create Bed | Bearer JWT |
 | `GET` | `/api/v1/beds/metrics` | Get Metrics | Bearer JWT |

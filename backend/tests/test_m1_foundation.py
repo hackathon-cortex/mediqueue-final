@@ -255,3 +255,111 @@ async def test_staff_crud_and_soft_delete_with_audit(
     assert audit_res.status_code == 200
     actions = {entry["action"] for entry in audit_res.json()}
     assert {"create", "update", "delete"}.issubset(actions)
+
+
+@pytest.mark.asyncio
+async def test_patient_self_signup_happy_and_security(
+    client: AsyncClient,
+    auth_headers_for,
+) -> None:
+    """Verify patient self-signup creates a PAT- record, issues patient tokens, and blocks role escalation."""
+    escalation = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "full_name": "Evil Attacker",
+            "phone": "9876500001",
+            "email": "attacker@example.com",
+            "password": "StrongPassword123",
+            "role": "admin",
+        },
+    )
+    assert escalation.status_code == 422
+
+    res = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "full_name": "Meera Patel",
+            "phone": "9876500002",
+            "email": "Meera.Patel@example.com",
+            "password": "StrongPassword123",
+            "age": 29,
+            "gender": "female",
+        },
+    )
+    assert res.status_code == 201
+    tokens = res.json()
+    assert tokens["role"] == "patient"
+    assert tokens["patient_id"] is not None
+    assert tokens["username"] == "meera.patel@example.com"
+
+    patient_headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    me_res = await client.get("/api/v1/auth/me", headers=patient_headers)
+    assert me_res.status_code == 200
+    assert me_res.json()["role"] == "patient"
+    assert me_res.json()["patient_id"] == tokens["patient_id"]
+
+    pat_res = await client.get(
+        f"/api/v1/patients/{tokens['patient_id']}",
+        headers=patient_headers,
+    )
+    assert pat_res.status_code == 200
+    assert pat_res.json()["patient_code"].startswith("PAT-")
+    assert pat_res.json()["phone"] == "+919876500002"
+
+    assert (await client.get("/api/v1/staff", headers=patient_headers)).status_code == 403
+    assert (await client.get("/api/v1/audit-logs", headers=patient_headers)).status_code == 403
+
+    relogin = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "mode": "password",
+            "username": "meera.patel@example.com",
+            "password": "StrongPassword123",
+        },
+    )
+    assert relogin.status_code == 200
+    assert relogin.json()["patient_id"] == tokens["patient_id"]
+
+    dup = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "full_name": "Meera Clone",
+            "phone": "9876500003",
+            "email": "meera.patel@example.com",
+            "password": "StrongPassword123",
+        },
+    )
+    assert dup.status_code == 409
+
+    admin_headers = await auth_headers_for("admin")
+    audit_res = await client.get(
+        f"/api/v1/audit-logs?entity_type=user_account&entity_id={tokens['user_id']}",
+        headers=admin_headers,
+    )
+    assert audit_res.status_code == 200
+    assert any(entry["action"] == "signup" for entry in audit_res.json())
+
+    for idx in range(settings.OTP_RATE_LIMIT_MAX):
+        r = await client.post(
+            "/api/v1/auth/signup",
+            json={
+                "full_name": f"Rate Patient {idx}",
+                "phone": f"987650010{idx}",
+                "email": f"rate{idx}@example.com",
+                "password": "StrongPassword123",
+            },
+        )
+        if idx < settings.OTP_RATE_LIMIT_MAX - 2:
+            assert r.status_code == 201
+        else:
+            assert r.status_code in (201, 429)
+    over_limit = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "full_name": "Over Limit",
+            "phone": "9876500999",
+            "email": "overlimit@example.com",
+            "password": "StrongPassword123",
+        },
+    )
+    assert over_limit.status_code == 429

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import write_audit
@@ -33,7 +33,13 @@ from app.modules.auth.models import (
     RolePermission,
     UserAccount,
 )
-from app.modules.auth.schemas import LoginRequest, OtpResponse, RoleRead, TokenResponse
+from app.modules.auth.schemas import (
+    LoginRequest,
+    OtpResponse,
+    PatientSignupRequest,
+    RoleRead,
+    TokenResponse,
+)
 
 logger = logging.getLogger("hms.auth")
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
@@ -318,6 +324,79 @@ async def verify_otp_challenge(
     )
     await db.commit()
     return OtpResponse(status="verified", phone=phone, verified=True, tokens=tokens)
+
+
+async def signup_patient(
+    db: AsyncSession,
+    *,
+    payload: PatientSignupRequest,
+    ip_address: str,
+    user_agent: str | None,
+) -> TokenResponse:
+    """Register a new patient user account and linked PAT- record, then issue JWT tokens."""
+    from app.modules.patients.service import register_patient_for_signup
+
+    _enforce_rate_limit(
+        f"signup:{ip_address}",
+        max_hits=settings.OTP_RATE_LIMIT_MAX,
+        window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    email_norm = payload.email.strip().lower()
+
+    dup_user = (
+        await db.execute(
+            select(UserAccount).where(
+                or_(UserAccount.username == email_norm, UserAccount.email == email_norm),
+                UserAccount.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if dup_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
+
+    user = await create_user_account(
+        db,
+        username=email_norm,
+        role_name="patient",
+        password=payload.password,
+        email=email_norm,
+    )
+    patient_id, patient_code, norm_phone = await register_patient_for_signup(
+        db,
+        user_id=user.id,
+        full_name=payload.full_name.strip(),
+        phone=payload.phone,
+        age=payload.age,
+        gender=payload.gender,
+        ip_address=ip_address,
+    )
+    user.patient_id = patient_id
+    user.phone = norm_phone
+    await db.flush()
+
+    perms = await get_role_permissions_map(db, user.role_id)
+    tokens = await _issue_tokens(db, user=user, role_name="patient", permissions=perms)
+    await write_audit(
+        db,
+        user_id=user.id,
+        user_role="patient",
+        action="signup",
+        entity_type="user_account",
+        entity_id=user.id,
+        after={
+            "username": user.username,
+            "role": "patient",
+            "patient_id": str(patient_id),
+            "patient_code": patient_code,
+        },
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    await db.commit()
+    return tokens
 
 
 async def authenticate_user(
