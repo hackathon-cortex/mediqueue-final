@@ -617,6 +617,8 @@
       "checkInSubmit": "Check In Now",
       "checkInSuccess": "Arrival confirmed! Please proceed to OPD Vitals.",
       "visitNotFound": "Visit ID not found. Please check with the reception desk.",
+      "authRequired": "Kiosk session not signed in. Please sign in as Front Desk staff first.",
+      "networkError": "Cannot reach HMS backend API (port 8000). Please ensure the backend server is running.",
       "registerTitle": "Need Help Registering?",
       "registerDesc": "Visit the Front Desk or sign in with your mobile OTP in the Patient Portal.",
       "backToLogin": "Staff & Patient Login"
