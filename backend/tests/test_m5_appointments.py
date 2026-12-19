@@ -259,17 +259,22 @@ async def test_slot_hold_timeout_expiration_releases_slot(
     assert appt_row.status == "expired"
 
 
-def test_ws_queue_receives_broadcast() -> None:
-    """Verify /ws/queue WebSocket accepts connections and receives queue broadcasts."""
-    with TestClient(app) as tc:
-        with tc.websocket_connect("/ws/queue") as ws:
-            import asyncio
+@pytest.mark.asyncio
+async def test_ws_queue_receives_broadcast(client: AsyncClient, auth_headers_for) -> None:
+    """Verify /ws/queue accepts an authenticated connection and receives queue broadcasts."""
+    import asyncio
 
-            asyncio.run(
-                LocalWebSocketHub.broadcast(
-                    "ws:queue",
-                    {"event": "queue_updated", "data": {"items": []}},
+    token = (await auth_headers_for("doctor"))["Authorization"].split()[1]
+
+    def _run() -> str:
+        with TestClient(app) as tc:
+            with tc.websocket_connect(f"/ws/queue?token={token}") as ws:
+                asyncio.run(
+                    LocalWebSocketHub.broadcast(
+                        "ws:queue",
+                        {"event": "queue_updated", "data": {"items": []}},
+                    )
                 )
-            )
-            msg = ws.receive_json()
-            assert msg["event"] == "queue_updated"
+                return ws.receive_json()["event"]
+
+    assert await asyncio.to_thread(_run) == "queue_updated"

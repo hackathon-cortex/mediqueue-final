@@ -241,6 +241,36 @@ async def test_prescriptions_safety_fefo_substitutes_po_ward_and_stock_safety(
         )
     ).status_code == 403
 
+    # Phase 3: severe allergy/interaction/dose alerts block dispensing until a doctor overrides with a reason.
+    blocked_alert = await client.post(
+        f"/api/v1/prescriptions/{rx_v2['id']}/dispense",
+        headers=pharmacist,
+        json={"lines": [{"item_id": item0["id"], "quantity": 6}]},
+    )
+    assert blocked_alert.status_code == 409
+    assert "override" in blocked_alert.json()["detail"].lower()
+    assert (
+        await client.post(
+            f"/api/v1/prescriptions/{rx_v2['id']}/override-safety",
+            headers=pharmacist,
+            json={"reason": "Pharmacist should not be able to override"},
+        )
+    ).status_code == 403
+    assert (
+        await client.post(
+            f"/api/v1/prescriptions/{rx_v2['id']}/override-safety",
+            headers=doctor,
+            json={"reason": ""},
+        )
+    ).status_code == 422
+    overridden = await client.post(
+        f"/api/v1/prescriptions/{rx_v2['id']}/override-safety",
+        headers=doctor,
+        json={"reason": "Benefit outweighs risk; patient monitored"},
+    )
+    assert overridden.status_code == 200, overridden.text
+    assert overridden.json()["safety_override_reason"] == "Benefit outweighs risk; patient monitored"
+
     disp = await client.post(
         f"/api/v1/prescriptions/{rx_v2['id']}/dispense",
         headers=pharmacist,
@@ -333,15 +363,38 @@ async def test_prescriptions_safety_fefo_substitutes_po_ward_and_stock_safety(
         await client.post(
             f"/api/v1/pharmacy/ward-orders/{w_order.json()['id']}/dose",
             headers=housekeeping,
-            json={"quantity": 1},
+            json={"quantity": 1, "scanned_patient_code": "PAT-X", "scanned_medicine_code": "MED-X"},
         )
     ).status_code == 403
+    # Phase 3: nurse must scan the right patient and the right medicine before a dose is logged.
+    wrong_patient = await client.post(
+        f"/api/v1/pharmacy/ward-orders/{w_order.json()['id']}/dose",
+        headers=icu_nurse,
+        json={"quantity": 1, "scanned_patient_code": "PAT-000000-9999", "scanned_medicine_code": "MED-ASP"},
+    )
+    assert wrong_patient.status_code == 400
+    wrong_medicine = await client.post(
+        f"/api/v1/pharmacy/ward-orders/{w_order.json()['id']}/dose",
+        headers=icu_nurse,
+        json={
+            "quantity": 1,
+            "scanned_patient_code": patient["patient_code"],
+            "scanned_medicine_code": "MED-WRONG",
+        },
+    )
+    assert wrong_medicine.status_code == 400
     dose = await client.post(
         f"/api/v1/pharmacy/ward-orders/{w_order.json()['id']}/dose",
         headers=icu_nurse,
-        json={"quantity": 1, "notes": "Given with water"},
+        json={
+            "quantity": 1,
+            "scanned_patient_code": patient["patient_code"],
+            "scanned_medicine_code": "MED-ASP",
+            "notes": "Given with water",
+        },
     )
-    assert dose.status_code == 201
+    assert dose.status_code == 201, dose.text
+    assert dose.json()["scan_verified"] is True
 
     # Patient sees only own prescriptions
     own_rx = await client.get("/api/v1/prescriptions", headers=patient_headers)

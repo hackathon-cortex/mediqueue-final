@@ -1,5 +1,7 @@
 """M17 Admin command centre tests: live overview, all 10 dashboards, admin-level visibility, PDF/Excel export, settings, scheduled reports, feedback."""
 
+import asyncio
+
 import pytest
 from httpx import AsyncClient
 from starlette.testclient import TestClient
@@ -147,8 +149,14 @@ async def test_admin_overview_dashboards_exports_levels_settings_and_feedback(
     assert res.json()["status"] == "resolved"
 
 
-def test_ws_admin_endpoint() -> None:
-    """Verify /ws/admin live overview websocket connects cleanly."""
-    with TestClient(app) as sync_client:
-        with sync_client.websocket_connect("/ws/admin") as ws:
-            assert ws is not None
+@pytest.mark.asyncio
+async def test_ws_admin_endpoint(client: AsyncClient, auth_headers_for) -> None:
+    """Verify /ws/admin live overview connects with an admin token."""
+    token = (await auth_headers_for("admin"))["Authorization"].split()[1]
+
+    def _connect() -> bool:
+        with TestClient(app) as sync_client:
+            with sync_client.websocket_connect(f"/ws/admin?token={token}") as ws:
+                return ws is not None
+
+    assert await asyncio.to_thread(_connect)

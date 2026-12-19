@@ -1,5 +1,6 @@
 """M15 ICU tests: readings, NEWS2, configurable thresholds, timed escalation, ack, nursing reports, handover, rounds, /ws/alarms."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -175,8 +176,14 @@ async def test_icu_readings_ews_escalation_timing_nursing_and_rbac(
     assert any(r["bed_id"] == icu_bed["id"] and r["latest_news2"] >= 7 for r in rounds)
 
 
-def test_ws_alarms_endpoint() -> None:
-    """Verify /ws/alarms websocket connects cleanly."""
-    with TestClient(app) as sync_client:
-        with sync_client.websocket_connect("/ws/alarms") as ws:
-            assert ws is not None
+@pytest.mark.asyncio
+async def test_ws_alarms_endpoint(client: AsyncClient, auth_headers_for) -> None:
+    """Verify /ws/alarms connects with a valid ICU nurse token."""
+    token = (await auth_headers_for("icu_nurse"))["Authorization"].split()[1]
+
+    def _connect() -> bool:
+        with TestClient(app) as sync_client:
+            with sync_client.websocket_connect(f"/ws/alarms?token={token}") as ws:
+                return ws is not None
+
+    assert await asyncio.to_thread(_connect)

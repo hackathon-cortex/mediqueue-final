@@ -1,5 +1,6 @@
 """M14 Beds and admission tests: state machine, suggestion, waiting list, check-in, transfer split charges, cleaning verify, discharge PDF, /ws/beds, daily charges."""
 
+import asyncio
 from datetime import date, timedelta
 
 import pytest
@@ -229,8 +230,24 @@ async def test_beds_admission_transfer_cleaning_discharge_and_rbac(
     assert metrics["total_beds"] >= 8
 
 
-def test_ws_beds_endpoint() -> None:
-    """Verify /ws/beds websocket connects cleanly."""
-    with TestClient(app) as sync_client:
-        with sync_client.websocket_connect("/ws/beds") as ws:
-            assert ws is not None
+@pytest.mark.asyncio
+async def test_ws_beds_endpoint(client: AsyncClient, auth_headers_for) -> None:
+    """Verify /ws/beds connects with a valid token and refuses a patient without bed access."""
+    token = (await auth_headers_for("bed_manager"))["Authorization"].split()[1]
+    patient_token = (await auth_headers_for("patient"))["Authorization"].split()[1]
+
+    def _connect() -> bool:
+        with TestClient(app) as sync_client:
+            with sync_client.websocket_connect(f"/ws/beds?token={token}") as ws:
+                return ws is not None
+
+    def _connect_denied() -> bool:
+        with TestClient(app) as sync_client:
+            try:
+                with sync_client.websocket_connect(f"/ws/beds?token={patient_token}"):
+                    return False
+            except Exception:
+                return True
+
+    assert await asyncio.to_thread(_connect)
+    assert await asyncio.to_thread(_connect_denied)

@@ -94,8 +94,13 @@ async def test_full_patient_journey_e2e(
 
     # 3. Book slot (VIS-) & pay online via signed webhook -> confirmed!
     doc_id = (await client.get("/api/v1/doctors", headers=front_desk)).json()[0]["id"]
-    book_date = (date.today() + timedelta(days=1)).isoformat()
-    slots = (await client.get(f"/api/v1/doctors/{doc_id}/slots?date={book_date}", headers=front_desk)).json()
+    # Pick the first upcoming day that has a free slot (rosters may skip weekends).
+    slots: list[dict] = []
+    for offset in range(1, 8):
+        book_date = (date.today() + timedelta(days=offset)).isoformat()
+        slots = (await client.get(f"/api/v1/doctors/{doc_id}/slots?date={book_date}", headers=front_desk)).json()
+        if any(s["state"] == "free" for s in slots):
+            break
     slot_id = next(s["id"] for s in slots if s["state"] == "free")
 
     booked = (
