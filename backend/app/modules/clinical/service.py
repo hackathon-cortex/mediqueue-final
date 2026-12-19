@@ -21,7 +21,7 @@ from app.modules.billing.service import (
     ensure_consult_charge_for_visit,
     get_visit_bill_summary,
 )
-from app.modules.clinical.models import Consultation, VitalRecord, VitalThresholdConfig
+from app.modules.clinical.models import Consultation, ReportReview, VitalRecord, VitalThresholdConfig
 from app.modules.clinical.schemas import (
     ConsultationCreate,
     ConsultationRead,
@@ -322,3 +322,38 @@ async def list_patient_vitals_summary(db: AsyncSession, patient_id: uuid.UUID) -
         )
     ).scalars().all()
     return [VitalRead.model_validate(v).model_dump(mode="json") for v in rows]
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink vitals, consultations, and report reviews during temporary patient merge."""
+    del target_patient_code
+    vitals = (
+        await db.execute(select(VitalRecord).where(VitalRecord.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in vitals:
+        row.patient_id = target_patient_id
+
+    consults = (
+        await db.execute(select(Consultation).where(Consultation.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in consults:
+        row.patient_id = target_patient_id
+
+    reviews = (
+        await db.execute(select(ReportReview).where(ReportReview.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in reviews:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {
+        "vitals": len(vitals),
+        "consultations": len(consults),
+        "report_reviews": len(reviews),
+    }

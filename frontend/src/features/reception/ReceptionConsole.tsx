@@ -1,6 +1,17 @@
 "use client";
 
-import { Printer, RefreshCw, Search, UserPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  GitMerge,
+  Link2,
+  Pencil,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  UserPlus,
+  Zap
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -9,6 +20,7 @@ import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
+import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { apiClient } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useWebSocket } from "@/lib/ws";
@@ -20,6 +32,92 @@ type PatientHistoryResponse = components["schemas"]["PatientHistoryResponse"];
 type AppointmentBookingResponse = components["schemas"]["AppointmentBookingResponse"];
 type QueueTokenRead = components["schemas"]["QueueTokenRead"];
 type TriageAssessmentRead = components["schemas"]["TriageAssessmentRead"];
+
+type RegistrationStatus = "active" | "expired" | "temporary";
+
+function isTemporaryPatient(patient: PatientRead): boolean {
+  return Boolean(
+    patient.is_temporary ||
+      patient.registration_status === "temporary" ||
+      patient.patient_code.startsWith("TMP-")
+  );
+}
+
+function getRegistrationStatus(patient: PatientRead): RegistrationStatus {
+  if (patient.registration_status === "expired") return "expired";
+  if (isTemporaryPatient(patient)) return "temporary";
+  return "active";
+}
+
+function registrationStatusTone(status: RegistrationStatus): StatusTone {
+  if (status === "expired") return "danger";
+  if (status === "temporary") return "warning";
+  return "success";
+}
+
+function extractAliasStrings(aliases?: string[]): string[] {
+  if (!aliases || aliases.length === 0) return [];
+  return aliases.map((val) => val.trim()).filter(Boolean);
+}
+
+function allergiesToInput(allergies: { [key: string]: unknown }[]): string {
+  return allergies
+    .map((a) => String(a.substance ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+function medicinesToInput(medicines: { [key: string]: unknown }[]): string {
+  return medicines
+    .map((m) => String(m.name ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+function parseAllergiesInput(
+  raw: string,
+  existing: { [key: string]: unknown }[] = []
+): Array<{ substance: string; reaction?: string | null; severity: "mild" | "moderate" | "severe" }> {
+  const existingMap = new Map(
+    existing.map((item) => [String(item.substance ?? "").trim().toLowerCase(), item])
+  );
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((substance) => {
+      const prev = existingMap.get(substance.toLowerCase());
+      const prevSeverity = String(prev?.severity ?? "moderate");
+      const severity =
+        prevSeverity === "mild" || prevSeverity === "severe" ? prevSeverity : "moderate";
+      return {
+        substance,
+        ...(prev?.reaction ? { reaction: String(prev.reaction) } : {}),
+        severity
+      };
+    });
+}
+
+function parseMedicinesInput(
+  raw: string,
+  existing: { [key: string]: unknown }[] = []
+): Array<{ name: string; dose?: string | null; frequency?: string | null }> {
+  const existingMap = new Map(
+    existing.map((item) => [String(item.name ?? "").trim().toLowerCase(), item])
+  );
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((name) => {
+      const prev = existingMap.get(name.toLowerCase());
+      return {
+        name,
+        ...(prev?.dose ? { dose: String(prev.dose) } : {}),
+        ...(prev?.frequency ? { frequency: String(prev.frequency) } : {})
+      };
+    });
+}
 
 const SYMPTOM_KEYS = [
   "fever",
@@ -64,13 +162,13 @@ export function ReceptionConsole() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [showRegister, setShowRegister] = useState(false);
+  const [showTempForm, setShowTempForm] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<PatientRead | null>(null);
   const [history, setHistory] = useState<PatientHistoryResponse | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   // Registration form fields
   const [regPhone, setRegPhone] = useState("");
-  const [regSuffix, setRegSuffix] = useState("");
   const [regName, setRegName] = useState("");
   const [regAge, setRegAge] = useState("");
   const [regGender, setRegGender] = useState("male");
@@ -80,6 +178,31 @@ export function ReceptionConsole() {
   const [regConditions, setRegConditions] = useState("");
   const [regMedicines, setRegMedicines] = useState("");
   const [registering, setRegistering] = useState(false);
+
+  // Quick temporary emergency patient fields
+  const [tmpAge, setTmpAge] = useState("");
+  const [tmpGender, setTmpGender] = useState("other");
+  const [tmpNotes, setTmpNotes] = useState("");
+  const [creatingTemp, setCreatingTemp] = useState(false);
+
+  // Renew & Urgent Update inline form state
+  const [editPanelMode, setEditPanelMode] = useState<"none" | "renew" | "urgent">("none");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editAllergies, setEditAllergies] = useState("");
+  const [editConditions, setEditConditions] = useState("");
+  const [editMedicines, setEditMedicines] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Alias & Merge state
+  const [aliasInput, setAliasInput] = useState("");
+  const [addingAlias, setAddingAlias] = useState(false);
+  const [showMergePanel, setShowMergePanel] = useState(false);
+  const [mergeSearch, setMergeSearch] = useState("");
+  const [mergeCandidates, setMergeCandidates] = useState<PatientRead[]>([]);
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [mergeReason, setMergeReason] = useState("");
+  const [merging, setMerging] = useState(false);
 
   // Doctors, slots & booking
   const [doctors, setDoctors] = useState<StaffRead[]>([]);
@@ -163,6 +286,45 @@ export function ReceptionConsole() {
     }
   });
 
+  useWebSocket("/ws/slots", {
+    enabled: Boolean(selectedDoctorId),
+    onMessage: () => {
+      if (selectedDoctorId) {
+        void loadSlots(selectedDoctorId, slotDate);
+      }
+    }
+  });
+
+  const selectPatient = useCallback(
+    (pt: PatientRead) => {
+      setSelectedPatient(pt);
+      setEditPanelMode("none");
+      setShowMergePanel(false);
+      setAliasInput("");
+      setMergeReason("");
+      void loadHistory(pt.id);
+    },
+    [loadHistory]
+  );
+
+  const upsertPatientInList = useCallback((updated: PatientRead) => {
+    setSelectedPatient(updated);
+    setPatients((prev) => {
+      const exists = prev.some((p) => p.id === updated.id);
+      if (!exists) return [updated, ...prev];
+      return prev.map((p) => (p.id === updated.id ? updated : p));
+    });
+  }, []);
+
+  const genderLabel = useCallback(
+    (gender: string) => {
+      if (gender === "male") return t("genderMale");
+      if (gender === "female") return t("genderFemale");
+      return t("genderOther");
+    },
+    [t]
+  );
+
   const handleSearch = async (e?: FormEvent) => {
     e?.preventDefault();
     setSearching(true);
@@ -186,25 +348,16 @@ export function ReceptionConsole() {
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     setRegistering(true);
-    const allergies = regAllergies
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((substance) => ({ substance, severity: "moderate" as const }));
+    const allergies = parseAllergiesInput(regAllergies);
     const chronicConditions = regConditions
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const currentMedicines = regMedicines
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((name) => ({ name }));
+    const currentMedicines = parseMedicinesInput(regMedicines);
 
     const { data, error } = await apiClient.POST("/api/v1/patients", {
       body: {
         phone: regPhone.trim(),
-        family_suffix: regSuffix.trim() || null,
         full_name: regName.trim(),
         age: regAge ? Number(regAge) : null,
         gender: regGender,
@@ -222,20 +375,189 @@ export function ReceptionConsole() {
     }
     pushToast({
       title: t("patientRegistered"),
-      description: `${data.patient_code} (${data.family_code})`,
+      description: data.registration_number
+        ? `${data.patient_code} · ${data.registration_number}`
+        : data.patient_code,
       variant: "success"
     });
-    setSelectedPatient(data);
+    upsertPatientInList(data);
+    selectPatient(data);
     setShowRegister(false);
     setRegPhone("");
-    setRegSuffix("");
     setRegName("");
     setRegAge("");
+    setRegAddress("");
+    setRegBloodGroup("");
     setRegAllergies("");
     setRegConditions("");
     setRegMedicines("");
     void handleSearch();
+  };
+
+  const handleCreateTemporary = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreatingTemp(true);
+    const notesText = tmpNotes.trim();
+    const { data, error } = await apiClient.POST("/api/v1/patients/temporary", {
+      body: {
+        full_name: "Unknown Emergency Patient",
+        age: tmpAge ? Number(tmpAge) : null,
+        gender: tmpGender || "other",
+        background_notes: notesText || null
+      }
+    });
+    setCreatingTemp(false);
+    if (error || !data) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    pushToast({
+      title: t("tempCreatedToast"),
+      description: data.patient_code,
+      variant: "success"
+    });
+    upsertPatientInList(data);
+    selectPatient(data);
+    setShowTempForm(false);
+    setTmpAge("");
+    setTmpGender("other");
+    setTmpNotes("");
+  };
+
+  const openEditPanel = (mode: "renew" | "urgent", pt: PatientRead) => {
+    setEditPanelMode(mode);
+    setShowMergePanel(false);
+    setEditPhone(pt.phone ?? "");
+    setEditAddress(pt.address ?? "");
+    setEditAllergies(allergiesToInput(pt.allergies));
+    setEditConditions((pt.chronic_conditions ?? []).join(", "));
+    setEditMedicines(medicinesToInput(pt.current_medicines));
+  };
+
+  const handleSavePatientEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatient || editPanelMode === "none") return;
+    setSavingEdit(true);
+
+    const payload = {
+      phone: editPhone.trim(),
+      address: editAddress.trim() || null,
+      allergies: parseAllergiesInput(editAllergies, selectedPatient.allergies),
+      chronic_conditions: editConditions
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      current_medicines: parseMedicinesInput(
+        editMedicines,
+        selectedPatient.current_medicines
+      )
+    };
+
+    const { data, error } =
+      editPanelMode === "renew"
+        ? await apiClient.POST("/api/v1/patients/{patient_id}/renew", {
+            params: { path: { patient_id: selectedPatient.id } },
+            body: payload
+          })
+        : await apiClient.PATCH("/api/v1/patients/{patient_id}", {
+            params: { path: { patient_id: selectedPatient.id } },
+            body: payload
+          });
+    setSavingEdit(false);
+    if (error || !data) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    upsertPatientInList(data);
+    setEditPanelMode("none");
+    pushToast({
+      title:
+        editPanelMode === "renew" ? t("renewSuccessToast") : t("urgentSuccessToast"),
+      description: data.registration_number ?? data.patient_code,
+      variant: "success"
+    });
     void loadHistory(data.id);
+  };
+
+  const handleAddAlias = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatient || !aliasInput.trim()) return;
+    setAddingAlias(true);
+    const trimmed = aliasInput.trim();
+    const { data, error } = await apiClient.POST("/api/v1/patients/{patient_id}/aliases", {
+      params: { path: { patient_id: selectedPatient.id } },
+      body: { alias_code: trimmed, alias_type: "legacy_pat" }
+    });
+    setAddingAlias(false);
+    if (error || !data) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    upsertPatientInList(data);
+    setAliasInput("");
+    pushToast({ title: t("aliasAddedToast"), description: trimmed, variant: "success" });
+  };
+
+  const loadMergeCandidates = useCallback(
+    async (queryText: string) => {
+      const { data } = await apiClient.GET("/api/v1/patients", {
+        params: { query: queryText.trim() ? { q: queryText.trim() } : {} }
+      });
+      const list = (data ?? []).filter(
+        (p) => p.id !== selectedPatient?.id && !isTemporaryPatient(p)
+      );
+      setMergeCandidates(list);
+      setMergeTargetId((prev) =>
+        list.some((item) => item.id === prev) ? prev : (list[0]?.id ?? "")
+      );
+    },
+    [selectedPatient?.id]
+  );
+
+  const handleOpenMerge = () => {
+    setShowMergePanel((prev) => {
+      const next = !prev;
+      if (next) {
+        setEditPanelMode("none");
+        void loadMergeCandidates(mergeSearch);
+      }
+      return next;
+    });
+  };
+
+  const handleMergeSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatient || !mergeTargetId || !mergeReason.trim()) return;
+    setMerging(true);
+    const { data, error } = await apiClient.POST("/api/v1/patients/merge", {
+      body: {
+        source_patient_id: selectedPatient.id,
+        target_patient_id: mergeTargetId,
+        reason: mergeReason.trim()
+      }
+    });
+    if (error || !data) {
+      setMerging(false);
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+
+    let targetPatient: PatientRead | null = null;
+    const fetched = await apiClient.GET("/api/v1/patients/{patient_id}", {
+      params: { path: { patient_id: data.target_patient_id || mergeTargetId } }
+    });
+    if (fetched.data) {
+      targetPatient = fetched.data;
+    }
+
+    setMerging(false);
+    setShowMergePanel(false);
+    setMergeReason("");
+    pushToast({ title: t("mergeSuccessToast"), variant: "success" });
+    if (targetPatient) {
+      selectPatient(targetPatient);
+    }
+    void handleSearch();
   };
 
   const handleCheckIn = async (visitId: string) => {
@@ -315,7 +637,14 @@ export function ReceptionConsole() {
     {
       key: "token",
       header: t("tokenNumber"),
-      render: (r) => <span className="font-mono font-bold">{r.token_display}</span>
+      render: (r) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono font-bold">{r.token_display}</span>
+          {r.starvation_boosted && (
+            <StatusBadge label={t("starvationBoosted")} tone="warning" />
+          )}
+        </div>
+      )
     },
     {
       key: "urgency",
@@ -333,8 +662,20 @@ export function ReceptionConsole() {
       key: "status",
       header: tCommon("actions"),
       render: (r) => (
-        <StatusBadge label={tStatus(r.status)} tone={statusTone(r.status)} />
+        <div className="space-y-1">
+          <StatusBadge label={tStatus(r.status)} tone={statusTone(r.status)} />
+          {r.returned_reason && (
+            <p className="text-[11px] font-medium text-amber-800">
+              {t("returnedNotice")}: {r.returned_reason}
+            </p>
+          )}
+        </div>
       )
+    },
+    {
+      key: "wait_minutes",
+      header: t("waitMinutesLabel"),
+      render: (r) => <span className="font-mono">{r.wait_minutes}</span>
     },
     {
       key: "wait",
@@ -360,19 +701,98 @@ export function ReceptionConsole() {
         badge={<StatusBadge label={wsBadgeLabel} tone={wsBadgeTone} />}
       />
 
+      <WsStatusBanner status={wsStatus} />
+
       {/* 1. Patient Lookup & Registration */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{t("searchTitle")}</h2>
-          <button
-            type="button"
-            onClick={() => setShowRegister((v) => !v)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>{t("newPatientBtn")}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowTempForm((v) => !v);
+                setShowRegister(false);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              <Zap className="h-4 w-4" />
+              <span>{t("quickTempBtn")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowRegister((v) => !v);
+                setShowTempForm(false);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>{t("newPatientBtn")}</span>
+            </button>
+          </div>
         </div>
+
+        {showTempForm && (
+          <form
+            onSubmit={handleCreateTemporary}
+            className="mt-4 grid gap-3 rounded-xl border border-amber-300 bg-amber-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <h3 className="sm:col-span-2 lg:col-span-4 text-sm font-semibold text-amber-950">
+              {t("tempPanelTitle")}
+            </h3>
+            <FormField id="tmpAge" label={t("ageLabel")}>
+              <input
+                id="tmpAge"
+                type="number"
+                min={0}
+                max={130}
+                value={tmpAge}
+                onChange={(e) => setTmpAge(e.target.value)}
+                className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
+              />
+            </FormField>
+            <FormField id="tmpGender" label={t("genderLabel")}>
+              <select
+                id="tmpGender"
+                value={tmpGender}
+                onChange={(e) => setTmpGender(e.target.value)}
+                className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
+              >
+                <option value="other">{t("genderOther")}</option>
+                <option value="male">{t("genderMale")}</option>
+                <option value="female">{t("genderFemale")}</option>
+              </select>
+            </FormField>
+            <div className="sm:col-span-2">
+              <FormField id="tmpNotes" label={t("tempNotesLabel")}>
+                <input
+                  id="tmpNotes"
+                  value={tmpNotes}
+                  onChange={(e) => setTmpNotes(e.target.value)}
+                  placeholder={t("tempNotesPlaceholder")}
+                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
+                />
+              </FormField>
+            </div>
+            <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
+              <button
+                type="submit"
+                disabled={creatingTemp}
+                className="min-h-[42px] rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {t("tempSubmitBtn")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTempForm(false)}
+                className="min-h-[42px] rounded-lg border border-border bg-background px-4 text-sm font-medium"
+              >
+                {tCommon("cancel")}
+              </button>
+            </div>
+          </form>
+        )}
 
         <form onSubmit={handleSearch} className="mt-4 flex flex-wrap gap-2">
           <div className="relative min-w-[240px] flex-1">
@@ -406,32 +826,52 @@ export function ReceptionConsole() {
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {patients.map((pt) => {
               const selected = selectedPatient?.id === pt.id;
+              const regStatus = getRegistrationStatus(pt);
+              const aliases = extractAliasStrings(pt.aliases);
               return (
                 <button
                   key={pt.id}
                   type="button"
-                  onClick={() => {
-                    setSelectedPatient(pt);
-                    void loadHistory(pt.id);
-                  }}
+                  onClick={() => selectPatient(pt)}
                   className={`rounded-xl border p-3 text-left transition ${
                     selected
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/40"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-primary">
                       {pt.patient_code}
                     </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {pt.family_code}
-                    </span>
+                    <StatusBadge
+                      label={tStatus(regStatus)}
+                      tone={registrationStatusTone(regStatus)}
+                    />
                   </div>
                   <p className="mt-1 font-semibold text-foreground">{pt.full_name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {pt.age ?? "-"} / {pt.gender}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                    <span>{pt.phone}</span>
+                    <span>
+                      {pt.age ?? "-"} / {genderLabel(pt.gender)}
+                    </span>
+                  </div>
+                  {pt.registration_number && (
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      {t("registrationNumber")}: {pt.registration_number}
+                    </p>
+                  )}
+                  {aliases.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {aliases.map((alias) => (
+                        <span
+                          key={alias}
+                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                        >
+                          {alias}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -446,24 +886,17 @@ export function ReceptionConsole() {
             <h3 className="sm:col-span-2 lg:col-span-3 text-sm font-semibold">
               {t("registerTitle")}
             </h3>
-            <FormField id="regPhone" label={t("phoneLabel")} required>
+            <FormField
+              id="regPhone"
+              label={t("phoneLabel")}
+              hint={t("phoneSharedHint")}
+              required
+            >
               <input
                 id="regPhone"
                 required
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-              />
-            </FormField>
-            <FormField
-              id="regSuffix"
-              label={t("familySuffixLabel")}
-              hint={t("familySuffixHint")}
-            >
-              <input
-                id="regSuffix"
-                value={regSuffix}
-                onChange={(e) => setRegSuffix(e.target.value)}
                 className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
@@ -562,62 +995,352 @@ export function ReceptionConsole() {
       {/* Selected Patient History & Check-In + Booking */}
       {selectedPatient && (
         <div className="grid gap-6 lg:grid-cols-2">
-          {/* History & Check-In */}
-          <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold">
-              {t("selectedPatient")}: {selectedPatient.full_name} (
-              {selectedPatient.patient_code})
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              {selectedPatient.allergies.map((a, idx) => (
-                <StatusBadge
-                  key={idx}
-                  label={String(a.substance ?? "")}
-                  tone="danger"
-                />
-              ))}
-              {selectedPatient.chronic_conditions.map((c, idx) => (
-                <StatusBadge key={idx} label={c} tone="warning" />
-              ))}
-            </div>
+          {/* History, Identity Actions & Check-In */}
+          <section className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+            {(() => {
+              const regStatus = getRegistrationStatus(selectedPatient);
+              const aliases = extractAliasStrings(selectedPatient.aliases);
+              const isTemp = isTemporaryPatient(selectedPatient);
+              const isExpired = regStatus === "expired";
 
-            <h3 className="mt-5 text-sm font-semibold">{t("historyTitle")}</h3>
-            {historyLoading ? (
-              <p className="mt-2 text-xs text-muted-foreground">{tCommon("loading")}</p>
-            ) : !history || (history.visits ?? []).length === 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">{t("noVisits")}</p>
-            ) : (
-              <div className="mt-2 space-y-2">
-                {(history.visits ?? []).map((v, idx) => {
-                  const vid = String(v.id ?? "");
-                  const vcode = String(v.visit_code ?? "");
-                  const vstatus = String(v.status ?? "");
-                  return (
-                    <div
-                      key={vid || idx}
-                      className="flex items-center justify-between rounded-lg border border-border p-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-mono font-semibold">{vcode}</p>
-                        <StatusBadge
-                          label={tStatus(vstatus)}
-                          tone={statusTone(vstatus)}
-                        />
+              return (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold">
+                        {t("selectedPatient")}: {selectedPatient.full_name}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-mono font-bold text-primary">
+                          {selectedPatient.patient_code}
+                        </span>
+                        {selectedPatient.registration_number && (
+                          <span className="font-mono">
+                            · {t("registrationNumber")}:{" "}
+                            {selectedPatient.registration_number}
+                          </span>
+                        )}
+                        <span>· {selectedPatient.phone}</span>
+                        {selectedPatient.registration_expires_at && (
+                          <span>
+                            · {t("registrationExpires")}:{" "}
+                            {new Date(
+                              selectedPatient.registration_expires_at
+                            ).toLocaleDateString()}
+                          </span>
+                        )}
                       </div>
-                      {(vstatus === "hold" || vstatus === "confirmed") && (
+                    </div>
+                    <StatusBadge
+                      label={tStatus(regStatus)}
+                      tone={registrationStatusTone(regStatus)}
+                    />
+                  </div>
+
+                  {isExpired && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        {t("registrationExpiredBanner")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditPanel("renew", selectedPatient)}
+                        className="rounded-md bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
+                      >
+                        {t("renewBtn")}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {selectedPatient.allergies.map((a, idx) => (
+                      <StatusBadge
+                        key={idx}
+                        label={String(a.substance ?? "")}
+                        tone="danger"
+                      />
+                    ))}
+                    {selectedPatient.chronic_conditions.map((c, idx) => (
+                      <StatusBadge key={idx} label={c} tone="warning" />
+                    ))}
+                  </div>
+
+                  {/* Quick Identity & Profile Action Buttons */}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        editPanelMode === "renew"
+                          ? setEditPanelMode("none")
+                          : openEditPanel("renew", selectedPatient)
+                      }
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                        isExpired
+                          ? "bg-amber-600 text-white hover:bg-amber-700"
+                          : "border border-border bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      }`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t("renewBtn")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        editPanelMode === "urgent"
+                          ? setEditPanelMode("none")
+                          : openEditPanel("urgent", selectedPatient)
+                      }
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:bg-muted"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>{t("urgentUpdateBtn")}</span>
+                    </button>
+
+                    {isTemp && (
+                      <button
+                        type="button"
+                        onClick={handleOpenMerge}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        <GitMerge className="h-3.5 w-3.5" />
+                        <span>{t("mergeBtn")}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Inline Renew / Urgent Update Form */}
+                  {editPanelMode !== "none" && (
+                    <form
+                      onSubmit={handleSavePatientEdit}
+                      className="grid gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-2"
+                    >
+                      <h3 className="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {editPanelMode === "renew"
+                          ? t("renewPanelTitle")
+                          : t("urgentPanelTitle")}
+                      </h3>
+                      <FormField id="editPhone" label={t("phoneLabel")} required>
+                        <input
+                          id="editPhone"
+                          required
+                          value={editPhone}
+                          onChange={(e) => setEditPhone(e.target.value)}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                      </FormField>
+                      <FormField id="editAddress" label={t("addressLabel")}>
+                        <input
+                          id="editAddress"
+                          value={editAddress}
+                          onChange={(e) => setEditAddress(e.target.value)}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                      </FormField>
+                      <FormField id="editAllergies" label={t("allergiesLabel")}>
+                        <input
+                          id="editAllergies"
+                          value={editAllergies}
+                          onChange={(e) => setEditAllergies(e.target.value)}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                      </FormField>
+                      <FormField id="editConditions" label={t("conditionsLabel")}>
+                        <input
+                          id="editConditions"
+                          value={editConditions}
+                          onChange={(e) => setEditConditions(e.target.value)}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                      </FormField>
+                      <div className="sm:col-span-2">
+                        <FormField id="editMedicines" label={t("medicinesLabel")}>
+                          <input
+                            id="editMedicines"
+                            value={editMedicines}
+                            onChange={(e) => setEditMedicines(e.target.value)}
+                            className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                          />
+                        </FormField>
+                      </div>
+                      <div className="flex items-center gap-2 sm:col-span-2">
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="min-h-[38px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                        >
+                          {editPanelMode === "renew"
+                            ? t("renewSubmitBtn")
+                            : t("urgentSubmitBtn")}
+                        </button>
                         <button
                           type="button"
-                          onClick={() => void handleCheckIn(vid)}
-                          className="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+                          onClick={() => setEditPanelMode("none")}
+                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
                         >
-                          {t("checkInBtn")}
+                          {tCommon("cancel")}
                         </button>
-                      )}
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Inline Merge Temporary Patient Panel */}
+                  {isTemp && showMergePanel && (
+                    <form
+                      onSubmit={handleMergeSubmit}
+                      className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/50 p-3"
+                    >
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-950">
+                        {t("mergePanelTitle")}
+                      </h3>
+                      <div className="flex gap-2">
+                        <input
+                          type="search"
+                          value={mergeSearch}
+                          onChange={(e) => setMergeSearch(e.target.value)}
+                          placeholder={t("mergeSearchPlaceholder")}
+                          className="min-h-[38px] flex-1 rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void loadMergeCandidates(mergeSearch)}
+                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
+                        >
+                          {t("searchBtn")}
+                        </button>
+                      </div>
+                      <FormField id="mergeTarget" label={t("mergeTargetLabel")} required>
+                        <select
+                          id="mergeTarget"
+                          required
+                          value={mergeTargetId}
+                          onChange={(e) => setMergeTargetId(e.target.value)}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        >
+                          {mergeCandidates.length === 0 ? (
+                            <option value="">{t("noPermanentPatients")}</option>
+                          ) : (
+                            mergeCandidates.map((cand) => (
+                              <option key={cand.id} value={cand.id}>
+                                {cand.patient_code} · {cand.full_name} ({cand.phone})
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </FormField>
+                      <FormField id="mergeReason" label={t("mergeReasonLabel")} required>
+                        <input
+                          id="mergeReason"
+                          required
+                          value={mergeReason}
+                          onChange={(e) => setMergeReason(e.target.value)}
+                          placeholder={t("mergeReasonPlaceholder")}
+                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                        />
+                      </FormField>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={merging || !mergeTargetId}
+                          className="min-h-[38px] rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          {t("mergeSubmitBtn")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowMergePanel(false)}
+                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
+                        >
+                          {tCommon("cancel")}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Old IDs / Aliases */}
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                        {t("aliasesLabel")}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {aliases.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">
+                            {t("noAliases")}
+                          </span>
+                        ) : (
+                          aliases.map((alias) => (
+                            <span
+                              key={alias}
+                              className="rounded border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
+                            >
+                              {alias}
+                            </span>
+                          ))
+                        )}
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <form onSubmit={handleAddAlias} className="mt-2.5 flex gap-2">
+                      <input
+                        value={aliasInput}
+                        onChange={(e) => setAliasInput(e.target.value)}
+                        placeholder={t("addAliasPlaceholder")}
+                        className="min-h-[38px] flex-1 rounded-lg border border-input bg-background px-3 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={addingAlias || !aliasInput.trim()}
+                        className="min-h-[38px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold hover:bg-secondary/80 disabled:opacity-50"
+                      >
+                        {t("addAliasBtn")}
+                      </button>
+                    </form>
+                  </div>
+                </>
+              );
+            })()}
+
+            <div>
+              <h3 className="text-sm font-semibold">{t("historyTitle")}</h3>
+              {historyLoading ? (
+                <p className="mt-2 text-xs text-muted-foreground">{tCommon("loading")}</p>
+              ) : !history || (history.visits ?? []).length === 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">{t("noVisits")}</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {(history.visits ?? []).map((v, idx) => {
+                    const vid = String(v.id ?? "");
+                    const vcode = String(v.visit_code ?? "");
+                    const vstatus = String(v.status ?? "");
+                    return (
+                      <div
+                        key={vid || idx}
+                        className="flex items-center justify-between rounded-lg border border-border p-3 text-sm"
+                      >
+                        <div>
+                          <p className="font-mono font-semibold">{vcode}</p>
+                          <StatusBadge
+                            label={tStatus(vstatus)}
+                            tone={statusTone(vstatus)}
+                          />
+                        </div>
+                        {(vstatus === "hold" || vstatus === "confirmed") && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCheckIn(vid)}
+                            className="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+                          >
+                            {t("checkInBtn")}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Booking Flow */}

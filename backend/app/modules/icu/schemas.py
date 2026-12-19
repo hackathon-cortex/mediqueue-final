@@ -20,6 +20,9 @@ class IcuThresholdUpdate(BaseModel):
     rr_max: int = Field(default=28, ge=18, le=60)
     temp_max: Decimal = Field(default=Decimal("39.0"), ge=36, le=43)
     escalation_seconds: int = Field(default=120, ge=5, le=1800)
+    monitor_stale_seconds: int = Field(default=180, ge=15, le=3600)
+    escalation_repeat_seconds: int = Field(default=120, ge=5, le=1800)
+    fallback_after_escalations: int = Field(default=2, ge=1, le=20)
 
 
 class IcuThresholdRead(BaseModel):
@@ -38,6 +41,9 @@ class IcuThresholdRead(BaseModel):
     rr_max: int
     temp_max: Decimal
     escalation_seconds: int
+    monitor_stale_seconds: int
+    escalation_repeat_seconds: int
+    fallback_after_escalations: int
     threshold_status: str
 
 
@@ -97,15 +103,19 @@ class IcuAlarmRead(BaseModel):
     patient_code: str
     visit_id: uuid.UUID
     admission_id: uuid.UUID
+    alarm_type: str
     severity: str
     trigger_reason: str
     escalation_level: int
+    escalation_repeat_count: int
     emergency_code: str | None
     status: str
     escalation_seconds: int
     triggered_at: datetime
     escalated_l1_at: datetime | None
     escalated_l2_at: datetime | None
+    last_escalated_at: datetime | None
+    fallback_dispatched_at: datetime | None
     acknowledged_by: uuid.UUID | None
     acknowledged_at: datetime | None
     acknowledgement_note: str | None

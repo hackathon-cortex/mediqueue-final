@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
@@ -52,6 +53,13 @@ ALLOWED_BED_TRANSITIONS: dict[str, set[str]] = {
     "cleaning": {"available", "maintenance"},
     "maintenance": {"available", "cleaning"},
 }
+
+
+def _for_update(stmt: Any, db: AsyncSession) -> Any:
+    """Apply SELECT ... FOR UPDATE row lock when running on PostgreSQL."""
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        return stmt.with_for_update()
+    return stmt
 
 
 async def ensure_default_beds(db: AsyncSession) -> None:
@@ -263,7 +271,9 @@ async def reserve_bed(
 ) -> Bed:
     """Reserve an available bed for a waiting admission."""
     bed = (
-        await db.execute(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)))
+        await db.execute(
+            _for_update(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)), db)
+        )
     ).scalar_one_or_none()
     if bed is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found")
@@ -272,11 +282,21 @@ async def reserve_bed(
 
     adm = (
         await db.execute(
-            select(Admission).where(Admission.id == payload.admission_id, Admission.is_deleted.is_(False))
+            _for_update(
+                select(Admission).where(
+                    Admission.id == payload.admission_id, Admission.is_deleted.is_(False)
+                ),
+                db,
+            )
         )
     ).scalar_one_or_none()
     if adm is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admission not found")
+    if adm.status != "waiting":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Admission is {adm.status}; must be waiting to reserve a bed",
+        )
 
     prev = bed.status
     bed.status = "reserved"
@@ -297,17 +317,25 @@ async def reserve_bed(
         actor_id=actor.id,
         notes=f"Reserved for {adm.admission_code}",
     )
-    await write_audit(
-        db,
-        user_id=actor.id,
-        user_role=actor.role,
-        action="update",
-        entity_type="bed_reserve",
-        entity_id=bed.id,
-        after={"bed_code": bed.bed_code, "admission_code": adm.admission_code},
-        ip_address=ip_address,
-    )
-    await db.commit()
+    try:
+        await db.flush()
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="bed_reserve",
+            entity_id=bed.id,
+            after={"bed_code": bed.bed_code, "admission_code": adm.admission_code},
+            ip_address=ip_address,
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bed already allocated to an active admission",
+        ) from exc
     await db.refresh(bed)
     await _publish_bed_board(db)
     return bed
@@ -323,17 +351,34 @@ async def check_in_bed(
 ) -> Admission:
     """Check patient into a bed, link Patient ID and bedside monitor ID, and mark occupied."""
     bed = (
-        await db.execute(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)))
+        await db.execute(
+            _for_update(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)), db)
+        )
     ).scalar_one_or_none()
     if bed is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found")
     adm = (
         await db.execute(
-            select(Admission).where(Admission.id == payload.admission_id, Admission.is_deleted.is_(False))
+            _for_update(
+                select(Admission).where(
+                    Admission.id == payload.admission_id, Admission.is_deleted.is_(False)
+                ),
+                db,
+            )
         )
     ).scalar_one_or_none()
     if adm is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admission not found")
+    if adm.status not in ("waiting", "reserved"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Admission is {adm.status}; cannot check in",
+        )
+    if adm.status == "reserved" and adm.bed_id not in (None, bed.id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Admission is reserved for a different bed",
+        )
     if bed.status not in ("available", "reserved"):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Bed is {bed.status}")
     if bed.status == "reserved" and bed.reserved_for_patient_id not in (None, adm.patient_id):
@@ -358,40 +403,48 @@ async def check_in_bed(
     adm.bed_segment_started_at = now
     adm.last_billed_date = now.date()
 
-    # Post Day 1 bed charge immediately upon check-in
-    await add_charge(
-        db,
-        visit_id=adm.visit_id,
-        patient_id=adm.patient_id,
-        source="bed",
-        description=f"Bed Day Charge {bed.bed_code} ({bed.ward_name})",
-        unit_price=bed.daily_charge,
-        reference_id=str(adm.id),
-        actor_id=actor.id,
-        actor_role=actor.role,
-        ip_address=ip_address,
-    )
-    _record_bed_event(
-        db,
-        bed_id=bed.id,
-        from_status=prev,
-        to_status="occupied",
-        patient_id=adm.patient_id,
-        admission_id=adm.id,
-        actor_id=actor.id,
-        notes=f"Check-in {adm.admission_code} monitor={monitor}",
-    )
-    await write_audit(
-        db,
-        user_id=actor.id,
-        user_role=actor.role,
-        action="update",
-        entity_type="bed_check_in",
-        entity_id=adm.id,
-        after=serialize_model(adm),
-        ip_address=ip_address,
-    )
-    await db.commit()
+    try:
+        await db.flush()
+        # Post Day 1 bed charge immediately upon check-in
+        await add_charge(
+            db,
+            visit_id=adm.visit_id,
+            patient_id=adm.patient_id,
+            source="bed",
+            description=f"Bed Day Charge {bed.bed_code} ({bed.ward_name})",
+            unit_price=bed.daily_charge,
+            reference_id=str(adm.id),
+            actor_id=actor.id,
+            actor_role=actor.role,
+            ip_address=ip_address,
+        )
+        _record_bed_event(
+            db,
+            bed_id=bed.id,
+            from_status=prev,
+            to_status="occupied",
+            patient_id=adm.patient_id,
+            admission_id=adm.id,
+            actor_id=actor.id,
+            notes=f"Check-in {adm.admission_code} monitor={monitor}",
+        )
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="bed_check_in",
+            entity_id=adm.id,
+            after=serialize_model(adm),
+            ip_address=ip_address,
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bed already allocated to an active admission",
+        ) from exc
     await db.refresh(adm)
     await _publish_bed_board(db)
     return adm
@@ -431,16 +484,28 @@ async def transfer_bed(
     """Transfer admitted patient to target bed, splitting bed charges by days stayed."""
     adm = (
         await db.execute(
-            select(Admission).where(Admission.id == payload.admission_id, Admission.is_deleted.is_(False))
+            _for_update(
+                select(Admission).where(
+                    Admission.id == payload.admission_id, Admission.is_deleted.is_(False)
+                ),
+                db,
+            )
         )
     ).scalar_one_or_none()
     if adm is None or adm.status != "admitted" or adm.bed_id is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active admission with bed not found")
 
-    old_bed = await db.get(Bed, adm.bed_id)
+    old_bed = (
+        await db.execute(
+            _for_update(select(Bed).where(Bed.id == adm.bed_id, Bed.is_deleted.is_(False)), db)
+        )
+    ).scalar_one_or_none()
     new_bed = (
         await db.execute(
-            select(Bed).where(Bed.id == payload.target_bed_id, Bed.is_deleted.is_(False))
+            _for_update(
+                select(Bed).where(Bed.id == payload.target_bed_id, Bed.is_deleted.is_(False)),
+                db,
+            )
         )
     ).scalar_one_or_none()
     if old_bed is None or new_bed is None:
@@ -455,94 +520,102 @@ async def transfer_bed(
     hours_stayed = max((now - seg_start).total_seconds() / 3600.0, 0.0)
     # Split pro-rata days: minimum 0.5 day adjustment or full difference if > 1 day stayed
     extra_days = max(0, math.floor(hours_stayed / 24.0))
-    if extra_days > 0:
+
+    try:
+        if extra_days > 0:
+            await add_charge(
+                db,
+                visit_id=adm.visit_id,
+                patient_id=adm.patient_id,
+                source="bed",
+                description=f"Transfer split charge {old_bed.bed_code} ({extra_days} day(s))",
+                unit_price=old_bed.daily_charge,
+                quantity=Decimal(extra_days),
+                reference_id=str(adm.id),
+                actor_id=actor.id,
+                actor_role=actor.role,
+                ip_address=ip_address,
+            )
+
+        # Free old bed into cleaning + create housekeeping task
+        old_bed.status = "cleaning"
+        old_bed.current_patient_id = None
+        old_bed.current_admission_id = None
+        old_bed.monitor_id = None
+        _record_bed_event(
+            db,
+            bed_id=old_bed.id,
+            from_status="occupied",
+            to_status="cleaning",
+            patient_id=adm.patient_id,
+            admission_id=adm.id,
+            actor_id=actor.id,
+            notes=f"Transferred out to {new_bed.bed_code}",
+        )
+
+        # Assign new bed and charge Day 1 of new ward rate
+        new_monitor = payload.new_monitor_id or f"MON-{new_bed.bed_code}"
+        new_bed.status = "occupied"
+        new_bed.current_patient_id = adm.patient_id
+        new_bed.current_admission_id = adm.id
+        new_bed.monitor_id = new_monitor
+        _record_bed_event(
+            db,
+            bed_id=new_bed.id,
+            from_status="available",
+            to_status="occupied",
+            patient_id=adm.patient_id,
+            admission_id=adm.id,
+            actor_id=actor.id,
+            notes=f"Transferred in from {old_bed.bed_code}",
+        )
+
+        hist = list(adm.transfer_history or [])
+        hist.append(
+            {
+                "from_bed": old_bed.bed_code,
+                "to_bed": new_bed.bed_code,
+                "transferred_at": now.isoformat(),
+                "reason": payload.reason,
+            }
+        )
+        adm.transfer_history = hist
+        adm.bed_id = new_bed.id
+        adm.monitor_id = new_monitor
+        adm.bed_segment_started_at = now
+        adm.last_billed_date = now.date()
+
+        await db.flush()
+        await _create_cleaning_task_for_bed(db, old_bed, adm.id)
         await add_charge(
             db,
             visit_id=adm.visit_id,
             patient_id=adm.patient_id,
             source="bed",
-            description=f"Transfer split charge {old_bed.bed_code} ({extra_days} day(s))",
-            unit_price=old_bed.daily_charge,
-            quantity=Decimal(extra_days),
+            description=f"Transfer Ward Charge {new_bed.bed_code} ({new_bed.ward_name})",
+            unit_price=new_bed.daily_charge,
             reference_id=str(adm.id),
             actor_id=actor.id,
             actor_role=actor.role,
             ip_address=ip_address,
         )
-
-    # Free old bed into cleaning + create housekeeping task
-    old_bed.status = "cleaning"
-    old_bed.current_patient_id = None
-    old_bed.current_admission_id = None
-    old_bed.monitor_id = None
-    _record_bed_event(
-        db,
-        bed_id=old_bed.id,
-        from_status="occupied",
-        to_status="cleaning",
-        patient_id=adm.patient_id,
-        admission_id=adm.id,
-        actor_id=actor.id,
-        notes=f"Transferred out to {new_bed.bed_code}",
-    )
-    await _create_cleaning_task_for_bed(db, old_bed, adm.id)
-
-    # Assign new bed and charge Day 1 of new ward rate
-    new_monitor = payload.new_monitor_id or f"MON-{new_bed.bed_code}"
-    new_bed.status = "occupied"
-    new_bed.current_patient_id = adm.patient_id
-    new_bed.current_admission_id = adm.id
-    new_bed.monitor_id = new_monitor
-    _record_bed_event(
-        db,
-        bed_id=new_bed.id,
-        from_status="available",
-        to_status="occupied",
-        patient_id=adm.patient_id,
-        admission_id=adm.id,
-        actor_id=actor.id,
-        notes=f"Transferred in from {old_bed.bed_code}",
-    )
-
-    await add_charge(
-        db,
-        visit_id=adm.visit_id,
-        patient_id=adm.patient_id,
-        source="bed",
-        description=f"Transfer Ward Charge {new_bed.bed_code} ({new_bed.ward_name})",
-        unit_price=new_bed.daily_charge,
-        reference_id=str(adm.id),
-        actor_id=actor.id,
-        actor_role=actor.role,
-        ip_address=ip_address,
-    )
-
-    hist = list(adm.transfer_history or [])
-    hist.append(
-        {
-            "from_bed": old_bed.bed_code,
-            "to_bed": new_bed.bed_code,
-            "transferred_at": now.isoformat(),
-            "reason": payload.reason,
-        }
-    )
-    adm.transfer_history = hist
-    adm.bed_id = new_bed.id
-    adm.monitor_id = new_monitor
-    adm.bed_segment_started_at = now
-    adm.last_billed_date = now.date()
-
-    await write_audit(
-        db,
-        user_id=actor.id,
-        user_role=actor.role,
-        action="update",
-        entity_type="bed_transfer",
-        entity_id=adm.id,
-        after={"from": old_bed.bed_code, "to": new_bed.bed_code},
-        ip_address=ip_address,
-    )
-    await db.commit()
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="bed_transfer",
+            entity_id=adm.id,
+            after={"from": old_bed.bed_code, "to": new_bed.bed_code},
+            ip_address=ip_address,
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bed already allocated to an active admission",
+        ) from exc
     await db.refresh(adm)
     await _publish_bed_board(db)
     return adm
@@ -558,10 +631,21 @@ async def update_bed_status(
 ) -> Bed:
     """Enforce bed status state machine; cleaning -> available requires nurse/manager verification."""
     bed = (
-        await db.execute(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)))
+        await db.execute(
+            _for_update(select(Bed).where(Bed.id == bed_id, Bed.is_deleted.is_(False)), db)
+        )
     ).scalar_one_or_none()
     if bed is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found")
+    if bed.current_admission_id is not None:
+        await db.execute(
+            _for_update(
+                select(Admission).where(
+                    Admission.id == bed.current_admission_id, Admission.is_deleted.is_(False)
+                ),
+                db,
+            )
+        )
 
     if payload.status != bed.status and payload.status not in ALLOWED_BED_TRANSITIONS.get(bed.status, set()):
         raise HTTPException(
@@ -657,11 +741,21 @@ async def discharge_admission(
     """Discharge inpatient after billing clearance, move bed to cleaning, and emit cleaning task."""
     adm = (
         await db.execute(
-            select(Admission).where(Admission.id == admission_id, Admission.is_deleted.is_(False))
+            _for_update(
+                select(Admission).where(
+                    Admission.id == admission_id, Admission.is_deleted.is_(False)
+                ),
+                db,
+            )
         )
     ).scalar_one_or_none()
     if adm is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admission not found")
+    if adm.status == "discharged":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Admission is already discharged",
+        )
 
     if not payload.skip_billing_clearance:
         balance = await get_visit_billing_balance(db, visit_id=adm.visit_id)
@@ -678,7 +772,11 @@ async def discharge_admission(
     adm.follow_up_instructions = payload.follow_up_instructions
 
     if adm.bed_id is not None:
-        bed = await db.get(Bed, adm.bed_id)
+        bed = (
+            await db.execute(
+                _for_update(select(Bed).where(Bed.id == adm.bed_id, Bed.is_deleted.is_(False)), db)
+            )
+        ).scalar_one_or_none()
         if bed is not None:
             prev = bed.status
             bed.status = "cleaning"
@@ -947,4 +1045,53 @@ async def get_active_admission_by_bed(db: AsyncSession, bed_id: uuid.UUID) -> di
         "patient_code": adm.patient_code,
         "visit_id": str(adm.visit_id),
         "monitor_id": bed.monitor_id or adm.monitor_id,
+    }
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink admissions, bed occupancy/reservations, bed events, and hospital tasks during merge."""
+    admissions = (
+        await db.execute(select(Admission).where(Admission.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in admissions:
+        row.patient_id = target_patient_id
+        row.patient_code = target_patient_code
+
+    beds_updated = 0
+    beds = (await db.execute(select(Bed))).scalars().all()
+    for bed in beds:
+        changed = False
+        if bed.current_patient_id == source_patient_id:
+            bed.current_patient_id = target_patient_id
+            changed = True
+        if bed.reserved_for_patient_id == source_patient_id:
+            bed.reserved_for_patient_id = target_patient_id
+            changed = True
+        if changed:
+            beds_updated += 1
+
+    events = (
+        await db.execute(select(BedEvent).where(BedEvent.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in events:
+        row.patient_id = target_patient_id
+
+    tasks = (
+        await db.execute(select(HospitalTask).where(HospitalTask.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in tasks:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {
+        "admissions": len(admissions),
+        "beds": beds_updated,
+        "bed_events": len(events),
+        "hospital_tasks": len(tasks),
     }

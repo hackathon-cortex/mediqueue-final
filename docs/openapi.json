@@ -1066,7 +1066,7 @@
           "Patients"
         ],
         "summary": "Create Patient",
-        "description": "Register a patient with phone-based family suffix and PAT- ID.",
+        "description": "Register a patient with daily PAT- ID and REG- certificate.",
         "operationId": "create_patient_api_v1_patients_post",
         "security": [
           {
@@ -1111,7 +1111,7 @@
           "Patients"
         ],
         "summary": "Search Patients",
-        "description": "Search patients by phone, ID, or name (patients see only their own records).",
+        "description": "Search patients by phone, ID, REG-, name, or alias (patients see only their own records).",
         "operationId": "search_patients_api_v1_patients_get",
         "security": [
           {
@@ -1212,6 +1212,100 @@
         }
       }
     },
+    "/api/v1/patients/temporary": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Create Temporary Patient",
+        "description": "Create a temporary unknown/emergency patient record (TMP-).",
+        "operationId": "create_temporary_patient_api_v1_patients_temporary_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientTempCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/patients/merge": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Merge Temporary Patient",
+        "description": "Merge a temporary emergency patient record into a canonical permanent patient.",
+        "operationId": "merge_temporary_patient_api_v1_patients_merge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientMergeRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/patients/{patient_id}": {
       "get": {
         "tags": [
@@ -1265,7 +1359,7 @@
           "Patients"
         ],
         "summary": "Update Patient",
-        "description": "Update patient profile, allergies, chronic conditions, and current medicines.",
+        "description": "Update patient profile, phone, allergies, chronic conditions, and current medicines.",
         "operationId": "update_patient_api_v1_patients__patient_id__patch",
         "security": [
           {
@@ -1350,6 +1444,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PatientHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/{patient_id}/renew": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Renew Patient Registration",
+        "description": "Renew an expired or expiring patient registration with reconfirmation of key fields.",
+        "operationId": "renew_patient_registration_api_v1_patients__patient_id__renew_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientRenewalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/{patient_id}/aliases": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Add Patient Alias",
+        "description": "Attach an alternate/legacy/merged code alias to a patient without moving medical history.",
+        "operationId": "add_patient_alias_api_v1_patients__patient_id__aliases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientAliasCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRead"
                 }
               }
             }
@@ -2104,7 +2316,7 @@
           "Appointments & Queue"
         ],
         "summary": "Get Queue",
-        "description": "Return live priority-ordered queue for a doctor.",
+        "description": "Return live priority-ordered queue for a doctor (scoped to own tokens for patients).",
         "operationId": "get_queue_api_v1_queue_get",
         "security": [
           {
@@ -2213,6 +2425,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QueueTokenRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/{token_id}/return": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Return Wrong Assignment",
+        "description": "Return a wrongly assigned patient token to reassignment or another doctor.",
+        "operationId": "return_wrong_assignment_api_v1_queue__token_id__return_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueReturnRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTokenRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits/{visit_id}/refer": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Refer Patient",
+        "description": "Refer an active visit to another doctor/department without creating a duplicate visit.",
+        "operationId": "refer_patient_api_v1_visits__visit_id__refer_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferralCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralResponse"
                 }
               }
             }
@@ -4176,6 +4506,65 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{prescription_id}/override-safety": {
+      "post": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "summary": "Override Prescription Safety",
+        "description": "Doctor overrides blocking prescription safety alerts with a clinical reason.",
+        "operationId": "override_prescription_safety_api_v1_prescriptions__prescription_id__override_safety_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prescription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prescription Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafetyOverrideRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7182,6 +7571,66 @@
         }
       }
     },
+    "/api/v1/icu/monitors/check-stale": {
+      "post": {
+        "tags": [
+          "ICU & Critical Care"
+        ],
+        "summary": "Check Stale Monitors",
+        "description": "Run ICU monitor staleness watchdog and raise critical alarms for silent monitors.",
+        "operationId": "check_stale_monitors_api_v1_icu_monitors_check_stale_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Now"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IcuAlarmRead"
+                  },
+                  "title": "Response Check Stale Monitors Api V1 Icu Monitors Check Stale Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/icu/emergency-codes": {
       "post": {
         "tags": [
@@ -7786,6 +8235,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HospitalSettingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/operational": {
+      "get": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Get Operational Settings",
+        "description": "Return consolidated operational and clinical-timing configuration limits.",
+        "operationId": "get_operational_settings_api_v1_settings_operational_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalLimitsRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Admin Command Centre & Analytics"
+        ],
+        "summary": "Update Operational Settings",
+        "description": "Update hospital operational and clinical-timing limits with audit logging.",
+        "operationId": "update_operational_settings_api_v1_settings_operational_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationalLimitsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalLimitsRead"
                 }
               }
             }
@@ -8494,9 +9015,26 @@
       "AppointmentBookRequest": {
         "properties": {
           "patient_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Patient Id"
+          },
+          "quick_emergency_patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PatientTempCreateRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "doctor_id": {
             "anyOf": [
@@ -8573,9 +9111,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "patient_id"
-        ],
         "title": "AppointmentBookRequest",
         "description": "Book an appointment (online slot hold, walk-in, or emergency bypass)."
       },
@@ -8956,7 +9491,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Daily Charge",
@@ -9053,6 +9589,7 @@
           },
           "daily_charge": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Daily Charge"
           },
           "status": {
@@ -9302,7 +9839,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Quantity",
@@ -9315,7 +9853,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Unit Price"
@@ -9328,7 +9867,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9411,22 +9951,27 @@
           },
           "quantity": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Quantity"
           },
           "unit_price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "tax_amount": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Amount"
           },
           "line_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Line Total"
           },
           "discount_allowed": {
@@ -9485,30 +10030,37 @@
           },
           "subtotal": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Subtotal"
           },
           "tax_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Total"
           },
           "discount_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Discount Total"
           },
           "net_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Net Total"
           },
           "paid_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Paid Total"
           },
           "refunded_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Refunded Total"
           },
           "balance_due": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Balance Due"
           },
           "is_emergency": {
@@ -9638,7 +10190,6 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -9683,20 +10234,24 @@
           },
           "expected_cash": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Cash"
           },
           "expected_card": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Card"
           },
           "expected_upi": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Upi"
           },
           "declared_cash": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9707,7 +10262,8 @@
           "mismatch_amount": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9976,7 +10532,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Amount"
@@ -10133,7 +10690,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -10176,7 +10734,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Requested Value"
@@ -10238,12 +10797,14 @@
           },
           "requested_value": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Requested Value"
           },
           "approved_value": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -10403,6 +10964,7 @@
           },
           "billed_amount": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Billed Amount"
           },
           "alerts": {
@@ -10551,6 +11113,7 @@
           },
           "consultation_fee": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Consultation Fee"
           },
           "slot_duration_minutes": {
@@ -10602,7 +11165,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Consultation Fee",
@@ -11446,6 +12010,10 @@
             "format": "uuid",
             "title": "Admission Id"
           },
+          "alarm_type": {
+            "type": "string",
+            "title": "Alarm Type"
+          },
           "severity": {
             "type": "string",
             "title": "Severity"
@@ -11457,6 +12025,10 @@
           "escalation_level": {
             "type": "integer",
             "title": "Escalation Level"
+          },
+          "escalation_repeat_count": {
+            "type": "integer",
+            "title": "Escalation Repeat Count"
           },
           "emergency_code": {
             "anyOf": [
@@ -11506,6 +12078,30 @@
             ],
             "title": "Escalated L2 At"
           },
+          "last_escalated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Escalated At"
+          },
+          "fallback_dispatched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Dispatched At"
+          },
           "acknowledged_by": {
             "anyOf": [
               {
@@ -11551,15 +12147,19 @@
           "patient_code",
           "visit_id",
           "admission_id",
+          "alarm_type",
           "severity",
           "trigger_reason",
           "escalation_level",
+          "escalation_repeat_count",
           "emergency_code",
           "status",
           "escalation_seconds",
           "triggered_at",
           "escalated_l1_at",
           "escalated_l2_at",
+          "last_escalated_at",
+          "fallback_dispatched_at",
           "acknowledged_by",
           "acknowledged_at",
           "acknowledgement_note"
@@ -11619,7 +12219,8 @@
                 "minimum": 30.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Temp C",
@@ -11701,11 +12302,24 @@
           },
           "temp_max": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Temp Max"
           },
           "escalation_seconds": {
             "type": "integer",
             "title": "Escalation Seconds"
+          },
+          "monitor_stale_seconds": {
+            "type": "integer",
+            "title": "Monitor Stale Seconds"
+          },
+          "escalation_repeat_seconds": {
+            "type": "integer",
+            "title": "Escalation Repeat Seconds"
+          },
+          "fallback_after_escalations": {
+            "type": "integer",
+            "title": "Fallback After Escalations"
           },
           "threshold_status": {
             "type": "string",
@@ -11725,6 +12339,9 @@
           "rr_max",
           "temp_max",
           "escalation_seconds",
+          "monitor_stale_seconds",
+          "escalation_repeat_seconds",
+          "fallback_after_escalations",
           "threshold_status"
         ],
         "title": "IcuThresholdRead",
@@ -11789,7 +12406,8 @@
                 "minimum": 36.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Temp Max",
@@ -11801,11 +12419,67 @@
             "minimum": 5.0,
             "title": "Escalation Seconds",
             "default": 120
+          },
+          "monitor_stale_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 15.0,
+            "title": "Monitor Stale Seconds",
+            "default": 180
+          },
+          "escalation_repeat_seconds": {
+            "type": "integer",
+            "maximum": 1800.0,
+            "minimum": 5.0,
+            "title": "Escalation Repeat Seconds",
+            "default": 120
+          },
+          "fallback_after_escalations": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Fallback After Escalations",
+            "default": 2
           }
         },
         "type": "object",
         "title": "IcuThresholdUpdate",
         "description": "Admin-configurable ICU alarm & escalation rules (REQUIRES CLINICAL SIGN-OFF)."
+      },
+      "IcuTimingConfig": {
+        "properties": {
+          "escalation_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 1.0,
+            "title": "Escalation Seconds",
+            "default": 120
+          },
+          "escalation_repeat_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 1.0,
+            "title": "Escalation Repeat Seconds",
+            "default": 120
+          },
+          "monitor_stale_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 1.0,
+            "title": "Monitor Stale Seconds",
+            "default": 180
+          },
+          "fallback_after_escalations": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Fallback After Escalations",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "title": "IcuTimingConfig",
+        "description": "ICU alarm escalation and stale-monitor timing settings."
       },
       "InvoiceCreateRequest": {
         "properties": {
@@ -11834,7 +12508,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -11908,18 +12583,22 @@
           },
           "subtotal": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Subtotal"
           },
           "tax_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Total"
           },
           "discount_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Discount Total"
           },
           "net_total": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Net Total"
           },
           "issued_by": {
@@ -12367,7 +13046,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Price",
@@ -12381,7 +13061,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Tax Percent",
@@ -12433,10 +13114,12 @@
           },
           "price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Price"
           },
           "tax_percent": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "ranges_json": {
@@ -12639,7 +13322,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Unit Price"
@@ -12652,7 +13336,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Tax Percent",
@@ -12719,10 +13404,12 @@
           },
           "unit_price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "reorder_level": {
@@ -12842,7 +13529,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Price",
@@ -12856,7 +13544,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Tax Percent",
@@ -12896,10 +13585,12 @@
           },
           "price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Price"
           },
           "tax_percent": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "is_active": {
@@ -13185,7 +13876,7 @@
           },
           "channel": {
             "type": "string",
-            "pattern": "^(in_app|email|whatsapp)$",
+            "pattern": "^(in_app|email|whatsapp|sms|call)$",
             "title": "Channel"
           },
           "language": {
@@ -13333,6 +14024,113 @@
         "title": "NursingReportRead",
         "description": "ICU nursing report DTO."
       },
+      "OperationalLimitsRead": {
+        "properties": {
+          "registration_validity_months": {
+            "type": "integer",
+            "title": "Registration Validity Months"
+          },
+          "slot_hold_minutes": {
+            "type": "integer",
+            "title": "Slot Hold Minutes"
+          },
+          "queue_aging_config": {
+            "$ref": "#/components/schemas/QueueAgingConfig"
+          },
+          "icu_timing_config": {
+            "$ref": "#/components/schemas/IcuTimingConfig"
+          },
+          "queue_aging_threshold_status": {
+            "type": "string",
+            "title": "Queue Aging Threshold Status",
+            "default": "REQUIRES CLINICAL SIGN-OFF"
+          },
+          "icu_timing_threshold_status": {
+            "type": "string",
+            "title": "Icu Timing Threshold Status",
+            "default": "REQUIRES CLINICAL SIGN-OFF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "registration_validity_months",
+          "slot_hold_minutes",
+          "queue_aging_config",
+          "icu_timing_config"
+        ],
+        "title": "OperationalLimitsRead",
+        "description": "Consolidated hospital operational and clinical-timing limits."
+      },
+      "OperationalLimitsUpdate": {
+        "properties": {
+          "registration_validity_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Validity Months"
+          },
+          "slot_hold_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Hold Minutes"
+          },
+          "queue_aging_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueAgingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icu_timing_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IcuTimingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clinical_signed_off": {
+            "type": "boolean",
+            "title": "Clinical Signed Off",
+            "default": false
+          },
+          "threshold_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Status"
+          }
+        },
+        "type": "object",
+        "title": "OperationalLimitsUpdate",
+        "description": "Update one or more hospital operational or clinical-timing limits."
+      },
       "OtpRequest": {
         "properties": {
           "action": {
@@ -13404,12 +14202,52 @@
         "title": "OtpResponse",
         "description": "OTP operation response."
       },
+      "PatientAliasCreate": {
+        "properties": {
+          "alias_code": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 2,
+            "title": "Alias Code"
+          },
+          "alias_type": {
+            "type": "string",
+            "pattern": "^(legacy_pat|temporary|merged|other)$",
+            "title": "Alias Type",
+            "default": "legacy_pat"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alias_code"
+        ],
+        "title": "PatientAliasCreate",
+        "description": "Link an alternate/legacy/merged code to a patient record without moving clinical history."
+      },
       "PatientCreate": {
         "properties": {
           "phone": {
-            "type": "string",
-            "maxLength": 32,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Phone"
           },
           "family_suffix": {
@@ -13423,6 +14261,11 @@
               }
             ],
             "title": "Family Suffix"
+          },
+          "is_temporary": {
+            "type": "boolean",
+            "title": "Is Temporary",
+            "default": false
           },
           "full_name": {
             "type": "string",
@@ -13533,11 +14376,10 @@
         },
         "type": "object",
         "required": [
-          "phone",
           "full_name"
         ],
         "title": "PatientCreate",
-        "description": "Register a patient with phone-based family suffix."
+        "description": "Register a permanent patient (or temporary when is_temporary=True)."
       },
       "PatientHistoryResponse": {
         "properties": {
@@ -13592,6 +14434,96 @@
         "title": "PatientHistoryResponse",
         "description": "Aggregated patient clinical history."
       },
+      "PatientMergeRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "source_patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Patient Id"
+          },
+          "target_patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Patient Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "target_code": {
+            "type": "string",
+            "title": "Target Code"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "merged_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Merged By"
+          },
+          "merged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Merged At"
+          },
+          "relinked_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Relinked Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_patient_id",
+          "target_patient_id",
+          "source_code",
+          "target_code",
+          "reason",
+          "merged_by",
+          "merged_at",
+          "relinked_counts"
+        ],
+        "title": "PatientMergeRead",
+        "description": "Result and relink counts of a temporary patient merge."
+      },
+      "PatientMergeRequest": {
+        "properties": {
+          "source_patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Patient Id"
+          },
+          "target_patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Patient Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_patient_id",
+          "target_patient_id",
+          "reason"
+        ],
+        "title": "PatientMergeRequest",
+        "description": "Merge a temporary emergency patient record into a canonical permanent patient."
+      },
       "PatientRead": {
         "properties": {
           "id": {
@@ -13604,15 +14536,36 @@
             "title": "Patient Code"
           },
           "phone": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Phone"
           },
           "family_suffix": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Family Suffix"
           },
           "family_code": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Family Code"
           },
           "user_id": {
@@ -13725,6 +14678,82 @@
             ],
             "title": "Background Notes"
           },
+          "registration_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Number"
+          },
+          "registration_issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Issued At"
+          },
+          "registration_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Expires At"
+          },
+          "registration_status": {
+            "type": "string",
+            "title": "Registration Status",
+            "default": "active"
+          },
+          "last_reconfirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reconfirmed At"
+          },
+          "is_temporary": {
+            "type": "boolean",
+            "title": "Is Temporary",
+            "default": false
+          },
+          "merged_into_patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Into Patient Id"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -13740,9 +14769,6 @@
         "required": [
           "id",
           "patient_code",
-          "phone",
-          "family_suffix",
-          "family_code",
           "user_id",
           "full_name",
           "age",
@@ -13760,6 +14786,66 @@
         ],
         "title": "PatientRead",
         "description": "Public patient record schema."
+      },
+      "PatientRenewalRequest": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Phone"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "allergies": {
+            "items": {
+              "$ref": "#/components/schemas/AllergyItem"
+            },
+            "type": "array",
+            "title": "Allergies"
+          },
+          "chronic_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Chronic Conditions"
+          },
+          "current_medicines": {
+            "items": {
+              "$ref": "#/components/schemas/CurrentMedicineItem"
+            },
+            "type": "array",
+            "title": "Current Medicines"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "PatientRenewalRequest",
+        "description": "Renew patient registration by reconfirming phone, address, and clinical background."
       },
       "PatientSignupRequest": {
         "properties": {
@@ -13819,8 +14905,87 @@
         "title": "PatientSignupRequest",
         "description": "Self-service patient registration payload; role is always fixed to 'patient'."
       },
+      "PatientTempCreateRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Full Name",
+            "default": "Unknown Emergency Patient"
+          },
+          "gender": {
+            "type": "string",
+            "pattern": "^(male|female|other)$",
+            "title": "Gender",
+            "default": "other"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 130.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "emergency_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact"
+          },
+          "background_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background Notes"
+          }
+        },
+        "type": "object",
+        "title": "PatientTempCreateRequest",
+        "description": "Create a temporary unknown emergency patient record (TMP-)."
+      },
       "PatientUpdate": {
         "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "full_name": {
             "anyOf": [
               {
@@ -13964,7 +15129,7 @@
         },
         "type": "object",
         "title": "PatientUpdate",
-        "description": "Update patient demographics, allergies, or background."
+        "description": "Update patient demographics, phone, allergies, or background anytime."
       },
       "PaymentOrderCreateRequest": {
         "properties": {
@@ -13980,7 +15145,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -14085,6 +15251,7 @@
           },
           "amount": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount"
           },
           "is_advance": {
@@ -14131,6 +15298,29 @@
               }
             ],
             "title": "Reference Number"
+          },
+          "late_payment_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Payment Action"
+          },
+          "refund_flagged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Flagged At"
           },
           "created_at": {
             "type": "string",
@@ -14465,6 +15655,46 @@
             "type": "array",
             "title": "Safety Warnings"
           },
+          "has_blocking_alert": {
+            "type": "boolean",
+            "title": "Has Blocking Alert",
+            "default": false
+          },
+          "safety_override_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Override By"
+          },
+          "safety_override_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Override At"
+          },
+          "safety_override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Override Reason"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -14571,7 +15801,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Unit Cost"
@@ -14680,7 +15911,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Cost Price"
@@ -14715,6 +15947,34 @@
         "title": "PurchaseOrderReceiveRequest",
         "description": "Goods received entry against a purchase order."
       },
+      "QueueAgingConfig": {
+        "properties": {
+          "aging_step_minutes": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 1.0,
+            "title": "Aging Step Minutes",
+            "default": 20
+          },
+          "max_boost": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Max Boost",
+            "default": 2
+          },
+          "avg_consult_minutes": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Avg Consult Minutes",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "title": "QueueAgingConfig",
+        "description": "Queue aging and consultation wait-time estimation settings."
+      },
       "QueueListResponse": {
         "properties": {
           "doctor_id": {
@@ -14748,6 +16008,45 @@
         ],
         "title": "QueueListResponse",
         "description": "Live ordered queue for a doctor."
+      },
+      "QueueReturnRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "target_doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Doctor Id"
+          },
+          "target_department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Department"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "QueueReturnRequest",
+        "description": "Return a wrongly assigned queue token for reassignment or transfer."
       },
       "QueueTokenRead": {
         "properties": {
@@ -14808,6 +16107,74 @@
             "type": "integer",
             "title": "Position",
             "default": 0
+          },
+          "wait_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Started At"
+          },
+          "wait_minutes": {
+            "type": "integer",
+            "title": "Wait Minutes",
+            "default": 0
+          },
+          "effective_priority_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Priority Rank"
+          },
+          "starvation_boosted": {
+            "type": "boolean",
+            "title": "Starvation Boosted",
+            "default": false
+          },
+          "returned_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned Reason"
+          },
+          "returned_from_doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned From Doctor Id"
+          },
+          "referral_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referral Id"
           }
         },
         "type": "object",
@@ -15358,6 +16725,167 @@
         "title": "RawLabValuesRequest",
         "description": "Raw values only entered by technician/doctor (no derived calculations)."
       },
+      "ReferralCreateRequest": {
+        "properties": {
+          "to_doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "To Doctor Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "urgency": {
+            "type": "string",
+            "pattern": "^(routine|urgent|critical)$",
+            "title": "Urgency",
+            "default": "routine"
+          },
+          "to_department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Department"
+          }
+        },
+        "type": "object",
+        "required": [
+          "to_doctor_id",
+          "reason"
+        ],
+        "title": "ReferralCreateRequest",
+        "description": "Refer an active visit to another doctor/department."
+      },
+      "ReferralRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "from_doctor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Doctor Id"
+          },
+          "to_doctor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "To Doctor Id"
+          },
+          "to_department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Department"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "urgency": {
+            "type": "string",
+            "title": "Urgency"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "new_token_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Token Id"
+          },
+          "referred_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referred By"
+          },
+          "referred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Referred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "visit_id",
+          "patient_id",
+          "from_doctor_id",
+          "to_doctor_id",
+          "to_department",
+          "reason",
+          "urgency",
+          "status",
+          "new_token_id",
+          "referred_by",
+          "referred_at"
+        ],
+        "title": "ReferralRead",
+        "description": "Patient referral record schema."
+      },
+      "ReferralResponse": {
+        "properties": {
+          "referral": {
+            "$ref": "#/components/schemas/ReferralRead"
+          },
+          "token": {
+            "$ref": "#/components/schemas/QueueTokenRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "referral",
+          "token"
+        ],
+        "title": "ReferralResponse",
+        "description": "Composite response returned upon referring a patient."
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -15381,7 +16909,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Amount"
@@ -15439,6 +16968,7 @@
           },
           "amount": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount"
           },
           "reason": {
@@ -15744,6 +17274,22 @@
         "title": "RoleRead",
         "description": "Role with assigned permission codes."
       },
+      "SafetyOverrideRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "SafetyOverrideRequest",
+        "description": "Doctor override for blocking prescription safety warnings."
+      },
       "SampleCollectRequest": {
         "properties": {
           "sample_id": {
@@ -15925,7 +17471,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Declared Cash"
@@ -16723,6 +18270,7 @@
           },
           "cost_price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cost Price"
           },
           "supplier_name": {
@@ -16769,7 +18317,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Unit Price"
@@ -16782,7 +18331,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Tax Percent",
@@ -16830,10 +18380,12 @@
           },
           "unit_price": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "discount_allowed": {
@@ -17667,7 +19219,8 @@
                 "minimum": 30.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Temperature C"
@@ -17686,7 +19239,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -17749,6 +19303,7 @@
           },
           "temperature_c": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Temperature C"
           },
           "spo2_pct": {
@@ -17758,7 +19313,8 @@
           "weight_kg": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -17889,6 +19445,7 @@
           },
           "total_amount": {
             "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total Amount"
           },
           "batches_deducted": {
@@ -17917,6 +19474,18 @@
             "title": "Quantity",
             "default": 1
           },
+          "scanned_patient_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Scanned Patient Code"
+          },
+          "scanned_medicine_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Scanned Medicine Code"
+          },
           "notes": {
             "anyOf": [
               {
@@ -17931,8 +19500,12 @@
           }
         },
         "type": "object",
+        "required": [
+          "scanned_patient_code",
+          "scanned_medicine_code"
+        ],
         "title": "WardDoseLogCreate",
-        "description": "Nurse medication dose administration entry."
+        "description": "Nurse medication dose administration entry with mandatory barcode/QR scan verification."
       },
       "WardDoseLogRead": {
         "properties": {
@@ -17985,6 +19558,33 @@
               }
             ],
             "title": "Notes"
+          },
+          "scanned_patient_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned Patient Code"
+          },
+          "scanned_medicine_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned Medicine Code"
+          },
+          "scan_verified": {
+            "type": "boolean",
+            "title": "Scan Verified",
+            "default": false
           }
         },
         "type": "object",

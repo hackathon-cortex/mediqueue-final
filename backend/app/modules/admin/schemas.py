@@ -92,3 +92,42 @@ class FeedbackRead(BaseModel):
     resolved_by: uuid.UUID | None
     resolved_at: datetime | None
     created_at: datetime
+
+
+class QueueAgingConfig(BaseModel):
+    """Queue aging and consultation wait-time estimation settings."""
+
+    aging_step_minutes: int = Field(default=20, ge=1, le=240)
+    max_boost: int = Field(default=2, ge=0, le=10)
+    avg_consult_minutes: int = Field(default=12, ge=1, le=120)
+
+
+class IcuTimingConfig(BaseModel):
+    """ICU alarm escalation and stale-monitor timing settings."""
+
+    escalation_seconds: int = Field(default=120, ge=1, le=3600)
+    escalation_repeat_seconds: int = Field(default=120, ge=1, le=3600)
+    monitor_stale_seconds: int = Field(default=180, ge=1, le=3600)
+    fallback_after_escalations: int = Field(default=2, ge=1, le=20)
+
+
+class OperationalLimitsRead(BaseModel):
+    """Consolidated hospital operational and clinical-timing limits."""
+
+    registration_validity_months: int
+    slot_hold_minutes: int
+    queue_aging_config: QueueAgingConfig
+    icu_timing_config: IcuTimingConfig
+    queue_aging_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
+    icu_timing_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
+
+
+class OperationalLimitsUpdate(BaseModel):
+    """Update one or more hospital operational or clinical-timing limits."""
+
+    registration_validity_months: int | None = Field(default=None, ge=1, le=120)
+    slot_hold_minutes: int | None = Field(default=None, ge=1, le=240)
+    queue_aging_config: QueueAgingConfig | None = None
+    icu_timing_config: IcuTimingConfig | None = None
+    clinical_signed_off: bool = False
+    threshold_status: str | None = Field(default=None, max_length=64)

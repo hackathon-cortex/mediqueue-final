@@ -17,6 +17,7 @@ from app.modules.prescriptions.schemas import (
     PrescriptionCreate,
     PrescriptionRead,
     PrescriptionReviseRequest,
+    SafetyOverrideRequest,
 )
 
 router = APIRouter(tags=["Prescriptions"])
@@ -96,6 +97,27 @@ async def approve_substitute(
         db,
         prescription_id=prescription_id,
         item_id=item_id,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.post(
+    "/prescriptions/{prescription_id}/override-safety",
+    response_model=PrescriptionRead,
+)
+async def override_prescription_safety(
+    prescription_id: uuid.UUID,
+    payload: SafetyOverrideRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("prescriptions:write")),
+    db: AsyncSession = Depends(get_db),
+) -> PrescriptionRead:
+    """Doctor overrides blocking prescription safety alerts with a clinical reason."""
+    return await service.override_prescription_safety(
+        db,
+        prescription_id=prescription_id,
+        payload=payload,
         actor=current_user,
         ip_address=get_client_ip(request),
     )

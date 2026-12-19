@@ -14,12 +14,18 @@ from app.core.db import get_active_session_factory
 from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.modules.notifications.models import NotificationMessage, NotificationTemplate
-from app.modules.notifications.providers import get_email_provider, get_whatsapp_provider
+from app.modules.notifications.providers import (
+    get_email_provider,
+    get_sms_provider,
+    get_voice_call_provider,
+    get_whatsapp_provider,
+)
 from app.modules.notifications.schemas import (
     EmailNotifyRequest,
     NotificationTemplateUpsert,
     WhatsAppNotifyRequest,
 )
+from app.modules.staff.service import list_staff
 
 logger = logging.getLogger("hms.notifications")
 
@@ -77,7 +83,19 @@ SECTION_16_RULES: dict[str, dict[str, Any]] = {
         "recipients": ["icu_nurse", "doctor"],
         "channels": ["in_app", "whatsapp"],
         "title": "ICU Alarm Escalation",
-        "body": "ICU alarm for bed {bed_code}: {message}",
+        "body": "ICU alarm for bed {bed_code}: {summary}",
+    },
+    "icu_alarm_fallback": {
+        "recipients": ["icu_nurse", "doctor"],
+        "channels": ["in_app", "whatsapp", "sms", "call"],
+        "title": "ICU Alarm Fallback Alert",
+        "body": "URGENT ICU FALLBACK ({bed_code}): {summary}",
+    },
+    "payment_refund_required": {
+        "recipients": ["billing", "admin"],
+        "channels": ["in_app", "email"],
+        "title": "Payment Refund Required",
+        "body": "Refund review required: {summary}",
     },
     "low_stock_near_expiry": {
         "recipients": ["pharmacist", "admin"],
@@ -282,71 +300,129 @@ async def dispatch_event_notifications(
     if rule is None:
         return []
 
+    context: dict[str, Any] = dict(payload)
+    if "summary" in context and "message" not in context:
+        context["message"] = context["summary"]
+    elif "message" in context and "summary" not in context:
+        context["summary"] = context["message"]
+    if event_key == "payment_refund_required" and not context.get("summary"):
+        ref = context.get("appointment_id") or context.get("bill_id") or context.get("visit_id") or "N/A"
+        amt = context.get("amount", "N/A")
+        summary_text = f"Refund review required for {ref} (amount={amt})."
+        context["summary"] = summary_text
+        context["message"] = summary_text
+
     recipients: list[str] = list(rule["recipients"])
     channels: list[str] = list(rule["channels"])
+    if (event_key == "icu_alarm_escalation" and context.get("fallback")) or event_key == "icu_alarm_fallback":
+        for fallback_ch in ("sms", "call"):
+            if fallback_ch not in channels:
+                channels.append(fallback_ch)
+
     created: list[NotificationMessage] = []
     patient_uuid = (
-        uuid.UUID(str(payload["patient_id"])) if payload.get("patient_id") else None
+        uuid.UUID(str(context["patient_id"])) if context.get("patient_id") else None
     )
 
     for role in recipients:
+        if event_key in ("icu_alarm_escalation", "icu_alarm_fallback"):
+            if context.get("phone"):
+                role_phones = [str(context["phone"])]
+            else:
+                staff_rows = await list_staff(db, role=role, status_filter="active")
+                role_phones = list(dict.fromkeys(s.phone for s in staff_rows if s.phone))
+        else:
+            role_phones = [str(context["phone"])] if context.get("phone") else []
+
         for channel in channels:
             title, body, wa_tpl = await _render_message(
                 db,
                 event_key=event_key,
                 channel=channel,
                 language=language,
-                context=payload,
+                context=context,
             )
-            status_val = "sent"
-            provider_id = None
-            err = None
-            contact = payload.get("phone") if channel == "whatsapp" else payload.get("email")
 
-            if channel == "whatsapp" and contact:
-                res = await get_whatsapp_provider().send_template(
-                    phone=str(contact),
-                    template_name=wa_tpl,
+            if channel == "in_app":
+                contacts: list[str | None] = [None]
+            elif channel == "email":
+                contacts = [str(context["email"])] if context.get("email") else [None]
+            else:
+                contacts = list(role_phones) if role_phones else [None]
+
+            for contact in contacts:
+                status_val = "sent"
+                provider_id = None
+                err = None
+
+                if channel == "whatsapp" and contact:
+                    res = await get_whatsapp_provider().send_template(
+                        phone=contact,
+                        template_name=wa_tpl,
+                        language=language,
+                        body_text=body,
+                    )
+                    status_val = "sent" if res.success else "failed"
+                    provider_id = res.provider_message_id
+                    err = res.error_message
+                elif channel == "email" and contact:
+                    res = await get_email_provider().send_email(
+                        to_email=contact,
+                        subject=title,
+                        body_text=body,
+                    )
+                    status_val = "sent" if res.success else "failed"
+                    provider_id = res.provider_message_id
+                    err = res.error_message
+                elif channel == "sms":
+                    if contact:
+                        res = await get_sms_provider().send_sms(
+                            phone=contact,
+                            body_text=body,
+                        )
+                        status_val = "sent" if res.success else "failed"
+                        provider_id = res.provider_message_id
+                        err = res.error_message
+                    else:
+                        status_val = "failed"
+                        err = "No recipient phone available"
+                elif channel == "call":
+                    if contact:
+                        res = await get_voice_call_provider().place_call(
+                            phone=contact,
+                            message_text=body,
+                        )
+                        status_val = "sent" if res.success else "failed"
+                        provider_id = res.provider_message_id
+                        err = res.error_message
+                    else:
+                        status_val = "failed"
+                        err = "No recipient phone available"
+
+                msg = NotificationMessage(
+                    recipient_role=role,
+                    recipient_patient_id=patient_uuid if role == "patient" else None,
+                    recipient_contact=contact,
+                    event_key=event_key,
+                    channel=channel,
                     language=language,
-                    body_text=body,
+                    title=title,
+                    body=body,
+                    status=status_val,
+                    attempts=1,
+                    error_message=err,
+                    provider_message_id=provider_id,
+                    metadata_json=context,
                 )
-                status_val = "sent" if res.success else "failed"
-                provider_id = res.provider_message_id
-                err = res.error_message
-            elif channel == "email" and contact:
-                res = await get_email_provider().send_email(
-                    to_email=str(contact),
-                    subject=title,
-                    body_text=body,
-                )
-                status_val = "sent" if res.success else "failed"
-                provider_id = res.provider_message_id
-                err = res.error_message
-
-            msg = NotificationMessage(
-                recipient_role=role,
-                recipient_patient_id=patient_uuid if role == "patient" else None,
-                recipient_contact=str(contact) if contact else None,
-                event_key=event_key,
-                channel=channel,
-                language=language,
-                title=title,
-                body=body,
-                status=status_val,
-                attempts=1,
-                error_message=err,
-                provider_message_id=provider_id,
-                metadata_json=payload,
-            )
-            db.add(msg)
-            created.append(msg)
+                db.add(msg)
+                created.append(msg)
 
     await db.commit()
     return created
 
 
 async def retry_failed_notification(db: AsyncSession, notification_id: uuid.UUID) -> NotificationMessage | None:
-    """Retry a failed WhatsApp or email notification (called by Celery retry task)."""
+    """Retry a failed WhatsApp, email, SMS, or voice call notification (called by Celery retry task)."""
     msg = await db.get(NotificationMessage, notification_id)
     if msg is None or msg.status == "sent":
         return msg
@@ -363,6 +439,16 @@ async def retry_failed_notification(db: AsyncSession, notification_id: uuid.UUID
             to_email=msg.recipient_contact,
             subject=msg.title,
             body_text=msg.body,
+        )
+    elif msg.channel == "sms" and msg.recipient_contact:
+        res = await get_sms_provider().send_sms(
+            phone=msg.recipient_contact,
+            body_text=msg.body,
+        )
+    elif msg.channel == "call" and msg.recipient_contact:
+        res = await get_voice_call_provider().place_call(
+            phone=msg.recipient_contact,
+            message_text=msg.body,
         )
     else:
         return msg

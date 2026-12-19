@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, Numeric, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -49,6 +49,19 @@ class Admission(Base, BaseModelMixin, ClinicalRecordMixin):
     """Inpatient admission linked to Patient ID, Visit ID, Bed, Monitor, and stay billing."""
 
     __tablename__ = "admissions"
+    __table_args__ = (
+        Index(
+            "uq_active_admission_per_bed",
+            "bed_id",
+            unique=True,
+            sqlite_where=text(
+                "bed_id IS NOT NULL AND status IN ('reserved', 'admitted') AND is_deleted = 0"
+            ),
+            postgresql_where=text(
+                "bed_id IS NOT NULL AND status IN ('reserved', 'admitted') AND is_deleted = false"
+            ),
+        ),
+    )
 
     admission_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
     patient_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)

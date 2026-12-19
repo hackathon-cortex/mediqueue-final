@@ -114,6 +114,17 @@ async def trigger_escalations(
     return await service.run_icu_escalations(db, now=now)
 
 
+@router.post("/icu/monitors/check-stale", response_model=list[IcuAlarmRead])
+async def check_stale_monitors(
+    now: datetime | None = Query(default=None),
+    _current_user: CurrentUser = Depends(require_permission("icu:write")),
+    db: AsyncSession = Depends(get_db),
+) -> list[IcuAlarmRead]:
+    """Run ICU monitor staleness watchdog and raise critical alarms for silent monitors."""
+    alarms = await service.check_stale_monitors(db, now=now)
+    return [IcuAlarmRead.model_validate(a) for a in alarms]
+
+
 @router.post("/icu/emergency-codes", response_model=IcuAlarmRead, status_code=status.HTTP_201_CREATED)
 async def trigger_code(
     payload: EmergencyCodeBroadcast,

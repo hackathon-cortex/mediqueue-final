@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Uuid
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, Integer, Numeric, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -43,6 +43,9 @@ class StockBatch(Base, BaseModelMixin):
     """Inventory batch tracked by expiry date for FEFO deduction."""
 
     __tablename__ = "stock_batches"
+    __table_args__ = (
+        CheckConstraint("quantity_available >= 0", name="ck_stock_batches_non_negative"),
+    )
 
     medicine_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     batch_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -106,3 +109,6 @@ class WardDoseLog(Base, BaseModelMixin, ClinicalRecordMixin):
     administered_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     administered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    scanned_patient_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    scanned_medicine_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    scan_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

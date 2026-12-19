@@ -8,6 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
+from app.core.db import utc_now
 from app.core.deps import CurrentUser
 from app.core.ids import next_business_id
 from app.modules.appointments.service import get_visit_dto
@@ -15,9 +16,11 @@ from app.modules.patients.service import get_patient_dto
 from app.modules.prescriptions.models import Prescription, PrescriptionItem
 from app.modules.prescriptions.schemas import (
     PrescriptionCreate,
+    PrescriptionItemCreate,
     PrescriptionItemRead,
     PrescriptionRead,
     PrescriptionReviseRequest,
+    SafetyOverrideRequest,
 )
 
 
@@ -37,6 +40,86 @@ async def _hydrate_prescription(db: AsyncSession, rx: Prescription) -> Prescript
     return dto
 
 
+async def _get_active_patient_med_names(
+    db: AsyncSession,
+    *,
+    patient_id: uuid.UUID,
+    exclude_prescription_id: uuid.UUID | None = None,
+) -> list[str]:
+    """Collect active medicine and generic names from the patient's non-superseded prescriptions."""
+    stmt = (
+        select(PrescriptionItem.medicine_name, PrescriptionItem.generic_name)
+        .join(Prescription, Prescription.id == PrescriptionItem.prescription_id)
+        .where(
+            Prescription.patient_id == patient_id,
+            Prescription.is_deleted.is_(False),
+            PrescriptionItem.is_deleted.is_(False),
+            Prescription.status.notin_(["superseded", "cancelled"]),
+        )
+    )
+    if exclude_prescription_id is not None:
+        stmt = stmt.where(Prescription.id != exclude_prescription_id)
+
+    rows = (await db.execute(stmt)).all()
+    names: list[str] = []
+    for med_name, generic_name in rows:
+        if med_name:
+            names.append(med_name)
+        if generic_name:
+            names.append(generic_name)
+    return names
+
+
+async def _evaluate_rx_safety(
+    db: AsyncSession,
+    *,
+    patient_id: uuid.UUID,
+    patient_allergies: list[dict[str, Any]],
+    current_medicines: list[dict[str, Any]],
+    items: list[PrescriptionItemCreate],
+    exclude_prescription_id: uuid.UUID | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Run pharmacy safety checks including active prescriptions and compute blocking status."""
+    from app.modules.pharmacy.service import has_blocking_safety_warnings, run_safety_checks
+
+    extra_existing_meds = await _get_active_patient_med_names(
+        db,
+        patient_id=patient_id,
+        exclude_prescription_id=exclude_prescription_id,
+    )
+    warnings = await run_safety_checks(
+        db,
+        patient_allergies=patient_allergies,
+        current_medicines=current_medicines,
+        items=[it.model_dump() for it in items],
+        extra_existing_meds=extra_existing_meds,
+    )
+    return warnings, has_blocking_safety_warnings(warnings)
+
+
+def _add_prescription_items(
+    db: AsyncSession,
+    *,
+    prescription_id: uuid.UUID,
+    items: list[PrescriptionItemCreate],
+) -> None:
+    """Attach PrescriptionItem ORM rows for a prescription."""
+    for it in items:
+        db.add(
+            PrescriptionItem(
+                prescription_id=prescription_id,
+                medicine_id=it.medicine_id,
+                medicine_name=it.medicine_name,
+                generic_name=it.generic_name,
+                dose=it.dose,
+                daily_dose_mg=it.daily_dose_mg,
+                frequency=it.frequency,
+                duration_days=it.duration_days,
+                quantity_prescribed=it.quantity_prescribed,
+            )
+        )
+
+
 async def create_prescription(
     db: AsyncSession,
     *,
@@ -54,13 +137,12 @@ async def create_prescription(
     visit = await get_visit_dto(db, payload.visit_id)
     patient = await get_patient_dto(db, visit.patient_id)
 
-    from app.modules.pharmacy.service import run_safety_checks
-
-    warnings = await run_safety_checks(
+    warnings, has_blocking = await _evaluate_rx_safety(
         db,
+        patient_id=patient.id,
         patient_allergies=patient.allergies,
         current_medicines=patient.current_medicines,
-        items=[it.model_dump() for it in payload.items],
+        items=payload.items,
     )
 
     rx_code = await next_business_id(db, "RX")
@@ -75,24 +157,12 @@ async def create_prescription(
         notes=payload.notes,
         qr_payload=f"{rx_code}|{patient.patient_code}",
         safety_warnings=warnings,
+        has_blocking_alert=has_blocking,
     )
     db.add(rx)
     await db.flush()
 
-    for it in payload.items:
-        db.add(
-            PrescriptionItem(
-                prescription_id=rx.id,
-                medicine_id=it.medicine_id,
-                medicine_name=it.medicine_name,
-                generic_name=it.generic_name,
-                dose=it.dose,
-                daily_dose_mg=it.daily_dose_mg,
-                frequency=it.frequency,
-                duration_days=it.duration_days,
-                quantity_prescribed=it.quantity_prescribed,
-            )
-        )
+    _add_prescription_items(db, prescription_id=rx.id, items=payload.items)
     await db.flush()
 
     await write_audit(
@@ -140,13 +210,13 @@ async def revise_prescription(
     old_rx.status = "superseded"
 
     patient = await get_patient_dto(db, old_rx.patient_id)
-    from app.modules.pharmacy.service import run_safety_checks
-
-    warnings = await run_safety_checks(
+    warnings, has_blocking = await _evaluate_rx_safety(
         db,
+        patient_id=patient.id,
         patient_allergies=patient.allergies,
         current_medicines=patient.current_medicines,
-        items=[it.model_dump() for it in payload.items],
+        items=payload.items,
+        exclude_prescription_id=old_rx.id,
     )
 
     new_code = await next_business_id(db, "RX")
@@ -162,24 +232,12 @@ async def revise_prescription(
         notes=payload.notes,
         qr_payload=f"{new_code}|{old_rx.patient_code}",
         safety_warnings=warnings,
+        has_blocking_alert=has_blocking,
     )
     db.add(new_rx)
     await db.flush()
 
-    for it in payload.items:
-        db.add(
-            PrescriptionItem(
-                prescription_id=new_rx.id,
-                medicine_id=it.medicine_id,
-                medicine_name=it.medicine_name,
-                generic_name=it.generic_name,
-                dose=it.dose,
-                daily_dose_mg=it.daily_dose_mg,
-                frequency=it.frequency,
-                duration_days=it.duration_days,
-                quantity_prescribed=it.quantity_prescribed,
-            )
-        )
+    _add_prescription_items(db, prescription_id=new_rx.id, items=payload.items)
     await db.flush()
 
     await write_audit(
@@ -283,6 +341,66 @@ async def approve_substitute(
     return await _hydrate_prescription(db, rx)
 
 
+async def override_prescription_safety(
+    db: AsyncSession,
+    *,
+    prescription_id: uuid.UUID,
+    payload: SafetyOverrideRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> PrescriptionRead:
+    """Doctor overrides blocking safety warnings on a prescription with a documented reason."""
+    if actor.role != "doctor":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only doctors may override prescription safety alerts",
+        )
+
+    rx = (
+        await db.execute(
+            select(Prescription).where(
+                Prescription.id == prescription_id,
+                Prescription.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if rx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription not found")
+    if rx.status == "superseded":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot override safety alerts on a superseded prescription",
+        )
+
+    reason = payload.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Override reason must be at least 3 characters",
+        )
+
+    before = serialize_model(rx)
+    rx.safety_override_by = actor.id
+    rx.safety_override_at = utc_now()
+    rx.safety_override_reason = reason
+    await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="update",
+        entity_type="prescription_safety_override",
+        entity_id=rx.id,
+        before=before,
+        after=serialize_model(rx),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(rx)
+    return await _hydrate_prescription(db, rx)
+
+
 async def get_prescription_dto(db: AsyncSession, prescription_id: uuid.UUID) -> PrescriptionRead:
     """Cross-module service: return hydrated PrescriptionRead DTO."""
     rx = (
@@ -349,22 +467,33 @@ async def apply_dispense_updates(
     updates: dict[uuid.UUID, tuple[int, bool]],
 ) -> str:
     """Cross-module service updating dispensed quantities and prescription status."""
-    rx = await db.get(Prescription, prescription_id)
+    is_pg = db.bind is not None and db.bind.dialect.name == "postgresql"
+    rx_stmt = select(Prescription).where(
+        Prescription.id == prescription_id,
+        Prescription.is_deleted.is_(False),
+    )
+    if is_pg:
+        rx_stmt = rx_stmt.with_for_update()
+    rx = (await db.execute(rx_stmt)).scalar_one_or_none()
     if rx is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription not found")
 
-    items = (
-        await db.execute(
-            select(PrescriptionItem).where(
-                PrescriptionItem.prescription_id == rx.id,
-                PrescriptionItem.is_deleted.is_(False),
-            )
-        )
-    ).scalars().all()
+    items_stmt = select(PrescriptionItem).where(
+        PrescriptionItem.prescription_id == rx.id,
+        PrescriptionItem.is_deleted.is_(False),
+    )
+    if is_pg:
+        items_stmt = items_stmt.with_for_update()
+    items = (await db.execute(items_stmt)).scalars().all()
 
     for it in items:
         if it.id in updates:
             qty_added, outside = updates[it.id]
+            if it.quantity_dispensed + qty_added > it.quantity_prescribed:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Cannot dispense more than prescribed quantity",
+                )
             it.quantity_dispensed += qty_added
             if outside:
                 it.outside_purchase = True
@@ -399,3 +528,23 @@ async def list_patient_prescriptions_summary(
         dto = await _hydrate_prescription(db, rx)
         res.append(dto.model_dump(mode="json"))
     return res
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink prescriptions during temporary patient merge."""
+    rows = (
+        await db.execute(select(Prescription).where(Prescription.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in rows:
+        row.patient_id = target_patient_id
+        row.patient_code = target_patient_code
+        row.qr_payload = f"{row.prescription_code}|{target_patient_code}"
+
+    await db.flush()
+    return {"prescriptions": len(rows)}

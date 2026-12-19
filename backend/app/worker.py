@@ -36,5 +36,9 @@ celery_app.conf.update(
             "task": "icu.check_alarm_escalations",
             "schedule": 30.0,
         },
+        "check-stale-icu-monitors": {
+            "task": "icu.check_stale_monitors",
+            "schedule": 30.0,
+        },
     },
 )

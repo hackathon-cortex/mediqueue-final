@@ -47,9 +47,28 @@ async def ensure_icu_thresholds(db: AsyncSession) -> IcuThresholdConfig:
         )
     ).scalar_one_or_none()
     if cfg is None:
+        timing = {
+            "escalation_seconds": settings.ICU_ESCALATION_SECONDS,
+            "monitor_stale_seconds": settings.ICU_MONITOR_STALE_SECONDS,
+            "escalation_repeat_seconds": settings.ICU_ESCALATION_REPEAT_SECONDS,
+            "fallback_after_escalations": settings.ICU_FALLBACK_AFTER_ESCALATIONS,
+        }
+        try:
+            from app.modules.admin import service as admin_service
+
+            get_timing = getattr(admin_service, "get_icu_timing_config", None)
+            if get_timing is not None:
+                loaded = await get_timing(db)
+                if isinstance(loaded, dict):
+                    timing.update({k: int(v) for k, v in loaded.items() if v is not None})
+        except Exception:
+            pass
         cfg = IcuThresholdConfig(
             name="default_icu",
-            escalation_seconds=settings.ICU_ESCALATION_SECONDS,
+            escalation_seconds=timing["escalation_seconds"],
+            monitor_stale_seconds=timing["monitor_stale_seconds"],
+            escalation_repeat_seconds=timing["escalation_repeat_seconds"],
+            fallback_after_escalations=timing["fallback_after_escalations"],
             threshold_status="REQUIRES CLINICAL SIGN-OFF",
         )
         db.add(cfg)
@@ -72,6 +91,9 @@ async def update_icu_thresholds(
     cfg.rr_max = payload.rr_max
     cfg.temp_max = payload.temp_max
     cfg.escalation_seconds = payload.escalation_seconds
+    cfg.monitor_stale_seconds = payload.monitor_stale_seconds
+    cfg.escalation_repeat_seconds = payload.escalation_repeat_seconds
+    cfg.fallback_after_escalations = payload.fallback_after_escalations
     await db.flush()
     await write_audit(
         db,
@@ -89,7 +111,8 @@ async def update_icu_thresholds(
     return cfg
 
 
-async def _publish_alarms_snapshot(db: AsyncSession, extra: dict[str, Any] | None = None) -> None:
+async def get_active_alarms_snapshot(db: AsyncSession) -> dict[str, Any]:
+    """Return persisted active/escalated ICU alarms formatted for /ws/alarms initial snapshot."""
     active = (
         await db.execute(
             select(IcuAlarm)
@@ -101,10 +124,18 @@ async def _publish_alarms_snapshot(db: AsyncSession, extra: dict[str, Any] | Non
             .limit(50)
         )
     ).scalars().all()
-    payload: dict[str, Any] = {
-        "alarms": [IcuAlarmRead.model_validate(a).model_dump(mode="json") for a in active],
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+    return {
+        "event": "icu_alarm_stream",
+        "data": {
+            "alarms": [IcuAlarmRead.model_validate(a).model_dump(mode="json") for a in active],
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
     }
+
+
+async def _publish_alarms_snapshot(db: AsyncSession, extra: dict[str, Any] | None = None) -> None:
+    snapshot = await get_active_alarms_snapshot(db)
+    payload = dict(snapshot["data"])
     if extra:
         payload.update(extra)
     await event_bus.publish("icu_alarm_stream", payload, ws_channel="ws:alarms")
@@ -271,13 +302,109 @@ async def acknowledge_icu_alarm(
     return alarm
 
 
-async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) -> dict[str, int]:
-    """Advance unacknowledged ICU alarms: L0 -> L1 (on-call doctor) -> L2 (senior + CODE BLUE)."""
+async def check_stale_monitors(db: AsyncSession, *, now: datetime | None = None) -> list[IcuAlarm]:
+    """Detect occupied ICU/monitored beds with stale vital telemetry and raise monitor_offline alarms."""
     ref_now = _as_utc(now) if now else datetime.now(timezone.utc)
+    cfg = await ensure_icu_thresholds(db)
+    stale_seconds = max(1, int(cfg.monitor_stale_seconds))
+
+    occupied_beds = await list_beds(db, status_filter="occupied")
+    admissions = await list_admissions(db, status_filter="admitted")
+    adm_by_id = {a.id: a for a in admissions}
+
+    created: list[IcuAlarm] = []
+    for bed in occupied_beds:
+        if bed.bed_type not in ("icu", "hdu") and not bed.monitor_id:
+            continue
+        adm = adm_by_id.get(bed.current_admission_id) if bed.current_admission_id else None
+        if adm is None:
+            continue
+
+        latest_reading = (
+            await db.execute(
+                select(IcuReading)
+                .where(
+                    IcuReading.admission_id == adm.id,
+                    IcuReading.is_deleted.is_(False),
+                )
+                .order_by(IcuReading.recorded_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        last_seen = (
+            latest_reading.recorded_at
+            if latest_reading is not None
+            else (adm.checked_in_at or adm.created_at)
+        )
+        if last_seen is None:
+            continue
+        if (ref_now - _as_utc(last_seen)).total_seconds() <= stale_seconds:
+            continue
+
+        existing_offline = (
+            await db.execute(
+                select(IcuAlarm).where(
+                    IcuAlarm.bed_id == bed.id,
+                    IcuAlarm.admission_id == adm.id,
+                    IcuAlarm.alarm_type == "monitor_offline",
+                    IcuAlarm.status.in_(["active", "escalated_l1", "escalated_l2"]),
+                    IcuAlarm.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_offline is not None:
+            continue
+
+        monitor_label = bed.monitor_id or adm.monitor_id or bed.bed_code
+        alarm = IcuAlarm(
+            bed_id=bed.id,
+            bed_code=bed.bed_code,
+            patient_id=adm.patient_id,
+            patient_code=adm.patient_code,
+            visit_id=adm.visit_id,
+            admission_id=adm.id,
+            alarm_type="monitor_offline",
+            severity="critical",
+            trigger_reason=f"No data from monitor {monitor_label} for >{cfg.monitor_stale_seconds}s",
+            escalation_level=0,
+            status="active",
+            escalation_seconds=cfg.escalation_seconds,
+            triggered_at=ref_now,
+        )
+        db.add(alarm)
+        created.append(alarm)
+
+    if created:
+        await db.commit()
+        for alarm in created:
+            await db.refresh(alarm)
+        await _publish_alarms_snapshot(db, extra={"monitor_offline": True})
+        for alarm in created:
+            await event_bus.publish(
+                "icu_alarm_escalation",
+                {
+                    "bed_code": alarm.bed_code,
+                    "patient_code": alarm.patient_code,
+                    "level": "L0 Monitor Offline",
+                    "summary": alarm.trigger_reason,
+                    "alarm_id": str(alarm.id),
+                },
+            )
+
+    return created
+
+
+async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) -> dict[str, int]:
+    """Advance unacknowledged ICU alarms: L0 -> L1 -> L2, repeat notifications, and fallback SMS/call."""
+    ref_now = _as_utc(now) if now else datetime.now(timezone.utc)
+    cfg = await ensure_icu_thresholds(db)
+    repeat_interval = max(1, int(cfg.escalation_repeat_seconds))
+    fallback_threshold = max(1, int(cfg.fallback_after_escalations))
+
     pending = (
         await db.execute(
             select(IcuAlarm).where(
-                IcuAlarm.status.in_(["active", "escalated_l1"]),
+                IcuAlarm.status.in_(["active", "escalated_l1", "escalated_l2"]),
                 IcuAlarm.is_deleted.is_(False),
             )
         )
@@ -285,7 +412,9 @@ async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) 
 
     escalated_l1 = 0
     escalated_l2 = 0
+    changed = False
     events_to_emit: list[dict[str, Any]] = []
+    fallback_events: list[dict[str, Any]] = []
 
     for alarm in pending:
         interval = max(alarm.escalation_seconds, 1)
@@ -294,7 +423,9 @@ async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) 
             alarm.escalation_level = 1
             alarm.status = "escalated_l1"
             alarm.escalated_l1_at = ref_now
+            alarm.last_escalated_at = ref_now
             escalated_l1 += 1
+            changed = True
             events_to_emit.append(
                 {
                     "bed_code": alarm.bed_code,
@@ -311,7 +442,9 @@ async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) 
                 alarm.status = "escalated_l2"
                 alarm.emergency_code = alarm.emergency_code or "CODE BLUE"
                 alarm.escalated_l2_at = ref_now
+                alarm.last_escalated_at = ref_now
                 escalated_l2 += 1
+                changed = True
                 events_to_emit.append(
                     {
                         "bed_code": alarm.bed_code,
@@ -322,12 +455,50 @@ async def run_icu_escalations(db: AsyncSession, *, now: datetime | None = None) 
                         "alarm_id": str(alarm.id),
                     }
                 )
+        elif alarm.status == "escalated_l2":
+            last_esc = _as_utc(alarm.last_escalated_at or alarm.escalated_l2_at or trig)
+            if (ref_now - last_esc).total_seconds() >= repeat_interval:
+                alarm.escalation_repeat_count += 1
+                alarm.last_escalated_at = ref_now
+                changed = True
+                events_to_emit.append(
+                    {
+                        "bed_code": alarm.bed_code,
+                        "patient_code": alarm.patient_code,
+                        "level": f"L2 Repeat #{alarm.escalation_repeat_count}",
+                        "emergency_code": alarm.emergency_code or "CODE BLUE",
+                        "repeat_count": alarm.escalation_repeat_count,
+                        "summary": (
+                            f"REPEAT ESCALATION #{alarm.escalation_repeat_count}: "
+                            f"{alarm.bed_code} ({alarm.patient_code}) still unacknowledged!"
+                        ),
+                        "alarm_id": str(alarm.id),
+                    }
+                )
+                if alarm.escalation_repeat_count >= fallback_threshold and alarm.fallback_dispatched_at is None:
+                    alarm.fallback_dispatched_at = ref_now
+                    fallback_events.append(
+                        {
+                            "bed_code": alarm.bed_code,
+                            "patient_code": alarm.patient_code,
+                            "emergency_code": alarm.emergency_code or "CODE BLUE",
+                            "repeat_count": alarm.escalation_repeat_count,
+                            "fallback": True,
+                            "summary": (
+                                f"FALLBACK ALERT: {alarm.bed_code} ({alarm.patient_code}) "
+                                f"unacknowledged after {alarm.escalation_repeat_count} repeat escalations — {alarm.trigger_reason}"
+                            ),
+                            "alarm_id": str(alarm.id),
+                        }
+                    )
 
-    if escalated_l1 or escalated_l2:
+    if changed:
         await db.commit()
         await _publish_alarms_snapshot(db, extra={"escalated": True})
         for ev in events_to_emit:
             await event_bus.publish("icu_alarm_escalation", ev)
+        for fb in fallback_events:
+            await event_bus.publish("icu_alarm_fallback", fb)
 
     return {"escalated_l1": escalated_l1, "escalated_l2": escalated_l2}
 
@@ -339,6 +510,7 @@ async def broadcast_emergency_code(
     occ = await get_active_admission_by_bed(db, payload.bed_id)
     if occ is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Occupied bed not found")
+    cfg = await ensure_icu_thresholds(db)
     now = datetime.now(timezone.utc)
     alarm = IcuAlarm(
         bed_id=payload.bed_id,
@@ -347,14 +519,16 @@ async def broadcast_emergency_code(
         patient_code=str(occ["patient_code"]),
         visit_id=uuid.UUID(str(occ["visit_id"])),
         admission_id=uuid.UUID(str(occ["admission_id"])),
+        alarm_type="emergency_code",
         severity="code",
         trigger_reason=payload.notes,
         escalation_level=2,
         emergency_code=payload.code_name.upper(),
         status="escalated_l2",
-        escalation_seconds=settings.ICU_ESCALATION_SECONDS,
+        escalation_seconds=cfg.escalation_seconds,
         triggered_at=now,
         escalated_l2_at=now,
+        last_escalated_at=now,
     )
     db.add(alarm)
     await db.flush()
@@ -548,3 +722,47 @@ async def get_icu_round_list(db: AsyncSession) -> list[dict[str, Any]]:
             }
         )
     return rounds
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink ICU readings, alarms, nursing reports, and handovers during temporary patient merge."""
+    readings = (
+        await db.execute(select(IcuReading).where(IcuReading.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in readings:
+        row.patient_id = target_patient_id
+
+    alarms = (
+        await db.execute(select(IcuAlarm).where(IcuAlarm.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in alarms:
+        row.patient_id = target_patient_id
+        row.patient_code = target_patient_code
+
+    reports = (
+        await db.execute(
+            select(IcuNursingReport).where(IcuNursingReport.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in reports:
+        row.patient_id = target_patient_id
+
+    handovers = (
+        await db.execute(select(IcuHandover).where(IcuHandover.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in handovers:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {
+        "icu_readings": len(readings),
+        "icu_alarms": len(alarms),
+        "icu_nursing_reports": len(reports),
+        "icu_handovers": len(handovers),
+    }

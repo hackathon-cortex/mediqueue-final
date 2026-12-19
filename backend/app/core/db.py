@@ -2,7 +2,8 @@
 
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Boolean, DateTime, Uuid
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -10,10 +11,22 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.config import settings
 
+IST = ZoneInfo("Asia/Kolkata")
+
 
 def utc_now() -> datetime:
     """Return current UTC timezone-aware datetime."""
     return datetime.now(timezone.utc)
+
+
+def ist_now() -> datetime:
+    """Return current IST (Asia/Kolkata) timezone-aware datetime."""
+    return datetime.now(IST)
+
+
+def ist_today() -> date:
+    """Return current date in IST (Asia/Kolkata)."""
+    return datetime.now(IST).date()
 
 
 class Base(DeclarativeBase):

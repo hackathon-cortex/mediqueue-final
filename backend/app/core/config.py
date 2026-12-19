@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     WHATSAPP_PROVIDER: str = "mock"
     WHATSAPP_API_KEY: str = ""
+    SMS_PROVIDER: str = "mock"
+    CALL_PROVIDER: str = "mock"
     EMAIL_PROVIDER: str = "mock"
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
@@ -64,7 +66,11 @@ class Settings(BaseSettings):
     BIOMETRIC_DEVICE_API_KEY: str = "dev-biometric-key"
 
     SLOT_HOLD_MINUTES: int = 10
+    WS_HEARTBEAT_SECONDS: int = 20
     ICU_ESCALATION_SECONDS: int = 120
+    ICU_MONITOR_STALE_SECONDS: int = 180
+    ICU_ESCALATION_REPEAT_SECONDS: int = 120
+    ICU_FALLBACK_AFTER_ESCALATIONS: int = 2
     DEFAULT_CURRENCY: str = "INR"
 
     @property

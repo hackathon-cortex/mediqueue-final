@@ -1,7 +1,9 @@
-"""M3 Patients tests: registration with family suffix, search, update, history, self-only access."""
+"""M3 Patients tests: daily PAT-/REG- registration, shared phone search, update, history, self-only access."""
 
 import pytest
 from httpx import AsyncClient
+
+from app.core.db import ist_today
 
 
 @pytest.mark.asyncio
@@ -9,9 +11,10 @@ async def test_patient_registration_family_suffix_and_search(
     client: AsyncClient,
     auth_headers_for,
 ) -> None:
-    """Verify phone registration generates PAT- IDs, family suffixes, and supports search."""
+    """Verify phone registration generates daily PAT-/REG- IDs, shares phone without coupling, and supports search."""
     front_desk = await auth_headers_for("front_desk")
     housekeeping = await auth_headers_for("housekeeping")
+    yymmdd = ist_today().strftime("%y%m%d")
 
     denied_create = await client.post(
         "/api/v1/patients",
@@ -36,10 +39,12 @@ async def test_patient_registration_family_suffix_and_search(
     )
     assert p1_res.status_code == 201
     p1 = p1_res.json()
-    assert p1["patient_code"] == "PAT-000001"
+    assert p1["patient_code"] == f"PAT-{yymmdd}-0001"
+    assert p1["registration_number"] == f"REG-{yymmdd}-0001"
+    assert p1["registration_status"] == "active"
     assert p1["phone"] == "+919800000014"
-    assert p1["family_suffix"] == "01"
-    assert p1["family_code"] == "+919800000014-01"
+    assert p1["family_suffix"] is None
+    assert p1["family_code"] is None
 
     p2_res = await client.post(
         "/api/v1/patients",
@@ -53,9 +58,10 @@ async def test_patient_registration_family_suffix_and_search(
     )
     assert p2_res.status_code == 201
     p2 = p2_res.json()
-    assert p2["patient_code"] == "PAT-000002"
-    assert p2["family_suffix"] == "02"
-    assert p2["family_code"] == "+919800000014-02"
+    assert p2["patient_code"] == f"PAT-{yymmdd}-0002"
+    assert p2["registration_number"] == f"REG-{yymmdd}-0002"
+    assert p2["family_suffix"] is None
+    assert p2["family_code"] is None
 
     denied_search = await client.get("/api/v1/patients?phone=9800000014", headers=housekeeping)
     assert denied_search.status_code == 403
@@ -64,7 +70,7 @@ async def test_patient_registration_family_suffix_and_search(
     assert by_phone.status_code == 200
     assert len(by_phone.json()) == 2
 
-    by_id = await client.get("/api/v1/patients?patient_code=PAT-000002", headers=front_desk)
+    by_id = await client.get(f"/api/v1/patients?patient_code=PAT-{yymmdd}-0002", headers=front_desk)
     assert by_id.status_code == 200
     assert by_id.json()[0]["full_name"] == "Sunita Kumar"
 

@@ -29,6 +29,7 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("patients:read_own", "patients", "View own patient profile and history"),
     ("patients:write", "patients", "Register or update patient records"),
     ("patients:write_own", "patients", "Update own patient profile"),
+    ("patients:merge", "patients", "Merge temporary unknown patient records"),
     ("scheduling:read", "scheduling", "View doctor schedules and slots"),
     ("scheduling:write", "scheduling", "Manage doctor rosters, leaves, duty status"),
     ("appointments:read", "appointments", "View appointments and visits"),
@@ -94,6 +95,7 @@ ROLE_PERMISSIONS_MAP: dict[str, list[str]] = {
     "front_desk": [
         "patients:read",
         "patients:write",
+        "patients:merge",
         "scheduling:read",
         "appointments:read",
         "appointments:write",

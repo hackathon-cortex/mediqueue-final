@@ -14,9 +14,14 @@ from app.core.deps import (
 )
 from app.modules.patients import service
 from app.modules.patients.schemas import (
+    PatientAliasCreate,
     PatientCreate,
     PatientHistoryResponse,
+    PatientMergeRead,
+    PatientMergeRequest,
     PatientRead,
+    PatientRenewalRequest,
+    PatientTempCreateRequest,
     PatientUpdate,
 )
 
@@ -30,14 +35,48 @@ async def create_patient(
     current_user: CurrentUser = Depends(require_permission("patients:write")),
     db: AsyncSession = Depends(get_db),
 ) -> PatientRead:
-    """Register a patient with phone-based family suffix and PAT- ID."""
+    """Register a patient with daily PAT- ID and REG- certificate."""
     patient = await service.register_patient(
         db,
         payload=payload,
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return PatientRead.model_validate(patient)
+    return await service.to_patient_read(db, patient)
+
+
+@router.post("/temporary", response_model=PatientRead, status_code=status.HTTP_201_CREATED)
+async def create_temporary_patient(
+    payload: PatientTempCreateRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("patients:write")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientRead:
+    """Create a temporary unknown/emergency patient record (TMP-)."""
+    patient = await service.create_temporary_patient(
+        db,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return await service.to_patient_read(db, patient)
+
+
+@router.post("/merge", response_model=PatientMergeRead)
+async def merge_temporary_patient(
+    payload: PatientMergeRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("patients:merge")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientMergeRead:
+    """Merge a temporary emergency patient record into a canonical permanent patient."""
+    merge_rec = await service.merge_temporary_patient(
+        db,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return PatientMergeRead.model_validate(merge_rec)
 
 
 @router.get("", response_model=list[PatientRead])
@@ -49,7 +88,7 @@ async def search_patients(
     current_user: CurrentUser = Depends(require_any_permission("patients:read", "patients:read_own")),
     db: AsyncSession = Depends(get_db),
 ) -> list[PatientRead]:
-    """Search patients by phone, ID, or name (patients see only their own records)."""
+    """Search patients by phone, ID, REG-, name, or alias (patients see only their own records)."""
     rows = await service.search_patients(
         db,
         phone=phone,
@@ -58,7 +97,7 @@ async def search_patients(
         q=q,
         actor=current_user,
     )
-    return [PatientRead.model_validate(r) for r in rows]
+    return await service.to_patient_read_list(db, rows)
 
 
 @router.get("/{patient_id}", response_model=PatientRead)
@@ -75,7 +114,7 @@ async def get_patient(
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return PatientRead.model_validate(patient)
+    return await service.to_patient_read(db, patient)
 
 
 @router.get("/{patient_id}/history", response_model=PatientHistoryResponse)
@@ -102,7 +141,7 @@ async def update_patient(
     current_user: CurrentUser = Depends(require_any_permission("patients:write", "patients:write_own")),
     db: AsyncSession = Depends(get_db),
 ) -> PatientRead:
-    """Update patient profile, allergies, chronic conditions, and current medicines."""
+    """Update patient profile, phone, allergies, chronic conditions, and current medicines."""
     patient = await service.update_patient(
         db,
         patient_id=patient_id,
@@ -110,4 +149,42 @@ async def update_patient(
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return PatientRead.model_validate(patient)
+    return await service.to_patient_read(db, patient)
+
+
+@router.post("/{patient_id}/renew", response_model=PatientRead)
+async def renew_patient_registration(
+    patient_id: uuid.UUID,
+    payload: PatientRenewalRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("patients:write")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientRead:
+    """Renew an expired or expiring patient registration with reconfirmation of key fields."""
+    patient = await service.renew_patient_registration(
+        db,
+        patient_id=patient_id,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return await service.to_patient_read(db, patient)
+
+
+@router.post("/{patient_id}/aliases", response_model=PatientRead, status_code=status.HTTP_201_CREATED)
+async def add_patient_alias(
+    patient_id: uuid.UUID,
+    payload: PatientAliasCreate,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("patients:write")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientRead:
+    """Attach an alternate/legacy/merged code alias to a patient without moving medical history."""
+    await service.add_patient_alias(
+        db,
+        patient_id=patient_id,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return await service.get_patient_dto(db, patient_id)

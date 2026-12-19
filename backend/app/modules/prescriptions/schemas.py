@@ -35,6 +35,12 @@ class PrescriptionReviseRequest(BaseModel):
     items: list[PrescriptionItemCreate] = Field(min_length=1)
 
 
+class SafetyOverrideRequest(BaseModel):
+    """Doctor override for blocking prescription safety warnings."""
+
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class PrescriptionItemRead(BaseModel):
     """Prescription line item DTO."""
 
@@ -73,5 +79,9 @@ class PrescriptionRead(BaseModel):
     notes: str | None
     qr_payload: str
     safety_warnings: list[dict[str, Any]]
+    has_blocking_alert: bool = False
+    safety_override_by: uuid.UUID | None = None
+    safety_override_at: datetime | None = None
+    safety_override_reason: str | None = None
     created_at: datetime
     items: list[PrescriptionItemRead] = Field(default_factory=list)

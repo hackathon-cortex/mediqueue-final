@@ -225,6 +225,8 @@ class PaymentTransactionRead(BaseModel):
     gateway_order_id: str | None
     gateway_payment_id: str | None
     reference_number: str | None
+    late_payment_action: str | None = None
+    refund_flagged_at: datetime | None = None
     created_at: datetime
 
 

@@ -1,18 +1,19 @@
 "use client";
 
-import { FileDown, RefreshCw, Smartphone } from "lucide-react";
+import { FileDown, RefreshCw, Smartphone, UserCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { apiClient, getStoredTokens } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useAuth } from "@/lib/auth";
 import { useWebSocket } from "@/lib/ws";
 
+type PatientRead = components["schemas"]["PatientRead"];
 type StaffRead = components["schemas"]["StaffRead"];
 type SlotRead = components["schemas"]["SlotRead"];
 type VisitRead = components["schemas"]["VisitRead"];
@@ -23,14 +24,46 @@ type BillRead = components["schemas"]["BillRead"];
 type BillDetailResponse = components["schemas"]["BillDetailResponse"];
 type QueueTokenRead = components["schemas"]["QueueTokenRead"];
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+type PatientExtended = PatientRead & {
+  registration_number?: string | null;
+  registration_expires_at?: string | null;
+  registration_status?: string | null;
+  is_temporary?: boolean;
+};
+
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000"
+).replace(/\/api\/v1\/?$/, "");
+
+function getPortalRegStatus(
+  patient: PatientExtended
+): "active" | "expired" | "temporary" {
+  if (patient.registration_status === "expired") return "expired";
+  if (
+    patient.is_temporary ||
+    patient.registration_status === "temporary" ||
+    patient.patient_code.startsWith("TMP-")
+  ) {
+    return "temporary";
+  }
+  return "active";
+}
+
+function portalRegTone(status: "active" | "expired" | "temporary"): StatusTone {
+  if (status === "expired") return "danger";
+  if (status === "temporary") return "warning";
+  return "success";
+}
 
 export function PatientPortal() {
   const t = useTranslations("portal");
   const tMod = useTranslations("modules.portal");
   const tCommon = useTranslations("common");
+  const tStatus = useTranslations("status");
   const { user } = useAuth();
   const { pushToast } = useToast();
+
+  const [patientProfile, setPatientProfile] = useState<PatientExtended | null>(null);
 
   const [doctors, setDoctors] = useState<StaffRead[]>([]);
   const [doctorId, setDoctorId] = useState("");
@@ -60,14 +93,22 @@ export function PatientPortal() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [dRes, vRes, lRes, rRes, rxRes, bRes] = await Promise.all([
+    const [dRes, vRes, lRes, rRes, rxRes, bRes, ptRes] = await Promise.all([
       apiClient.GET("/api/v1/doctors"),
       apiClient.GET("/api/v1/visits"),
       apiClient.GET("/api/v1/lab/orders"),
       apiClient.GET("/api/v1/radiology/orders"),
       apiClient.GET("/api/v1/prescriptions"),
-      apiClient.GET("/api/v1/bills")
+      apiClient.GET("/api/v1/bills"),
+      user?.patient_id
+        ? apiClient.GET("/api/v1/patients/{patient_id}", {
+            params: { path: { patient_id: user.patient_id } }
+          })
+        : Promise.resolve({ data: undefined })
     ]);
+    if (ptRes.data) {
+      setPatientProfile(ptRes.data as PatientExtended);
+    }
     const docList = dRes.data ?? [];
     setDoctors(docList);
     const activeDocId = doctorId || vRes.data?.[0]?.doctor_id || docList[0]?.id || "";
@@ -98,7 +139,7 @@ export function PatientPortal() {
     }
     setBillDetails(detailMap);
     setLoading(false);
-  }, [doctorId]);
+  }, [doctorId, user?.patient_id]);
 
   useEffect(() => {
     void loadAll();
@@ -235,6 +276,61 @@ export function PatientPortal() {
           </div>
         }
       />
+
+      {patientProfile && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          {(() => {
+            const regStatus = getPortalRegStatus(patientProfile);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">{t("identityTitle")}</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {patientProfile.full_name}{" "}
+                      <span className="font-normal text-slate-500">
+                        · {patientProfile.phone}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <div>
+                    <span className="block text-slate-500">{t("patientCode")}</span>
+                    <span className="font-mono font-bold text-teal-800">
+                      {patientProfile.patient_code}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">{t("registrationNumber")}</span>
+                    <span className="font-mono font-semibold text-slate-800">
+                      {patientProfile.registration_number ?? "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">{t("registrationExpires")}</span>
+                    <span className="font-medium text-slate-800">
+                      {patientProfile.registration_expires_at
+                        ? new Date(patientProfile.registration_expires_at).toLocaleDateString()
+                        : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">{t("registrationStatus")}</span>
+                    <StatusBadge
+                      label={tStatus(regStatus)}
+                      tone={portalRegTone(regStatus)}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form

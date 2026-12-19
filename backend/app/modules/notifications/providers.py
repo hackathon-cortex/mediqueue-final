@@ -111,6 +111,68 @@ class SmtpEmailProvider(EmailProvider):
             return DeliveryResult(success=False, error_message=str(exc)[:400])
 
 
+class SmsProvider(ABC):
+    """Abstract SMS delivery interface."""
+
+    @abstractmethod
+    async def send_sms(
+        self,
+        *,
+        phone: str,
+        body_text: str,
+        simulate_failure: bool = False,
+    ) -> DeliveryResult:
+        """Send an SMS notification."""
+
+
+class MockSmsProvider(SmsProvider):
+    """Mock SMS provider logging dispatches in development/test."""
+
+    async def send_sms(
+        self,
+        *,
+        phone: str,
+        body_text: str,
+        simulate_failure: bool = False,
+    ) -> DeliveryResult:
+        if simulate_failure:
+            return DeliveryResult(success=False, error_message="Mock SMS transient failure")
+        msg_id = f"sms_mock_{uuid.uuid4().hex[:12]}"
+        logger.info("[MOCK SMS] to=%s id=%s body=%s", phone, msg_id, body_text)
+        return DeliveryResult(success=True, provider_message_id=msg_id)
+
+
+class VoiceCallProvider(ABC):
+    """Abstract automated voice alert call interface."""
+
+    @abstractmethod
+    async def place_call(
+        self,
+        *,
+        phone: str,
+        message_text: str,
+        simulate_failure: bool = False,
+    ) -> DeliveryResult:
+        """Place an automated voice alert call."""
+
+
+class MockVoiceCallProvider(VoiceCallProvider):
+    """Mock voice call provider logging automated alert calls in development/test."""
+
+    async def place_call(
+        self,
+        *,
+        phone: str,
+        message_text: str,
+        simulate_failure: bool = False,
+    ) -> DeliveryResult:
+        if simulate_failure:
+            return DeliveryResult(success=False, error_message="Mock Voice Call transient failure")
+        call_id = f"call_mock_{uuid.uuid4().hex[:12]}"
+        logger.info("[MOCK VOICE CALL] to=%s id=%s message=%s", phone, call_id, message_text)
+        return DeliveryResult(success=True, provider_message_id=call_id)
+
+
 def get_whatsapp_provider() -> WhatsAppProvider:
     """Return configured WhatsApp provider."""
     return MockWhatsAppProvider()
@@ -119,3 +181,13 @@ def get_whatsapp_provider() -> WhatsAppProvider:
 def get_email_provider() -> EmailProvider:
     """Return configured Email provider."""
     return SmtpEmailProvider()
+
+
+def get_sms_provider() -> SmsProvider:
+    """Return configured SMS provider."""
+    return MockSmsProvider()
+
+
+def get_voice_call_provider() -> VoiceCallProvider:
+    """Return configured Voice Call provider."""
+    return MockVoiceCallProvider()

@@ -21,7 +21,10 @@ from app.modules.appointments.schemas import (
     AppointmentRead,
     CheckInResponse,
     QueueListResponse,
+    QueueReturnRequest,
     QueueTokenRead,
+    ReferralCreateRequest,
+    ReferralResponse,
     VisitRead,
 )
 
@@ -119,11 +122,19 @@ async def check_in_visit(
 async def get_queue(
     doctor: uuid.UUID = Query(...),
     queue_date: date | None = Query(default=None, alias="date"),
-    _current_user: CurrentUser = Depends(require_permission("queue:read")),
+    current_user: CurrentUser = Depends(require_permission("queue:read")),
     db: AsyncSession = Depends(get_db),
 ) -> QueueListResponse:
-    """Return live priority-ordered queue for a doctor."""
-    return await service.get_doctor_queue(db, doctor_id=doctor, queue_date=queue_date)
+    """Return live priority-ordered queue for a doctor (scoped to own tokens for patients)."""
+    queue = await service.get_doctor_queue(db, doctor_id=doctor, queue_date=queue_date)
+    if current_user.role == "patient":
+        if current_user.patient_id is None:
+            queue.items = []
+        else:
+            queue.items = [
+                item for item in queue.items if item.patient_id == current_user.patient_id
+            ]
+    return queue
 
 
 @router.post("/doctors/{doctor_id}/next-patient", response_model=QueueTokenRead)
@@ -139,6 +150,48 @@ async def call_next_patient(
         db,
         doctor_id=doctor_id,
         queue_date=queue_date,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.post("/queue/{token_id}/return", response_model=QueueTokenRead)
+async def return_wrong_assignment(
+    token_id: uuid.UUID,
+    payload: QueueReturnRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(
+        require_any_permission("consultations:write", "clinical:write")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> QueueTokenRead:
+    """Return a wrongly assigned patient token to reassignment or another doctor."""
+    return await service.return_wrong_assignment(
+        db,
+        token_id=token_id,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.post(
+    "/visits/{visit_id}/refer",
+    response_model=ReferralResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def refer_patient(
+    visit_id: uuid.UUID,
+    payload: ReferralCreateRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("clinical:write")),
+    db: AsyncSession = Depends(get_db),
+) -> ReferralResponse:
+    """Refer an active visit to another doctor/department without creating a duplicate visit."""
+    return await service.refer_patient(
+        db,
+        visit_id=visit_id,
+        payload=payload,
         actor=current_user,
         ip_address=get_client_ip(request),
     )

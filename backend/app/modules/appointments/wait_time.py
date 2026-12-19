@@ -18,6 +18,20 @@ class WaitTimeEstimator(ABC):
     ) -> int:
         """Return estimated wait time in minutes for a queue position (0-based ahead count)."""
 
+    async def estimate_minutes(
+        self,
+        *,
+        position_in_queue: int,
+        avg_consult_minutes: int = 12,
+        doctor_pace_factor: float = 1.0,
+    ) -> int:
+        """Alias for estimate_wait_minutes."""
+        return await self.estimate_wait_minutes(
+            position_in_queue=position_in_queue,
+            avg_consult_minutes=avg_consult_minutes,
+            doctor_pace_factor=doctor_pace_factor,
+        )
+
 
 class RuleBasedWaitTimeEstimator(WaitTimeEstimator):
     """Deterministic rule-based wait-time estimator."""
@@ -37,3 +51,4 @@ class RuleBasedWaitTimeEstimator(WaitTimeEstimator):
 
 
 default_wait_time_estimator = RuleBasedWaitTimeEstimator()
+default_wait_estimator = default_wait_time_estimator

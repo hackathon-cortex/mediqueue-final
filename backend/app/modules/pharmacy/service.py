@@ -14,6 +14,7 @@ from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.modules.appointments.service import get_visit_dto
 from app.modules.billing.service import add_charge
+from app.modules.patients.service import get_patient_dto
 from app.modules.pharmacy.models import (
     DrugInteraction,
     MedicineMaster,
@@ -64,12 +65,27 @@ async def ensure_default_interactions(db: AsyncSession) -> None:
     await db.flush()
 
 
+def has_blocking_safety_warnings(warnings: list[dict[str, Any]]) -> bool:
+    """Return True if any warning represents a blocking clinical safety alert."""
+    for warning in warnings:
+        sev = str(warning.get("severity", "")).strip().lower()
+        wtype = str(warning.get("type", "")).strip().lower()
+        if sev in ("critical", "severe", "high"):
+            return True
+        if wtype in ("allergy", "dose"):
+            return True
+        if wtype == "interaction" and sev == "severe":
+            return True
+    return False
+
+
 async def run_safety_checks(
     db: AsyncSession,
     *,
     patient_allergies: list[dict[str, Any]],
     current_medicines: list[dict[str, Any]],
     items: list[dict[str, Any]],
+    extra_existing_meds: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Run allergy, drug-drug interaction, duplicate, and max daily dose safety checks."""
     await ensure_default_interactions(db)
@@ -85,6 +101,12 @@ async def run_safety_checks(
         for m in current_medicines
         if m.get("name")
     }
+    if extra_existing_meds:
+        existing_meds |= {
+            str(name).strip().lower()
+            for name in extra_existing_meds
+            if str(name).strip()
+        }
 
     med_rows = (
         await db.execute(select(MedicineMaster).where(MedicineMaster.is_deleted.is_(False)))
@@ -412,49 +434,61 @@ async def _deduct_fefo(
     for batch in batches:
         if remaining <= 0:
             break
-        take = min(remaining, batch.quantity_available)
-        if take <= 0:
-            continue
+        available = batch.quantity_available
+        for _attempt in range(5):
+            if remaining <= 0 or available <= 0:
+                break
+            take = min(remaining, available)
 
-        # Atomic conditional decrement ensures stock never becomes negative under concurrency
-        upd = (
-            update(StockBatch)
-            .where(
-                and_(
-                    StockBatch.id == batch.id,
-                    StockBatch.quantity_available >= take,
+            # Atomic conditional decrement ensures stock never becomes negative under concurrency
+            upd = (
+                update(StockBatch)
+                .where(
+                    and_(
+                        StockBatch.id == batch.id,
+                        StockBatch.quantity_available >= take,
+                    )
                 )
+                .values(quantity_available=StockBatch.quantity_available - take)
+                .execution_options(synchronize_session=False)
             )
-            .values(quantity_available=StockBatch.quantity_available - take)
-            .execution_options(synchronize_session=False)
-        )
-        res = await db.execute(upd)
-        if res.rowcount != 1:
-            continue
+            res = await db.execute(upd)
+            if res.rowcount == 1:
+                db.expire(batch, ["quantity_available"])
+                remaining -= take
+                db.add(
+                    StockMovement(
+                        medicine_id=medicine_id,
+                        batch_id=batch.id,
+                        movement_type=movement_type,
+                        quantity_delta=-take,
+                        prescription_id=prescription_id,
+                        visit_id=visit_id,
+                        patient_id=patient_id,
+                        performed_by=actor_id,
+                    )
+                )
+                deducted_records.append(
+                    {
+                        "medicine_id": str(medicine_id),
+                        "batch_id": str(batch.id),
+                        "batch_number": batch.batch_number,
+                        "expiry_date": batch.expiry_date.isoformat(),
+                        "quantity": take,
+                    }
+                )
+                break
 
-        db.expire(batch, ["quantity_available"])
-        remaining -= take
-        db.add(
-            StockMovement(
-                medicine_id=medicine_id,
-                batch_id=batch.id,
-                movement_type=movement_type,
-                quantity_delta=-take,
-                prescription_id=prescription_id,
-                visit_id=visit_id,
-                patient_id=patient_id,
-                performed_by=actor_id,
-            )
-        )
-        deducted_records.append(
-            {
-                "medicine_id": str(medicine_id),
-                "batch_id": str(batch.id),
-                "batch_number": batch.batch_number,
-                "expiry_date": batch.expiry_date.isoformat(),
-                "quantity": take,
-            }
-        )
+            # Contention: re-query remaining quantity_available rather than skipping if stock remains
+            refreshed = (
+                await db.execute(
+                    select(StockBatch.quantity_available).where(
+                        StockBatch.id == batch.id,
+                        StockBatch.is_deleted.is_(False),
+                    )
+                )
+            ).scalar_one_or_none()
+            available = refreshed if refreshed is not None else 0
 
     dispensed_total = requested_qty - remaining
     if not allow_partial and dispensed_total < requested_qty:
@@ -510,6 +544,21 @@ async def dispense_prescription(
 ) -> DispenseResult:
     """Dispense prescription lines FEFO inside one transaction and post charges to Bill."""
     rx = await get_prescription_dto(db, prescription_id)
+    is_dispensing_any = any(
+        not line.propose_substitute and not line.mark_outside_purchase
+        for line in payload.lines
+    )
+    has_blocking = rx.has_blocking_alert or has_blocking_safety_warnings(rx.safety_warnings)
+    has_valid_override = (
+        rx.safety_override_by is not None
+        and bool((rx.safety_override_reason or "").strip())
+    )
+    if is_dispensing_any and has_blocking and not has_valid_override:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Dispensing blocked: severe allergy, interaction, or dose alert requires doctor override with reason",
+        )
+
     item_map = {it.id: it for it in rx.items}
 
     all_batches: list[dict[str, Any]] = []
@@ -639,25 +688,47 @@ async def adjust_stock(
     ip_address: str,
 ) -> StockBatch:
     """Handle pharmacy return (+qty) or write-off (-qty) with mandatory reason."""
-    batch = (
-        await db.execute(
-            select(StockBatch).where(
-                StockBatch.id == payload.batch_id,
-                StockBatch.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    stmt = select(StockBatch).where(
+        StockBatch.id == payload.batch_id,
+        StockBatch.is_deleted.is_(False),
+    )
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    batch = (await db.execute(stmt)).scalar_one_or_none()
     if batch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Batch not found")
 
     before = serialize_model(batch)
     delta = payload.quantity if movement_type == "return" else -payload.quantity
-    if batch.quantity_available + delta < 0:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Write-off quantity exceeds available batch stock",
+    if delta < 0:
+        needed = abs(delta)
+        upd = (
+            update(StockBatch)
+            .where(
+                and_(
+                    StockBatch.id == batch.id,
+                    StockBatch.quantity_available >= needed,
+                )
+            )
+            .values(quantity_available=StockBatch.quantity_available - needed)
+            .execution_options(synchronize_session=False)
         )
-    batch.quantity_available += delta
+        res = await db.execute(upd)
+        if res.rowcount != 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Write-off quantity exceeds available batch stock",
+            )
+    else:
+        upd = (
+            update(StockBatch)
+            .where(StockBatch.id == batch.id)
+            .values(quantity_available=StockBatch.quantity_available + delta)
+            .execution_options(synchronize_session=False)
+        )
+        await db.execute(upd)
+
+    await db.refresh(batch)
     db.add(
         StockMovement(
             medicine_id=batch.medicine_id,
@@ -795,10 +866,51 @@ async def log_ward_dose(
     ).scalar_one_or_none()
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ward order not found")
+    if order.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ward medication order is not active",
+        )
 
     med = await db.get(MedicineMaster, order.medicine_id)
     if med is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine not found")
+
+    patient = await get_patient_dto(db, order.patient_id)
+    scanned_pat = payload.scanned_patient_code.strip().upper()
+    valid_patient_codes = {patient.patient_code.strip().upper()} | {
+        alias.strip().upper() for alias in patient.aliases if alias
+    }
+    if scanned_pat not in valid_patient_codes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Patient scan verification failed",
+        )
+
+    today = datetime.now(timezone.utc).date()
+    active_batch_numbers = {
+        bn.strip().upper()
+        for bn in (
+            await db.execute(
+                select(StockBatch.batch_number).where(
+                    StockBatch.medicine_id == med.id,
+                    StockBatch.is_deleted.is_(False),
+                    StockBatch.quantity_available > 0,
+                    StockBatch.expiry_date >= today,
+                )
+            )
+        )
+        .scalars()
+        .all()
+        if bn
+    }
+    scanned_med = payload.scanned_medicine_code.strip().upper()
+    valid_med_codes = {med.code.strip().upper()} | active_batch_numbers
+    if scanned_med not in valid_med_codes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Medicine scan verification failed",
+        )
 
     await _deduct_fefo(
         db,
@@ -837,6 +949,9 @@ async def log_ward_dose(
         administered_by=actor.id,
         administered_at=datetime.now(timezone.utc),
         notes=payload.notes,
+        scanned_patient_code=scanned_pat,
+        scanned_medicine_code=scanned_med,
+        scan_verified=True,
     )
     db.add(dose_log)
     await db.flush()

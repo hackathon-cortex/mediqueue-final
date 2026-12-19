@@ -654,3 +654,28 @@ async def list_patient_lab_reports_summary(
         dto = await _hydrate_order(db, o)
         out.append(dto.model_dump(mode="json"))
     return out
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink lab orders and lab results during temporary patient merge."""
+    orders = (
+        await db.execute(select(LabOrder).where(LabOrder.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in orders:
+        row.patient_id = target_patient_id
+        row.patient_code = target_patient_code
+
+    results = (
+        await db.execute(select(LabResult).where(LabResult.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in results:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {"lab_orders": len(orders), "lab_results": len(results)}

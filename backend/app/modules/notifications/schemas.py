@@ -33,7 +33,7 @@ class NotificationTemplateUpsert(BaseModel):
     """Create or update a notification template."""
 
     event_key: str = Field(min_length=2, max_length=80)
-    channel: str = Field(pattern="^(in_app|email|whatsapp)$")
+    channel: str = Field(pattern="^(in_app|email|whatsapp|sms|call)$")
     language: str = Field(default="en", pattern="^(en|hi|gu)$")
     subject: str | None = Field(default=None, max_length=200)
     body_template: str = Field(min_length=2, max_length=1000)

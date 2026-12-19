@@ -9,12 +9,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
+from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.modules.admin.models import HospitalSetting, PatientFeedback, ScheduledReport
 from app.modules.admin.schemas import (
     FeedbackCreate,
     FeedbackResolveRequest,
+    IcuTimingConfig,
+    OperationalLimitsRead,
+    OperationalLimitsUpdate,
+    QueueAgingConfig,
     ScheduledReportCreate,
     SettingUpsertRequest,
 )
@@ -287,33 +292,40 @@ async def get_analytics_dashboard(
     }
 
 
-async def upsert_setting(
-    db: AsyncSession, *, payload: SettingUpsertRequest, actor: CurrentUser, ip_address: str
+async def _upsert_setting_row(
+    db: AsyncSession,
+    *,
+    key: str,
+    category: str,
+    value_json: dict[str, Any],
+    threshold_status: str,
+    actor: CurrentUser,
+    ip_address: str,
 ) -> HospitalSetting:
-    """Create or update hospital configuration setting (thresholds marked REQUIRES CLINICAL SIGN-OFF)."""
-    key = payload.key.strip().lower()
+    """Create or update a HospitalSetting row and write an audit log entry without committing."""
+    normalized_key = key.strip().lower()
     row = (
         await db.execute(
             select(HospitalSetting).where(
-                HospitalSetting.key == key, HospitalSetting.is_deleted.is_(False)
+                HospitalSetting.key == normalized_key, HospitalSetting.is_deleted.is_(False)
             )
         )
     ).scalar_one_or_none()
     before = serialize_model(row) if row else None
     if row is None:
         row = HospitalSetting(
-            key=key,
-            category=payload.category,
-            value_json=payload.value_json,
-            threshold_status=payload.threshold_status,
+            key=normalized_key,
+            category=category,
+            value_json=value_json,
+            threshold_status=threshold_status,
             updated_by=actor.id,
         )
         db.add(row)
         await db.flush()
     else:
-        row.category = payload.category
-        row.value_json = payload.value_json
-        row.threshold_status = payload.threshold_status
+        row.category = category
+        row.value_json = value_json
+        row.threshold_status = threshold_status
         row.updated_by = actor.id
         await db.flush()
 
@@ -326,6 +338,22 @@ async def upsert_setting(
         entity_id=row.id,
         before=before,
         after=serialize_model(row),
+        ip_address=ip_address,
+    )
+    return row
+
+
+async def upsert_setting(
+    db: AsyncSession, *, payload: SettingUpsertRequest, actor: CurrentUser, ip_address: str
+) -> HospitalSetting:
+    """Create or update hospital configuration setting (thresholds marked REQUIRES CLINICAL SIGN-OFF)."""
+    row = await _upsert_setting_row(
+        db,
+        key=payload.key,
+        category=payload.category,
+        value_json=payload.value_json,
+        threshold_status=payload.threshold_status,
+        actor=actor,
         ip_address=ip_address,
     )
     await db.commit()
@@ -346,6 +374,226 @@ async def list_settings(db: AsyncSession) -> list[HospitalSetting]:
         .scalars()
         .all()
     )
+
+
+async def get_setting_value(
+    db: AsyncSession, key: str, default: dict[str, Any]
+) -> dict[str, Any]:
+    """Fetch active HospitalSetting value_json by normalized key, or return default."""
+    normalized_key = key.strip().lower()
+    row = (
+        await db.execute(
+            select(HospitalSetting).where(
+                HospitalSetting.key == normalized_key,
+                HospitalSetting.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return default
+    return row.value_json
+
+
+async def get_registration_validity_months(db: AsyncSession) -> int:
+    """Return configured patient registration validity period in months (minimum 1)."""
+    val = await get_setting_value(db, "registration_validity_months", {"months": 6})
+    months = val.get("months", 6)
+    if months is None:
+        months = 6
+    return max(1, int(months))
+
+
+async def get_slot_hold_minutes(db: AsyncSession) -> int:
+    """Return configured appointment slot hold duration in minutes (minimum 1)."""
+    val = await get_setting_value(
+        db, "slot_hold_minutes", {"minutes": settings.SLOT_HOLD_MINUTES}
+    )
+    minutes = val.get("minutes", settings.SLOT_HOLD_MINUTES)
+    if minutes is None:
+        minutes = settings.SLOT_HOLD_MINUTES
+    return max(1, int(minutes))
+
+
+async def get_queue_aging_config(db: AsyncSession) -> dict[str, int]:
+    """Return configured OPD queue aging and consultation timing parameters."""
+    defaults = {
+        "aging_step_minutes": 20,
+        "max_boost": 2,
+        "avg_consult_minutes": 12,
+    }
+    val = await get_setting_value(db, "queue_aging_config", defaults)
+    return {
+        "aging_step_minutes": max(
+            1,
+            int(
+                val["aging_step_minutes"]
+                if val.get("aging_step_minutes") is not None
+                else defaults["aging_step_minutes"]
+            ),
+        ),
+        "max_boost": max(
+            0,
+            int(val["max_boost"] if val.get("max_boost") is not None else defaults["max_boost"]),
+        ),
+        "avg_consult_minutes": max(
+            1,
+            int(
+                val["avg_consult_minutes"]
+                if val.get("avg_consult_minutes") is not None
+                else defaults["avg_consult_minutes"]
+            ),
+        ),
+    }
+
+
+async def get_icu_timing_config(db: AsyncSession) -> dict[str, int]:
+    """Return configured ICU alarm escalation and stale-monitor timing parameters."""
+    defaults = {
+        "escalation_seconds": settings.ICU_ESCALATION_SECONDS,
+        "escalation_repeat_seconds": 120,
+        "monitor_stale_seconds": 180,
+        "fallback_after_escalations": 2,
+    }
+    val = await get_setting_value(db, "icu_timing_config", defaults)
+    return {
+        "escalation_seconds": max(
+            1,
+            int(
+                val["escalation_seconds"]
+                if val.get("escalation_seconds") is not None
+                else defaults["escalation_seconds"]
+            ),
+        ),
+        "escalation_repeat_seconds": max(
+            1,
+            int(
+                val["escalation_repeat_seconds"]
+                if val.get("escalation_repeat_seconds") is not None
+                else defaults["escalation_repeat_seconds"]
+            ),
+        ),
+        "monitor_stale_seconds": max(
+            1,
+            int(
+                val["monitor_stale_seconds"]
+                if val.get("monitor_stale_seconds") is not None
+                else defaults["monitor_stale_seconds"]
+            ),
+        ),
+        "fallback_after_escalations": max(
+            1,
+            int(
+                val["fallback_after_escalations"]
+                if val.get("fallback_after_escalations") is not None
+                else defaults["fallback_after_escalations"]
+            ),
+        ),
+    }
+
+
+async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
+    """Return consolidated hospital operational and clinical-timing configuration."""
+    reg_months = await get_registration_validity_months(db)
+    slot_hold = await get_slot_hold_minutes(db)
+    queue_aging = await get_queue_aging_config(db)
+    icu_timing = await get_icu_timing_config(db)
+
+    clinical_rows = (
+        await db.execute(
+            select(HospitalSetting).where(
+                HospitalSetting.key.in_(["queue_aging_config", "icu_timing_config"]),
+                HospitalSetting.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    status_by_key = {row.key: row.threshold_status for row in clinical_rows}
+
+    return OperationalLimitsRead(
+        registration_validity_months=reg_months,
+        slot_hold_minutes=slot_hold,
+        queue_aging_config=QueueAgingConfig(**queue_aging),
+        icu_timing_config=IcuTimingConfig(**icu_timing),
+        queue_aging_threshold_status=status_by_key.get(
+            "queue_aging_config", "REQUIRES CLINICAL SIGN-OFF"
+        ),
+        icu_timing_threshold_status=status_by_key.get(
+            "icu_timing_config", "REQUIRES CLINICAL SIGN-OFF"
+        ),
+    )
+
+
+async def update_operational_limits(
+    db: AsyncSession,
+    *,
+    payload: OperationalLimitsUpdate,
+    actor: CurrentUser,
+    ip_address: str,
+) -> OperationalLimitsRead:
+    """Update operational and clinical-timing settings in HospitalSetting with audit entries."""
+    if payload.threshold_status is not None and payload.threshold_status.strip():
+        clinical_threshold_status = payload.threshold_status.strip()
+    elif payload.clinical_signed_off:
+        clinical_threshold_status = "CLINICALLY SIGNED OFF"
+    else:
+        clinical_threshold_status = "REQUIRES CLINICAL SIGN-OFF"
+
+    updated = False
+    if payload.registration_validity_months is not None:
+        await _upsert_setting_row(
+            db,
+            key="registration_validity_months",
+            category="operational",
+            value_json={"months": payload.registration_validity_months},
+            threshold_status="ACTIVE",
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if payload.slot_hold_minutes is not None:
+        await _upsert_setting_row(
+            db,
+            key="slot_hold_minutes",
+            category="operational",
+            value_json={"minutes": payload.slot_hold_minutes},
+            threshold_status="ACTIVE",
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if payload.queue_aging_config is not None:
+        current_queue = await get_queue_aging_config(db)
+        merged_queue = current_queue | payload.queue_aging_config.model_dump(exclude_unset=True)
+        await _upsert_setting_row(
+            db,
+            key="queue_aging_config",
+            category="clinical",
+            value_json=merged_queue,
+            threshold_status=clinical_threshold_status,
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if payload.icu_timing_config is not None:
+        current_icu = await get_icu_timing_config(db)
+        merged_icu = current_icu | payload.icu_timing_config.model_dump(exclude_unset=True)
+        await _upsert_setting_row(
+            db,
+            key="icu_timing_config",
+            category="clinical",
+            value_json=merged_icu,
+            threshold_status=clinical_threshold_status,
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if updated:
+        await db.commit()
+
+    return await get_operational_limits(db)
 
 
 async def create_scheduled_report(

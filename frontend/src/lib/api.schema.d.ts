@@ -353,15 +353,55 @@ export interface paths {
         };
         /**
          * Search Patients
-         * @description Search patients by phone, ID, or name (patients see only their own records).
+         * @description Search patients by phone, ID, REG-, name, or alias (patients see only their own records).
          */
         get: operations["search_patients_api_v1_patients_get"];
         put?: never;
         /**
          * Create Patient
-         * @description Register a patient with phone-based family suffix and PAT- ID.
+         * @description Register a patient with daily PAT- ID and REG- certificate.
          */
         post: operations["create_patient_api_v1_patients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/temporary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Temporary Patient
+         * @description Create a temporary unknown/emergency patient record (TMP-).
+         */
+        post: operations["create_temporary_patient_api_v1_patients_temporary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Temporary Patient
+         * @description Merge a temporary emergency patient record into a canonical permanent patient.
+         */
+        post: operations["merge_temporary_patient_api_v1_patients_merge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -387,7 +427,7 @@ export interface paths {
         head?: never;
         /**
          * Update Patient
-         * @description Update patient profile, allergies, chronic conditions, and current medicines.
+         * @description Update patient profile, phone, allergies, chronic conditions, and current medicines.
          */
         patch: operations["update_patient_api_v1_patients__patient_id__patch"];
         trace?: never;
@@ -406,6 +446,46 @@ export interface paths {
         get: operations["get_patient_history_api_v1_patients__patient_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew Patient Registration
+         * @description Renew an expired or expiring patient registration with reconfirmation of key fields.
+         */
+        post: operations["renew_patient_registration_api_v1_patients__patient_id__renew_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Patient Alias
+         * @description Attach an alternate/legacy/merged code alias to a patient without moving medical history.
+         */
+        post: operations["add_patient_alias_api_v1_patients__patient_id__aliases_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -661,7 +741,7 @@ export interface paths {
         };
         /**
          * Get Queue
-         * @description Return live priority-ordered queue for a doctor.
+         * @description Return live priority-ordered queue for a doctor (scoped to own tokens for patients).
          */
         get: operations["get_queue_api_v1_queue_get"];
         put?: never;
@@ -686,6 +766,46 @@ export interface paths {
          * @description Call the highest-priority waiting patient for the doctor.
          */
         post: operations["call_next_patient_api_v1_doctors__doctor_id__next_patient_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queue/{token_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return Wrong Assignment
+         * @description Return a wrongly assigned patient token to reassignment or another doctor.
+         */
+        post: operations["return_wrong_assignment_api_v1_queue__token_id__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visit_id}/refer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refer Patient
+         * @description Refer an active visit to another doctor/department without creating a duplicate visit.
+         */
+        post: operations["refer_patient_api_v1_visits__visit_id__refer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1382,6 +1502,26 @@ export interface paths {
          * @description Doctor approves a pharmacist-proposed medicine substitute.
          */
         post: operations["approve_substitute_api_v1_prescriptions__prescription_id__items__item_id__approve_substitute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{prescription_id}/override-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Override Prescription Safety
+         * @description Doctor overrides blocking prescription safety alerts with a clinical reason.
+         */
+        post: operations["override_prescription_safety_api_v1_prescriptions__prescription_id__override_safety_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2364,6 +2504,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/icu/monitors/check-stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Stale Monitors
+         * @description Run ICU monitor staleness watchdog and raise critical alarms for silent monitors.
+         */
+        post: operations["check_stale_monitors_api_v1_icu_monitors_check_stale_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/icu/emergency-codes": {
         parameters: {
             query?: never;
@@ -2573,6 +2733,30 @@ export interface paths {
          * @description Create or update a configurable hospital setting.
          */
         put: operations["update_setting_api_v1_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/operational": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Operational Settings
+         * @description Return consolidated operational and clinical-timing configuration limits.
+         */
+        get: operations["get_operational_settings_api_v1_settings_operational_get"];
+        /**
+         * Update Operational Settings
+         * @description Update hospital operational and clinical-timing limits with audit logging.
+         */
+        put: operations["update_operational_settings_api_v1_settings_operational_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2829,11 +3013,9 @@ export interface components {
          * @description Book an appointment (online slot hold, walk-in, or emergency bypass).
          */
         AppointmentBookRequest: {
-            /**
-             * Patient Id
-             * Format: uuid
-             */
-            patient_id: string;
+            /** Patient Id */
+            patient_id?: string | null;
+            quick_emergency_patient?: components["schemas"]["PatientTempCreateRequest"] | null;
             /** Doctor Id */
             doctor_id?: string | null;
             /** Slot Id */
@@ -4186,12 +4368,16 @@ export interface components {
              * Format: uuid
              */
             admission_id: string;
+            /** Alarm Type */
+            alarm_type: string;
             /** Severity */
             severity: string;
             /** Trigger Reason */
             trigger_reason: string;
             /** Escalation Level */
             escalation_level: number;
+            /** Escalation Repeat Count */
+            escalation_repeat_count: number;
             /** Emergency Code */
             emergency_code: string | null;
             /** Status */
@@ -4207,6 +4393,10 @@ export interface components {
             escalated_l1_at: string | null;
             /** Escalated L2 At */
             escalated_l2_at: string | null;
+            /** Last Escalated At */
+            last_escalated_at: string | null;
+            /** Fallback Dispatched At */
+            fallback_dispatched_at: string | null;
             /** Acknowledged By */
             acknowledged_by: string | null;
             /** Acknowledged At */
@@ -4290,6 +4480,12 @@ export interface components {
             temp_max: string;
             /** Escalation Seconds */
             escalation_seconds: number;
+            /** Monitor Stale Seconds */
+            monitor_stale_seconds: number;
+            /** Escalation Repeat Seconds */
+            escalation_repeat_seconds: number;
+            /** Fallback After Escalations */
+            fallback_after_escalations: number;
             /** Threshold Status */
             threshold_status: string;
         };
@@ -4343,6 +4539,47 @@ export interface components {
              * @default 120
              */
             escalation_seconds: number;
+            /**
+             * Monitor Stale Seconds
+             * @default 180
+             */
+            monitor_stale_seconds: number;
+            /**
+             * Escalation Repeat Seconds
+             * @default 120
+             */
+            escalation_repeat_seconds: number;
+            /**
+             * Fallback After Escalations
+             * @default 2
+             */
+            fallback_after_escalations: number;
+        };
+        /**
+         * IcuTimingConfig
+         * @description ICU alarm escalation and stale-monitor timing settings.
+         */
+        IcuTimingConfig: {
+            /**
+             * Escalation Seconds
+             * @default 120
+             */
+            escalation_seconds: number;
+            /**
+             * Escalation Repeat Seconds
+             * @default 120
+             */
+            escalation_repeat_seconds: number;
+            /**
+             * Monitor Stale Seconds
+             * @default 180
+             */
+            monitor_stale_seconds: number;
+            /**
+             * Fallback After Escalations
+             * @default 2
+             */
+            fallback_after_escalations: number;
         };
         /**
          * InvoiceCreateRequest
@@ -4979,6 +5216,47 @@ export interface components {
             logged_at: string;
         };
         /**
+         * OperationalLimitsRead
+         * @description Consolidated hospital operational and clinical-timing limits.
+         */
+        OperationalLimitsRead: {
+            /** Registration Validity Months */
+            registration_validity_months: number;
+            /** Slot Hold Minutes */
+            slot_hold_minutes: number;
+            queue_aging_config: components["schemas"]["QueueAgingConfig"];
+            icu_timing_config: components["schemas"]["IcuTimingConfig"];
+            /**
+             * Queue Aging Threshold Status
+             * @default REQUIRES CLINICAL SIGN-OFF
+             */
+            queue_aging_threshold_status: string;
+            /**
+             * Icu Timing Threshold Status
+             * @default REQUIRES CLINICAL SIGN-OFF
+             */
+            icu_timing_threshold_status: string;
+        };
+        /**
+         * OperationalLimitsUpdate
+         * @description Update one or more hospital operational or clinical-timing limits.
+         */
+        OperationalLimitsUpdate: {
+            /** Registration Validity Months */
+            registration_validity_months?: number | null;
+            /** Slot Hold Minutes */
+            slot_hold_minutes?: number | null;
+            queue_aging_config?: components["schemas"]["QueueAgingConfig"] | null;
+            icu_timing_config?: components["schemas"]["IcuTimingConfig"] | null;
+            /**
+             * Clinical Signed Off
+             * @default false
+             */
+            clinical_signed_off: boolean;
+            /** Threshold Status */
+            threshold_status?: string | null;
+        };
+        /**
          * OtpRequest
          * @description Send or verify patient OTP.
          */
@@ -5010,14 +5288,34 @@ export interface components {
             tokens?: components["schemas"]["TokenResponse"] | null;
         };
         /**
+         * PatientAliasCreate
+         * @description Link an alternate/legacy/merged code to a patient record without moving clinical history.
+         */
+        PatientAliasCreate: {
+            /** Alias Code */
+            alias_code: string;
+            /**
+             * Alias Type
+             * @default legacy_pat
+             */
+            alias_type: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
          * PatientCreate
-         * @description Register a patient with phone-based family suffix.
+         * @description Register a permanent patient (or temporary when is_temporary=True).
          */
         PatientCreate: {
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** Family Suffix */
             family_suffix?: string | null;
+            /**
+             * Is Temporary
+             * @default false
+             */
+            is_temporary: boolean;
             /** Full Name */
             full_name: string;
             /** Age */
@@ -5072,6 +5370,65 @@ export interface components {
             }[];
         };
         /**
+         * PatientMergeRead
+         * @description Result and relink counts of a temporary patient merge.
+         */
+        PatientMergeRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Patient Id
+             * Format: uuid
+             */
+            source_patient_id: string;
+            /**
+             * Target Patient Id
+             * Format: uuid
+             */
+            target_patient_id: string;
+            /** Source Code */
+            source_code: string;
+            /** Target Code */
+            target_code: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Merged By
+             * Format: uuid
+             */
+            merged_by: string;
+            /**
+             * Merged At
+             * Format: date-time
+             */
+            merged_at: string;
+            /** Relinked Counts */
+            relinked_counts: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * PatientMergeRequest
+         * @description Merge a temporary emergency patient record into a canonical permanent patient.
+         */
+        PatientMergeRequest: {
+            /**
+             * Source Patient Id
+             * Format: uuid
+             */
+            source_patient_id: string;
+            /**
+             * Target Patient Id
+             * Format: uuid
+             */
+            target_patient_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
          * PatientRead
          * @description Public patient record schema.
          */
@@ -5084,11 +5441,11 @@ export interface components {
             /** Patient Code */
             patient_code: string;
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** Family Suffix */
-            family_suffix: string;
+            family_suffix?: string | null;
             /** Family Code */
-            family_code: string;
+            family_code?: string | null;
             /** User Id */
             user_id: string | null;
             /** Full Name */
@@ -5117,6 +5474,28 @@ export interface components {
             }[];
             /** Background Notes */
             background_notes: string | null;
+            /** Registration Number */
+            registration_number?: string | null;
+            /** Registration Issued At */
+            registration_issued_at?: string | null;
+            /** Registration Expires At */
+            registration_expires_at?: string | null;
+            /**
+             * Registration Status
+             * @default active
+             */
+            registration_status: string;
+            /** Last Reconfirmed At */
+            last_reconfirmed_at?: string | null;
+            /**
+             * Is Temporary
+             * @default false
+             */
+            is_temporary: boolean;
+            /** Merged Into Patient Id */
+            merged_into_patient_id?: string | null;
+            /** Aliases */
+            aliases?: string[];
             /**
              * Created At
              * Format: date-time
@@ -5127,6 +5506,24 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * PatientRenewalRequest
+         * @description Renew patient registration by reconfirming phone, address, and clinical background.
+         */
+        PatientRenewalRequest: {
+            /** Phone */
+            phone: string;
+            /** Address */
+            address?: string | null;
+            /** Allergies */
+            allergies?: components["schemas"]["AllergyItem"][];
+            /** Chronic Conditions */
+            chronic_conditions?: string[];
+            /** Current Medicines */
+            current_medicines?: components["schemas"]["CurrentMedicineItem"][];
+            /** Notes */
+            notes?: string | null;
         };
         /**
          * PatientSignupRequest
@@ -5150,10 +5547,36 @@ export interface components {
             gender: string;
         };
         /**
+         * PatientTempCreateRequest
+         * @description Create a temporary unknown emergency patient record (TMP-).
+         */
+        PatientTempCreateRequest: {
+            /**
+             * Full Name
+             * @default Unknown Emergency Patient
+             */
+            full_name: string;
+            /**
+             * Gender
+             * @default other
+             */
+            gender: string;
+            /** Age */
+            age?: number | null;
+            /** Phone */
+            phone?: string | null;
+            /** Emergency Contact */
+            emergency_contact?: string | null;
+            /** Background Notes */
+            background_notes?: string | null;
+        };
+        /**
          * PatientUpdate
-         * @description Update patient demographics, allergies, or background.
+         * @description Update patient demographics, phone, allergies, or background anytime.
          */
         PatientUpdate: {
+            /** Phone */
+            phone?: string | null;
             /** Full Name */
             full_name?: string | null;
             /** Age */
@@ -5269,6 +5692,10 @@ export interface components {
             gateway_payment_id: string | null;
             /** Reference Number */
             reference_number: string | null;
+            /** Late Payment Action */
+            late_payment_action?: string | null;
+            /** Refund Flagged At */
+            refund_flagged_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -5399,6 +5826,17 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /**
+             * Has Blocking Alert
+             * @default false
+             */
+            has_blocking_alert: boolean;
+            /** Safety Override By */
+            safety_override_by?: string | null;
+            /** Safety Override At */
+            safety_override_at?: string | null;
+            /** Safety Override Reason */
+            safety_override_reason?: string | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -5505,6 +5943,27 @@ export interface components {
             items: components["schemas"]["PurchaseOrderReceiveItem"][];
         };
         /**
+         * QueueAgingConfig
+         * @description Queue aging and consultation wait-time estimation settings.
+         */
+        QueueAgingConfig: {
+            /**
+             * Aging Step Minutes
+             * @default 20
+             */
+            aging_step_minutes: number;
+            /**
+             * Max Boost
+             * @default 2
+             */
+            max_boost: number;
+            /**
+             * Avg Consult Minutes
+             * @default 12
+             */
+            avg_consult_minutes: number;
+        };
+        /**
          * QueueListResponse
          * @description Live ordered queue for a doctor.
          */
@@ -5523,6 +5982,18 @@ export interface components {
             items: components["schemas"]["QueueTokenRead"][];
             /** Wait Model Version */
             wait_model_version: string;
+        };
+        /**
+         * QueueReturnRequest
+         * @description Return a wrongly assigned queue token for reassignment or transfer.
+         */
+        QueueReturnRequest: {
+            /** Reason */
+            reason: string;
+            /** Target Doctor Id */
+            target_doctor_id?: string | null;
+            /** Target Department */
+            target_department?: string | null;
         };
         /**
          * QueueTokenRead
@@ -5573,6 +6044,26 @@ export interface components {
              * @default 0
              */
             position: number;
+            /** Wait Started At */
+            wait_started_at?: string | null;
+            /**
+             * Wait Minutes
+             * @default 0
+             */
+            wait_minutes: number;
+            /** Effective Priority Rank */
+            effective_priority_rank?: number | null;
+            /**
+             * Starvation Boosted
+             * @default false
+             */
+            starvation_boosted: boolean;
+            /** Returned Reason */
+            returned_reason?: string | null;
+            /** Returned From Doctor Id */
+            returned_from_doctor_id?: string | null;
+            /** Referral Id */
+            referral_id?: string | null;
         };
         /**
          * RadiologyDraftRequest
@@ -5771,6 +6262,79 @@ export interface components {
             };
         };
         /**
+         * ReferralCreateRequest
+         * @description Refer an active visit to another doctor/department.
+         */
+        ReferralCreateRequest: {
+            /**
+             * To Doctor Id
+             * Format: uuid
+             */
+            to_doctor_id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Urgency
+             * @default routine
+             */
+            urgency: string;
+            /** To Department */
+            to_department?: string | null;
+        };
+        /**
+         * ReferralRead
+         * @description Patient referral record schema.
+         */
+        ReferralRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** From Doctor Id */
+            from_doctor_id: string | null;
+            /**
+             * To Doctor Id
+             * Format: uuid
+             */
+            to_doctor_id: string;
+            /** To Department */
+            to_department: string | null;
+            /** Reason */
+            reason: string;
+            /** Urgency */
+            urgency: string;
+            /** Status */
+            status: string;
+            /** New Token Id */
+            new_token_id: string | null;
+            /** Referred By */
+            referred_by: string | null;
+            /**
+             * Referred At
+             * Format: date-time
+             */
+            referred_at: string;
+        };
+        /**
+         * ReferralResponse
+         * @description Composite response returned upon referring a patient.
+         */
+        ReferralResponse: {
+            referral: components["schemas"]["ReferralRead"];
+            token: components["schemas"]["QueueTokenRead"];
+        };
+        /**
          * RefreshRequest
          * @description Refresh token rotation request.
          */
@@ -5943,6 +6507,14 @@ export interface components {
             is_system: boolean;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * SafetyOverrideRequest
+         * @description Doctor override for blocking prescription safety warnings.
+         */
+        SafetyOverrideRequest: {
+            /** Reason */
+            reason: string;
         };
         /**
          * SampleCollectRequest
@@ -6791,7 +7363,7 @@ export interface components {
         };
         /**
          * WardDoseLogCreate
-         * @description Nurse medication dose administration entry.
+         * @description Nurse medication dose administration entry with mandatory barcode/QR scan verification.
          */
         WardDoseLogCreate: {
             /**
@@ -6799,6 +7371,10 @@ export interface components {
              * @default 1
              */
             quantity: number;
+            /** Scanned Patient Code */
+            scanned_patient_code: string;
+            /** Scanned Medicine Code */
+            scanned_medicine_code: string;
             /** Notes */
             notes?: string | null;
         };
@@ -6846,6 +7422,15 @@ export interface components {
             administered_at: string;
             /** Notes */
             notes: string | null;
+            /** Scanned Patient Code */
+            scanned_patient_code?: string | null;
+            /** Scanned Medicine Code */
+            scanned_medicine_code?: string | null;
+            /**
+             * Scan Verified
+             * @default false
+             */
+            scan_verified: boolean;
         };
         /**
          * WardMedicationOrderCreate
@@ -7670,6 +8255,72 @@ export interface operations {
             };
         };
     };
+    create_temporary_patient_api_v1_patients_temporary_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientTempCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_temporary_patient_api_v1_patients_merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientMergeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_patient_api_v1_patients__patient_id__get: {
         parameters: {
             query?: never;
@@ -7754,6 +8405,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatientHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_patient_registration_api_v1_patients__patient_id__renew_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientRenewalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_patient_alias_api_v1_patients__patient_id__aliases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientAliasCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
                 };
             };
             /** @description Validation Error */
@@ -8219,6 +8940,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueTokenRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_wrong_assignment_api_v1_queue__token_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueTokenRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refer_patient_api_v1_visits__visit_id__refer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9403,6 +10194,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    override_prescription_safety_api_v1_prescriptions__prescription_id__override_safety_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyOverrideRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11208,6 +12034,37 @@ export interface operations {
             };
         };
     };
+    check_stale_monitors_api_v1_icu_monitors_check_stale_post: {
+        parameters: {
+            query?: {
+                now?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcuAlarmRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_code_api_v1_icu_emergency_codes_post: {
         parameters: {
             query?: never;
@@ -11603,6 +12460,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HospitalSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_operational_settings_api_v1_settings_operational_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalLimitsRead"];
+                };
+            };
+        };
+    };
+    update_operational_settings_api_v1_settings_operational_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationalLimitsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalLimitsRead"];
                 };
             };
             /** @description Validation Error */

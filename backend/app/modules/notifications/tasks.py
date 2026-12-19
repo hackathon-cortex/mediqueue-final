@@ -3,13 +3,14 @@
 import asyncio
 import uuid
 
-from app.core.db import AsyncSessionLocal
+from app.core.db import get_active_session_factory
 from app.modules.notifications.service import retry_failed_notification
 from app.worker import celery_app
 
 
 async def _retry(notification_id: str) -> str:
-    async with AsyncSessionLocal() as session:
+    session_factory = get_active_session_factory()
+    async with session_factory() as session:
         msg = await retry_failed_notification(session, uuid.UUID(notification_id))
         return msg.status if msg else "missing"
 

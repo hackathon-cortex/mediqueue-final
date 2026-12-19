@@ -1,9 +1,10 @@
 """Prescriptions ORM models."""
 
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Integer, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -23,6 +24,10 @@ class Prescription(Base, BaseModelMixin, ClinicalRecordMixin):
     notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     qr_payload: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     safety_warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    has_blocking_alert: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    safety_override_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    safety_override_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    safety_override_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class PrescriptionItem(Base, BaseModelMixin):

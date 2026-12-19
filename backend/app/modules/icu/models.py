@@ -26,6 +26,9 @@ class IcuThresholdConfig(Base, BaseModelMixin):
     rr_max: Mapped[int] = mapped_column(Integer, nullable=False, default=28)
     temp_max: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False, default=Decimal("39.0"))
     escalation_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
+    monitor_stale_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    escalation_repeat_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
+    fallback_after_escalations: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
     threshold_status: Mapped[str] = mapped_column(
         String(64), nullable=False, default="REQUIRES CLINICAL SIGN-OFF"
     )
@@ -71,15 +74,19 @@ class IcuAlarm(Base, BaseModelMixin, ClinicalRecordMixin):
     admission_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     reading_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
 
+    alarm_type: Mapped[str] = mapped_column(String(32), nullable=False, default="vital_breach")
     severity: Mapped[str] = mapped_column(String(24), nullable=False, default="critical")
     trigger_reason: Mapped[str] = mapped_column(String(500), nullable=False)
     escalation_level: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    escalation_repeat_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     emergency_code: Mapped[str | None] = mapped_column(String(48), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active", index=True)
     escalation_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
     triggered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     escalated_l1_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     escalated_l2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fallback_dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

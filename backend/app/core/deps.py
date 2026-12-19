@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, WebSocket, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -117,3 +117,65 @@ def require_any_permission(*permission_codes: str):
         return current_user
 
     return _dependency
+
+
+def _extract_ws_token(websocket: WebSocket) -> str | None:
+    """Extract bearer JWT from Authorization header, ?token= query param, or Sec-WebSocket-Protocol."""
+    auth_header = websocket.headers.get("authorization")
+    if auth_header:
+        scheme, _, value = auth_header.strip().partition(" ")
+        if scheme.lower() == "bearer" and value.strip():
+            return value.strip()
+
+    query_token = websocket.query_params.get("token")
+    if query_token and query_token.strip():
+        return query_token.strip()
+
+    proto_header = websocket.headers.get("sec-websocket-protocol")
+    if proto_header:
+        parts = [p.strip() for p in proto_header.split(",") if p.strip()]
+        for idx, part in enumerate(parts):
+            if part.lower() == "bearer" and idx + 1 < len(parts):
+                return parts[idx + 1]
+    return None
+
+
+async def authenticate_websocket(
+    websocket: WebSocket,
+    db: AsyncSession,
+    required_permissions: tuple[str, ...],
+) -> CurrentUser | None:
+    """Validate WebSocket JWT and permissions; closes socket with 4401/4403 on failure."""
+    token = _extract_ws_token(websocket)
+    if not token:
+        await websocket.close(code=4401)
+        return None
+
+    try:
+        payload = decode_token(token)
+    except jwt.PyJWTError:
+        await websocket.close(code=4401)
+        return None
+
+    if payload.get("type") != "access" or not payload.get("sub"):
+        await websocket.close(code=4401)
+        return None
+
+    try:
+        user_id = uuid.UUID(str(payload["sub"]))
+    except ValueError:
+        await websocket.close(code=4401)
+        return None
+
+    from app.modules.auth.service import get_active_user_context
+
+    ctx = await get_active_user_context(db, user_id)
+    if ctx is None:
+        await websocket.close(code=4401)
+        return None
+
+    if required_permissions and not any(ctx.has_permission(code) for code in required_permissions):
+        await websocket.close(code=4403)
+        return None
+
+    return ctx

@@ -194,9 +194,11 @@ class WardMedicationOrderRead(BaseModel):
 
 
 class WardDoseLogCreate(BaseModel):
-    """Nurse medication dose administration entry."""
+    """Nurse medication dose administration entry with mandatory barcode/QR scan verification."""
 
     quantity: int = Field(default=1, ge=1)
+    scanned_patient_code: str = Field(min_length=2, max_length=64)
+    scanned_medicine_code: str = Field(min_length=2, max_length=64)
     notes: str | None = Field(default=None, max_length=500)
 
 
@@ -214,3 +216,6 @@ class WardDoseLogRead(BaseModel):
     administered_by: uuid.UUID
     administered_at: datetime
     notes: str | None
+    scanned_patient_code: str | None = None
+    scanned_medicine_code: str | None = None
+    scan_verified: bool = False

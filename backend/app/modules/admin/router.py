@@ -20,6 +20,8 @@ from app.modules.admin.schemas import (
     FeedbackRead,
     FeedbackResolveRequest,
     HospitalSettingRead,
+    OperationalLimitsRead,
+    OperationalLimitsUpdate,
     ScheduledReportCreate,
     ScheduledReportRead,
     SettingUpsertRequest,
@@ -117,6 +119,28 @@ async def update_setting(
         db, payload=payload, actor=current_user, ip_address=get_client_ip(request)
     )
     return HospitalSettingRead.model_validate(row)
+
+
+@router.get("/settings/operational", response_model=OperationalLimitsRead)
+async def get_operational_settings(
+    _current_user: CurrentUser = Depends(require_any_permission("admin:overview", "admin:settings")),
+    db: AsyncSession = Depends(get_db),
+) -> OperationalLimitsRead:
+    """Return consolidated operational and clinical-timing configuration limits."""
+    return await service.get_operational_limits(db)
+
+
+@router.put("/settings/operational", response_model=OperationalLimitsRead)
+async def update_operational_settings(
+    payload: OperationalLimitsUpdate,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("admin:settings")),
+    db: AsyncSession = Depends(get_db),
+) -> OperationalLimitsRead:
+    """Update hospital operational and clinical-timing limits with audit logging."""
+    return await service.update_operational_limits(
+        db, payload=payload, actor=current_user, ip_address=get_client_ip(request)
+    )
 
 
 @router.post("/feedback", response_model=FeedbackRead, status_code=status.HTTP_201_CREATED)

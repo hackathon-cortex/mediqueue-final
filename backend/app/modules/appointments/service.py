@@ -6,25 +6,36 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
-from app.core.config import settings
+from app.core.db import utc_now
 from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.core.ids import next_business_id
-from app.modules.appointments.models import Appointment, QueueToken, Visit
+from app.modules.appointments.models import Appointment, PatientReferral, QueueToken, Visit
 from app.modules.appointments.schemas import (
     AppointmentBookingResponse,
     AppointmentBookRequest,
+    AppointmentPaymentConfirmResult,
     AppointmentRead,
     CheckInResponse,
     QueueListResponse,
+    QueueReturnRequest,
     QueueTokenRead,
+    ReferralCreateRequest,
+    ReferralRead,
+    ReferralResponse,
     VisitRead,
 )
-from app.modules.appointments.wait_time import default_wait_time_estimator
-from app.modules.patients.service import get_patient_dto
+from app.modules.appointments.wait_time import default_wait_estimator
+from app.modules.patients.schemas import PatientTempCreateRequest
+from app.modules.patients.service import (
+    check_registration_active,
+    create_temporary_patient_inline,
+    get_patient_dto,
+)
 from app.modules.scheduling.service import (
     confirm_slot_booking,
     ensure_doctor_profile,
@@ -43,6 +54,43 @@ def compute_priority_rank(urgency: str, queue_type: str) -> int:
     if urgency == "urgent":
         return 2
     return 3
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _compute_effective_priority(
+    token: QueueToken,
+    *,
+    now: datetime,
+    aging_step: int,
+    max_boost: int,
+) -> tuple[int, int, bool, datetime]:
+    started = _as_utc(token.wait_started_at or token.created_at)
+    wait_mins = max(0, int((now - started).total_seconds() // 60))
+    base_rank = token.priority_rank
+    if base_rank == 0:
+        return 0, wait_mins, False, started
+    boost = min(max_boost, wait_mins // aging_step) if aging_step > 0 else 0
+    effective_rank = max(1, base_rank - boost)
+    return effective_rank, wait_mins, effective_rank < base_rank, started
+
+
+async def _get_active_token_for_visit(
+    db: AsyncSession, visit_id: uuid.UUID
+) -> QueueToken | None:
+    return (
+        await db.execute(
+            select(QueueToken)
+            .where(
+                QueueToken.visit_id == visit_id,
+                QueueToken.status.in_(["waiting", "ready", "called"]),
+                QueueToken.is_deleted.is_(False),
+            )
+            .order_by(QueueToken.created_at.desc())
+        )
+    ).scalars().first()
 
 
 def _assert_patient_scope(patient_id: uuid.UUID, actor: CurrentUser) -> None:
@@ -75,9 +123,16 @@ async def _create_queue_token(
     queue_type: str,
     urgency: str,
     initial_status: str = "waiting",
+    priority_rank: int | None = None,
+    wait_started_at: datetime | None = None,
+    returned_reason: str | None = None,
+    returned_from_doctor_id: uuid.UUID | None = None,
+    referral_id: uuid.UUID | None = None,
 ) -> QueueToken:
+    from app.modules.admin.service import get_queue_aging_config
+
     token_num = await _next_token_number(db, doctor_id, queue_date)
-    rank = compute_priority_rank(urgency, queue_type)
+    rank = priority_rank if priority_rank is not None else compute_priority_rank(urgency, queue_type)
     ahead_count = int(
         (
             await db.execute(
@@ -93,8 +148,10 @@ async def _create_queue_token(
             )
         ).scalar_one()
     )
-    est_wait = await default_wait_time_estimator.estimate_wait_minutes(
-        position_in_queue=ahead_count
+    aging_cfg = await get_queue_aging_config(db)
+    est_wait = await default_wait_estimator.estimate_minutes(
+        position_in_queue=ahead_count,
+        avg_consult_minutes=aging_cfg["avg_consult_minutes"],
     )
     token = QueueToken(
         token_number=token_num,
@@ -108,6 +165,10 @@ async def _create_queue_token(
         priority_rank=rank,
         status=initial_status,
         estimated_wait_minutes=est_wait,
+        wait_started_at=wait_started_at or visit.checked_in_at or utc_now(),
+        returned_reason=returned_reason,
+        returned_from_doctor_id=returned_from_doctor_id,
+        referral_id=referral_id,
     )
     db.add(token)
     await db.flush()
@@ -131,11 +192,39 @@ async def book_appointment(
     ip_address: str,
 ) -> AppointmentBookingResponse:
     """Create a Visit and Appointment (10-min slot hold, walk-in, or emergency bypass)."""
-    _assert_patient_scope(payload.patient_id, actor)
-    await get_patient_dto(db, payload.patient_id)
-
     is_emergency = payload.booking_mode == "emergency" or payload.urgency == "critical"
     is_walk_in = payload.booking_mode == "walk_in"
+
+    if payload.patient_id is None:
+        if actor.role == "patient":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Patients may only act on their own appointments",
+            )
+        if not is_emergency:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="patient_id is required for non-emergency bookings",
+            )
+        temp_patient = await create_temporary_patient_inline(
+            db,
+            payload=payload.quick_emergency_patient or PatientTempCreateRequest(),
+            actor_id=actor.id,
+            actor_role=actor.role,
+            ip_address=ip_address,
+        )
+        patient_id = temp_patient.id
+    else:
+        patient_id = payload.patient_id
+        _assert_patient_scope(patient_id, actor)
+        await get_patient_dto(db, patient_id)
+        if not is_emergency:
+            is_temporary, is_expired = await check_registration_active(db, patient_id)
+            if not is_temporary and is_expired:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Patient registration expired; renewal and reconfirmation required",
+                )
 
     if payload.doctor_id is not None:
         await ensure_doctor_profile(db, payload.doctor_id)
@@ -153,7 +242,7 @@ async def book_appointment(
     visit_status = "emergency_er" if is_emergency else ("confirmed" if is_walk_in else "hold")
     visit = Visit(
         visit_code=visit_code,
-        patient_id=payload.patient_id,
+        patient_id=patient_id,
         doctor_id=payload.doctor_id,
         visit_type="EMERGENCY" if is_emergency else "OPD",
         booking_mode=payload.booking_mode,
@@ -173,25 +262,31 @@ async def book_appointment(
         if is_emergency or is_walk_in:
             slot = await confirm_slot_booking(db, slot_id=payload.slot_id, visit_id=visit.id)
         else:
+            from app.modules.admin.service import get_slot_hold_minutes
+
+            hold_minutes = await get_slot_hold_minutes(db)
             slot = await hold_slot(
                 db,
                 slot_id=payload.slot_id,
                 visit_id=visit.id,
-                hold_minutes=settings.SLOT_HOLD_MINUTES,
+                hold_minutes=hold_minutes,
             )
             hold_expires_at = slot.held_until or (
-                now + timedelta(minutes=settings.SLOT_HOLD_MINUTES)
+                now + timedelta(minutes=hold_minutes)
             )
         scheduled_date = slot.slot_date
         scheduled_time = slot.start_time
         if payload.doctor_id is None:
             visit.doctor_id = slot.doctor_id
     elif not is_emergency and not is_walk_in:
-        hold_expires_at = now + timedelta(minutes=settings.SLOT_HOLD_MINUTES)
+        from app.modules.admin.service import get_slot_hold_minutes
+
+        hold_minutes = await get_slot_hold_minutes(db)
+        hold_expires_at = now + timedelta(minutes=hold_minutes)
 
     appointment = Appointment(
         visit_id=visit.id,
-        patient_id=payload.patient_id,
+        patient_id=patient_id,
         doctor_id=visit.doctor_id,
         slot_id=payload.slot_id,
         scheduled_date=scheduled_date,
@@ -201,7 +296,14 @@ async def book_appointment(
         payment_verified=False,
     )
     db.add(appointment)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Slot already has an active appointment",
+        ) from exc
 
     token: QueueToken | None = None
     if (is_emergency or is_walk_in) and visit.doctor_id is not None:
@@ -253,7 +355,9 @@ async def book_appointment(
     )
 
 
-async def confirm_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) -> Appointment | None:
+async def confirm_appointment_payment(
+    db: AsyncSession, *, visit_id: uuid.UUID
+) -> AppointmentPaymentConfirmResult:
     """Cross-module service called after verified payment to confirm slot and appointment."""
     appt = (
         await db.execute(
@@ -264,8 +368,51 @@ async def confirm_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) 
         )
     ).scalar_one_or_none()
     if appt is None:
-        return None
+        return AppointmentPaymentConfirmResult(
+            status="no_appointment",
+            visit_id=visit_id,
+        )
+
     visit = await db.get(Visit, visit_id)
+    now = utc_now()
+    is_expired = appt.status == "expired" or (
+        appt.status == "held"
+        and appt.hold_expires_at is not None
+        and _as_utc(appt.hold_expires_at) < now
+    )
+
+    if is_expired:
+        if appt.slot_id is not None:
+            try:
+                await confirm_slot_booking(db, slot_id=appt.slot_id, visit_id=visit_id)
+            except HTTPException as exc:
+                if exc.status_code == status.HTTP_409_CONFLICT:
+                    appt.refund_eligible = True
+                    if visit is not None:
+                        visit.status = "refund_required"
+                    await db.flush()
+                    return AppointmentPaymentConfirmResult(
+                        status="refund_required",
+                        appointment_id=appt.id,
+                        visit_id=visit_id,
+                        slot_id=appt.slot_id,
+                        reason="Slot expired and no longer available",
+                    )
+                raise
+
+        appt.status = "confirmed"
+        appt.payment_verified = True
+        appt.hold_expires_at = None
+        if visit is not None and visit.status in ("hold", "expired"):
+            visit.status = "confirmed"
+        await db.flush()
+        return AppointmentPaymentConfirmResult(
+            status="rebooked",
+            appointment_id=appt.id,
+            visit_id=visit_id,
+            slot_id=appt.slot_id,
+        )
+
     if appt.slot_id is not None:
         await confirm_slot_booking(db, slot_id=appt.slot_id, visit_id=visit_id)
     appt.status = "confirmed"
@@ -274,7 +421,12 @@ async def confirm_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) 
     if visit is not None and visit.status == "hold":
         visit.status = "confirmed"
     await db.flush()
-    return appt
+    return AppointmentPaymentConfirmResult(
+        status="confirmed",
+        appointment_id=appt.id,
+        visit_id=visit_id,
+        slot_id=appt.slot_id,
+    )
 
 
 async def fail_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) -> Appointment | None:
@@ -389,6 +541,14 @@ async def check_in_visit(
     if visit is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visit not found")
 
+    if visit.visit_type != "EMERGENCY" and visit.urgency != "critical":
+        is_temporary, is_expired = await check_registration_active(db, visit.patient_id)
+        if not is_temporary and is_expired:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Patient registration expired; renewal and reconfirmation required",
+            )
+
     before = serialize_model(visit)
     now = datetime.now(timezone.utc)
     visit.status = "checked_in"
@@ -412,14 +572,7 @@ async def check_in_visit(
         if appt.slot_id is not None:
             await confirm_slot_booking(db, slot_id=appt.slot_id, visit_id=visit.id)
 
-    token = (
-        await db.execute(
-            select(QueueToken).where(
-                QueueToken.visit_id == visit.id,
-                QueueToken.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    token = await _get_active_token_for_visit(db, visit.id)
 
     if token is None and visit.doctor_id is not None:
         q_date = appt.scheduled_date if appt is not None else now.date()
@@ -471,33 +624,57 @@ async def get_doctor_queue(
     doctor_id: uuid.UUID,
     queue_date: date | None = None,
 ) -> QueueListResponse:
-    """Return live priority-ordered queue for a doctor with wait-time estimates."""
-    target_date = queue_date or datetime.now(timezone.utc).date()
-    stmt = (
-        select(QueueToken)
-        .where(
-            QueueToken.doctor_id == doctor_id,
-            QueueToken.queue_date == target_date,
-            QueueToken.status.in_(["waiting", "ready", "called"]),
-            QueueToken.is_deleted.is_(False),
-        )
-        .order_by(QueueToken.priority_rank.asc(), QueueToken.token_number.asc())
+    """Return live priority-ordered queue for a doctor with starvation prevention and wait-time estimates."""
+    from app.modules.admin.service import get_queue_aging_config
+
+    target_date = queue_date or utc_now().date()
+    now = utc_now()
+    aging_cfg = await get_queue_aging_config(db)
+    aging_step = aging_cfg["aging_step_minutes"]
+    max_boost = aging_cfg["max_boost"]
+    avg_consult_minutes = aging_cfg["avg_consult_minutes"]
+
+    stmt = select(QueueToken).where(
+        QueueToken.doctor_id == doctor_id,
+        QueueToken.queue_date == target_date,
+        QueueToken.status.in_(["waiting", "ready", "called"]),
+        QueueToken.is_deleted.is_(False),
     )
     rows = list((await db.execute(stmt)).scalars().all())
 
+    scored: list[tuple[tuple[int, int, datetime, int], QueueToken, int, int, bool]] = []
+    for tok in rows:
+        eff_rank, wait_mins, boosted, started = _compute_effective_priority(
+            tok,
+            now=now,
+            aging_step=aging_step,
+            max_boost=max_boost,
+        )
+        sort_key = (0 if tok.status == "called" else 1, eff_rank, started, tok.token_number)
+        scored.append((sort_key, tok, eff_rank, wait_mins, boosted))
+
+    scored.sort(key=lambda entry: entry[0])
+
     items: list[QueueTokenRead] = []
-    for idx, token in enumerate(rows):
-        est = await default_wait_time_estimator.estimate_wait_minutes(position_in_queue=idx)
+    for idx, (_, token, eff_rank, wait_mins, boosted) in enumerate(scored):
+        est = await default_wait_estimator.estimate_minutes(
+            position_in_queue=idx,
+            avg_consult_minutes=avg_consult_minutes,
+        )
         dto = QueueTokenRead.model_validate(token)
         dto.position = idx + 1
         dto.estimated_wait_minutes = est
+        dto.wait_started_at = token.wait_started_at or token.created_at
+        dto.wait_minutes = wait_mins
+        dto.effective_priority_rank = eff_rank
+        dto.starvation_boosted = boosted
         items.append(dto)
 
     return QueueListResponse(
         doctor_id=doctor_id,
         queue_date=target_date,
         items=items,
-        wait_model_version=default_wait_time_estimator.model_version,
+        wait_model_version=default_wait_estimator.model_version,
     )
 
 
@@ -510,8 +687,10 @@ async def call_next_patient(
     ip_address: str,
 ) -> QueueTokenRead:
     """Complete current active token if any and call the highest-priority waiting patient."""
-    target_date = queue_date or datetime.now(timezone.utc).date()
-    now = datetime.now(timezone.utc)
+    from app.modules.admin.service import get_queue_aging_config
+
+    target_date = queue_date or utc_now().date()
+    now = utc_now()
 
     active_tokens = (
         await db.execute(
@@ -530,26 +709,42 @@ async def call_next_patient(
             prev_visit.status = "completed"
             prev_visit.completed_at = now
 
-    next_token = (
-        await db.execute(
-            select(QueueToken)
-            .where(
-                QueueToken.doctor_id == doctor_id,
-                QueueToken.queue_date == target_date,
-                QueueToken.status.in_(["ready", "waiting"]),
-                QueueToken.is_deleted.is_(False),
+    waiting_rows = list(
+        (
+            await db.execute(
+                select(QueueToken).where(
+                    QueueToken.doctor_id == doctor_id,
+                    QueueToken.queue_date == target_date,
+                    QueueToken.status.in_(["ready", "waiting"]),
+                    QueueToken.is_deleted.is_(False),
+                )
             )
-            .order_by(QueueToken.priority_rank.asc(), QueueToken.token_number.asc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
+        ).scalars().all()
+    )
 
-    if next_token is None:
+    if not waiting_rows:
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No waiting patients in queue",
         )
+
+    aging_cfg = await get_queue_aging_config(db)
+    aging_step = aging_cfg["aging_step_minutes"]
+    max_boost = aging_cfg["max_boost"]
+
+    scored: list[tuple[tuple[int, datetime, int], QueueToken, int, int, bool]] = []
+    for tok in waiting_rows:
+        eff_rank, wait_mins, boosted, started = _compute_effective_priority(
+            tok,
+            now=now,
+            aging_step=aging_step,
+            max_boost=max_boost,
+        )
+        scored.append(((eff_rank, started, tok.token_number), tok, eff_rank, wait_mins, boosted))
+
+    scored.sort(key=lambda entry: entry[0])
+    _, next_token, eff_rank, wait_mins, boosted = scored[0]
 
     before = serialize_model(next_token)
     next_token.status = "called"
@@ -577,7 +772,188 @@ async def call_next_patient(
     dto = QueueTokenRead.model_validate(next_token)
     dto.position = 1
     dto.estimated_wait_minutes = 0
+    dto.wait_started_at = next_token.wait_started_at or next_token.created_at
+    dto.wait_minutes = wait_mins
+    dto.effective_priority_rank = eff_rank
+    dto.starvation_boosted = boosted
     return dto
+
+
+async def return_wrong_assignment(
+    db: AsyncSession,
+    *,
+    token_id: uuid.UUID,
+    payload: QueueReturnRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> QueueTokenRead:
+    """Return a wrongly assigned patient token without charging a second consultation."""
+    token = (
+        await db.execute(
+            select(QueueToken).where(
+                QueueToken.id == token_id,
+                QueueToken.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if token is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Queue token not found")
+    if token.status not in ("waiting", "ready", "called"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot return queue token in status '{token.status}'",
+        )
+
+    visit = (
+        await db.execute(
+            select(Visit).where(Visit.id == token.visit_id, Visit.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if visit is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visit not found")
+
+    before = serialize_model(token)
+    old_doctor_id = token.doctor_id
+    old_status = token.status
+    preserved_wait_started_at = token.wait_started_at or token.created_at
+
+    token.status = "returned"
+    token.returned_reason = payload.reason
+    token.returned_from_doctor_id = old_doctor_id
+
+    result_token: QueueToken = token
+    if payload.target_doctor_id is not None:
+        await ensure_doctor_profile(db, payload.target_doctor_id)
+        visit.doctor_id = payload.target_doctor_id
+        new_status = "waiting" if old_status == "waiting" else "ready"
+        if visit.status == "in_consultation":
+            visit.status = "vitals_ready" if new_status == "ready" else "checked_in"
+        result_token = await _create_queue_token(
+            db,
+            visit=visit,
+            doctor_id=payload.target_doctor_id,
+            queue_date=token.queue_date,
+            queue_type=token.queue_type,
+            urgency=token.urgency,
+            initial_status=new_status,
+            priority_rank=token.priority_rank,
+            wait_started_at=preserved_wait_started_at,
+            returned_reason=payload.reason,
+            returned_from_doctor_id=old_doctor_id,
+        )
+    else:
+        visit.status = "awaiting_reassignment"
+
+    after_data = serialize_model(token)
+    if payload.target_department:
+        after_data["target_department"] = payload.target_department
+    if payload.target_doctor_id is not None:
+        after_data["new_token_id"] = str(result_token.id)
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="update",
+        entity_type="queue_token",
+        entity_id=token.id,
+        before=before,
+        after=after_data,
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(result_token)
+
+    await _publish_queue_snapshot(db, old_doctor_id, token.queue_date)
+    if payload.target_doctor_id is not None and payload.target_doctor_id != old_doctor_id:
+        await _publish_queue_snapshot(db, payload.target_doctor_id, token.queue_date)
+
+    return QueueTokenRead.model_validate(result_token)
+
+
+async def refer_patient(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    payload: ReferralCreateRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> ReferralResponse:
+    """Refer an active visit to another doctor/department, preserving visit_id and issuing a new token."""
+    visit = (
+        await db.execute(select(Visit).where(Visit.id == visit_id, Visit.is_deleted.is_(False)))
+    ).scalar_one_or_none()
+    if visit is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visit not found")
+
+    target_profile = await ensure_doctor_profile(db, payload.to_doctor_id)
+    active_token = await _get_active_token_for_visit(db, visit.id)
+
+    from_doctor_id = (
+        (active_token.doctor_id if active_token is not None else visit.doctor_id)
+        or actor.staff_id
+        or actor.id
+    )
+    q_date = active_token.queue_date if active_token is not None else utc_now().date()
+
+    if active_token is not None:
+        active_token.status = "referred"
+
+    referral = PatientReferral(
+        visit_id=visit.id,
+        patient_id=visit.patient_id,
+        from_doctor_id=from_doctor_id,
+        to_doctor_id=payload.to_doctor_id,
+        to_department=payload.to_department or target_profile.department,
+        reason=payload.reason,
+        urgency=payload.urgency,
+        status="active",
+        referred_by=actor.id,
+        referred_at=utc_now(),
+    )
+    db.add(referral)
+    await db.flush()
+
+    visit.doctor_id = payload.to_doctor_id
+    if visit.status == "in_consultation":
+        visit.status = "vitals_ready"
+
+    new_token = await _create_queue_token(
+        db,
+        visit=visit,
+        doctor_id=payload.to_doctor_id,
+        queue_date=q_date,
+        queue_type="referral",
+        urgency=payload.urgency,
+        initial_status="ready",
+        priority_rank=compute_priority_rank(payload.urgency, "referral"),
+        referral_id=referral.id,
+    )
+    referral.new_token_id = new_token.id
+    await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="create",
+        entity_type="patient_referral",
+        entity_id=referral.id,
+        after=serialize_model(referral),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(referral)
+    await db.refresh(new_token)
+
+    if from_doctor_id != payload.to_doctor_id:
+        await _publish_queue_snapshot(db, from_doctor_id, q_date)
+    await _publish_queue_snapshot(db, payload.to_doctor_id, q_date)
+
+    return ReferralResponse(
+        referral=ReferralRead.model_validate(referral),
+        token=QueueTokenRead.model_validate(new_token),
+    )
 
 
 async def promote_visit_in_queue(
@@ -588,14 +964,7 @@ async def promote_visit_in_queue(
     queue_type: str | None = None,
 ) -> QueueToken | None:
     """Cross-module service: update queue priority when vitals are critical or report returns."""
-    token = (
-        await db.execute(
-            select(QueueToken).where(
-                QueueToken.visit_id == visit_id,
-                QueueToken.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    token = await _get_active_token_for_visit(db, visit_id)
     if token is None:
         return None
     if urgency:
@@ -627,14 +996,7 @@ async def mark_visit_vitals_ready(
     if is_critical:
         visit.urgency = "critical"
 
-    token = (
-        await db.execute(
-            select(QueueToken).where(
-                QueueToken.visit_id == visit_id,
-                QueueToken.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    token = await _get_active_token_for_visit(db, visit_id)
     if token is not None:
         token.status = "ready"
         if is_critical:
@@ -660,14 +1022,7 @@ async def complete_visit_consultation(
     visit.status = "completed" if disposition != "admit" else "admitted"
     visit.completed_at = now
 
-    token = (
-        await db.execute(
-            select(QueueToken).where(
-                QueueToken.visit_id == visit_id,
-                QueueToken.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    token = await _get_active_token_for_visit(db, visit_id)
     if token is not None and token.status in ("waiting", "ready", "called"):
         token.status = "completed"
         await db.flush()
@@ -872,8 +1227,8 @@ async def get_opd_flow_summary(db: AsyncSession) -> dict[str, Any]:
     ).scalars().all()
     longest_wait = 0
     for tok in waiting_tokens:
-        created = tok.created_at if tok.created_at.tzinfo else tok.created_at.replace(tzinfo=timezone.utc)
-        mins = int(max(0.0, (now - created).total_seconds() / 60.0))
+        started = _as_utc(tok.wait_started_at or tok.created_at)
+        mins = int(max(0.0, (now - started).total_seconds() / 60.0))
         if mins > longest_wait:
             longest_wait = mins
 
@@ -882,4 +1237,48 @@ async def get_opd_flow_summary(db: AsyncSession) -> dict[str, Any]:
         "by_state": states,
         "waiting_queue_count": len(waiting_tokens),
         "longest_wait_minutes": longest_wait,
+    }
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink visits, appointments, queue tokens, and referrals during temporary patient merge."""
+    del target_patient_code
+    visits = (
+        await db.execute(select(Visit).where(Visit.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in visits:
+        row.patient_id = target_patient_id
+
+    appts = (
+        await db.execute(select(Appointment).where(Appointment.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in appts:
+        row.patient_id = target_patient_id
+
+    tokens = (
+        await db.execute(select(QueueToken).where(QueueToken.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in tokens:
+        row.patient_id = target_patient_id
+
+    referrals = (
+        await db.execute(
+            select(PatientReferral).where(PatientReferral.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in referrals:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {
+        "visits": len(visits),
+        "appointments": len(appts),
+        "queue_tokens": len(tokens),
+        "referrals": len(referrals),
     }

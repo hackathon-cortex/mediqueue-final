@@ -782,3 +782,32 @@ async def list_patient_radiology_reports_summary(
         dto = await _hydrate_order(db, o)
         out.append(dto.model_dump(mode="json"))
     return out
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink radiology orders and reports during temporary patient merge."""
+    orders = (
+        await db.execute(
+            select(RadiologyOrder).where(RadiologyOrder.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in orders:
+        row.patient_id = target_patient_id
+        row.patient_code = target_patient_code
+
+    reports = (
+        await db.execute(
+            select(RadiologyReport).where(RadiologyReport.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in reports:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {"radiology_orders": len(orders), "radiology_reports": len(reports)}

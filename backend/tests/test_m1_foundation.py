@@ -8,7 +8,8 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.ids import next_business_id
+from app.core.db import ist_today
+from app.core.ids import next_business_id, next_daily_business_id
 from seed.seed_core import DEV_DEFAULT_BIOMETRIC_TOKEN, DEV_DEFAULT_PASSWORD, SEED_USERS
 
 
@@ -19,6 +20,11 @@ async def test_business_id_sequences(db_session: AsyncSession) -> None:
     assert await next_business_id(db_session, "PAT") == "PAT-000002"
     for prefix in ("VIS", "RX", "LAB", "RAD", "ADM", "BILL", "INV"):
         assert await next_business_id(db_session, prefix) == f"{prefix}-000001"
+
+    yymmdd = ist_today().strftime("%y%m%d")
+    for prefix in ("PAT", "REG", "TMP"):
+        assert await next_daily_business_id(db_session, prefix) == f"{prefix}-{yymmdd}-0001"
+        assert await next_daily_business_id(db_session, prefix) == f"{prefix}-{yymmdd}-0002"
 
 
 @pytest.mark.asyncio

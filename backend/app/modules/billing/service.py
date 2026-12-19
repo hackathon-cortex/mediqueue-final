@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
@@ -63,6 +64,13 @@ DEFAULT_ROLE_DISCOUNT_LIMITS: dict[str, Decimal] = {
 
 def _q2(val: Decimal) -> Decimal:
     return val.quantize(Decimal("0.01"))
+
+
+def _for_update(stmt: Any, db: AsyncSession) -> Any:
+    """Apply SELECT ... FOR UPDATE row lock when running on PostgreSQL."""
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        return stmt.with_for_update()
+    return stmt
 
 
 async def _recalculate_bill(db: AsyncSession, bill: Bill) -> None:
@@ -781,6 +789,119 @@ async def render_invoice_pdf(
     return inv.invoice_number, pdf_bytes
 
 
+async def _get_or_create_locked_consult_bill(
+    db: AsyncSession,
+    *,
+    visit: Any,
+    actor: CurrentUser,
+    ip_address: str,
+) -> Bill:
+    """Fetch and lock a visit's Bill, auto-creating consultation charge if none exists yet."""
+    bill = (
+        await db.execute(
+            _for_update(
+                select(Bill).where(Bill.visit_id == visit.id, Bill.is_deleted.is_(False)),
+                db,
+            )
+        )
+    ).scalar_one_or_none()
+    if bill is not None:
+        return bill
+
+    consult_fee = Decimal("500.00")
+    if visit.doctor_id is not None:
+        prof = await ensure_doctor_profile(db, visit.doctor_id)
+        consult_fee = prof.consultation_fee
+    await add_charge(
+        db,
+        visit_id=visit.id,
+        patient_id=visit.patient_id,
+        source="consult",
+        description=f"OPD Consultation ({visit.visit_code})",
+        unit_price=consult_fee,
+        actor_id=actor.id,
+        actor_role=actor.role,
+        ip_address=ip_address,
+    )
+    return (
+        await db.execute(
+            _for_update(
+                select(Bill).where(Bill.visit_id == visit.id, Bill.is_deleted.is_(False)),
+                db,
+            )
+        )
+    ).scalar_one()
+
+
+def _validate_bill_payment_guard(
+    bill: Bill,
+    *,
+    is_advance: bool,
+    amount: Decimal | None = None,
+) -> None:
+    """Reject payments on already-paid bills or amounts exceeding balance_due."""
+    if is_advance:
+        return
+    if bill.status == "paid" or bill.balance_due <= Decimal("0.00"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bill is already paid",
+        )
+    if amount is not None and amount > bill.balance_due:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Payment amount exceeds remaining balance",
+        )
+
+
+async def _apply_appointment_confirm_result(
+    db: AsyncSession,
+    *,
+    tx: PaymentTransaction,
+    bill: Bill,
+    confirm_res: Any,
+    actor_id: uuid.UUID | None,
+    actor_role: str,
+    ip_address: str,
+) -> RefundRequest | None:
+    """Record late-payment outcome (rebooked or refund_required) from appointment confirmation."""
+    if confirm_res is None:
+        return None
+    confirm_status = getattr(confirm_res, "status", None)
+    if confirm_status == "rebooked":
+        tx.late_payment_action = "rebooked"
+        return None
+    if confirm_status != "refund_required":
+        return None
+
+    now = datetime.now(timezone.utc)
+    tx.late_payment_action = "refund_required"
+    tx.refund_flagged_at = now
+    reason = getattr(confirm_res, "reason", None) or "Late payment received after slot expiry"
+    refund_req = RefundRequest(
+        bill_id=bill.id,
+        payment_id=tx.id,
+        amount=tx.amount,
+        reason=reason,
+        status="pending_refund",
+        processed_by=tx.collected_by or bill.patient_id,
+        processed_at=now,
+    )
+    db.add(refund_req)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor_id,
+        user_role=actor_role,
+        action="create",
+        entity_type="refund_request",
+        entity_id=refund_req.id,
+        after=serialize_model(refund_req),
+        ip_address=ip_address,
+    )
+    return refund_req
+
+
 async def create_payment_order(
     db: AsyncSession,
     *,
@@ -793,37 +914,18 @@ async def create_payment_order(
     if actor.role == "patient" and actor.patient_id != visit.patient_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
-    bill = (
-        await db.execute(
-            select(Bill).where(Bill.visit_id == visit.id, Bill.is_deleted.is_(False))
-        )
-    ).scalar_one_or_none()
-    if bill is None:
-        consult_fee = Decimal("500.00")
-        if visit.doctor_id is not None:
-            prof = await ensure_doctor_profile(db, visit.doctor_id)
-            consult_fee = prof.consultation_fee
-        await add_charge(
-            db,
-            visit_id=visit.id,
-            patient_id=visit.patient_id,
-            source="consult",
-            description=f"OPD Consultation ({visit.visit_code})",
-            unit_price=consult_fee,
-            actor_id=actor.id,
-            actor_role=actor.role,
-            ip_address=ip_address,
-        )
-        bill = await get_or_create_bill_for_visit(
-            db, visit_id=visit.id, patient_id=visit.patient_id
-        )
+    bill = await _get_or_create_locked_consult_bill(
+        db, visit=visit, actor=actor, ip_address=ip_address
+    )
+    _validate_bill_payment_guard(bill, is_advance=payload.is_advance)
 
-    charge_amount = _q2(payload.amount or bill.balance_due)
+    charge_amount = _q2(payload.amount if payload.amount is not None else bill.balance_due)
     if charge_amount <= Decimal("0.00"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Payment amount must be positive",
         )
+    _validate_bill_payment_guard(bill, is_advance=payload.is_advance, amount=charge_amount)
 
     gateway = get_payment_gateway()
     order = await gateway.create_order(
@@ -867,6 +969,20 @@ async def create_payment_order(
     )
 
 
+async def _idempotent_webhook_response(
+    db: AsyncSession, tx: PaymentTransaction
+) -> dict[str, str]:
+    bill = (
+        await db.execute(select(Bill).where(Bill.id == tx.bill_id, Bill.is_deleted.is_(False)))
+    ).scalar_one_or_none()
+    return {
+        "status": "idempotent_ok",
+        "payment_id": str(tx.id),
+        "transaction_id": str(tx.id),
+        "bill_status": bill.status if bill is not None else "unknown",
+    }
+
+
 async def process_payment_webhook(
     db: AsyncSession,
     *,
@@ -884,37 +1000,102 @@ async def process_payment_webhook(
         )
 
     idem_key = payload.idempotency_key or payload.gateway_payment_id
-    already = (
+    existing = (
         await db.execute(
-            select(PaymentTransaction).where(
-                PaymentTransaction.idempotency_key == idem_key,
-                PaymentTransaction.is_deleted.is_(False),
+            _for_update(
+                select(PaymentTransaction).where(
+                    PaymentTransaction.idempotency_key == idem_key,
+                    PaymentTransaction.is_deleted.is_(False),
+                ),
+                db,
             )
         )
     ).scalar_one_or_none()
-    if already is not None:
-        return {"status": "idempotent_ok", "transaction_id": str(already.id)}
+    if existing is not None:
+        return await _idempotent_webhook_response(db, existing)
 
     tx = (
         await db.execute(
-            select(PaymentTransaction).where(
-                PaymentTransaction.gateway_order_id == payload.gateway_order_id,
-                PaymentTransaction.is_deleted.is_(False),
+            _for_update(
+                select(PaymentTransaction).where(
+                    PaymentTransaction.gateway_order_id == payload.gateway_order_id,
+                    PaymentTransaction.is_deleted.is_(False),
+                ),
+                db,
             )
         )
     ).scalar_one_or_none()
     if tx is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
-    before = serialize_model(tx)
-    tx.gateway_payment_id = payload.gateway_payment_id
-    tx.idempotency_key = idem_key
+    if tx.status in ("paid", "failed", "refund_required"):
+        return {
+            "status": "idempotent_ok",
+            "payment_id": str(tx.id),
+            "transaction_id": str(tx.id),
+        }
 
-    if payload.event == "payment.captured":
-        tx.status = "paid"
-        bill = (await db.execute(select(Bill).where(Bill.id == tx.bill_id))).scalar_one()
-        await _recalculate_bill(db, bill)
-        await confirm_appointment_payment(db, visit_id=tx.visit_id)
+    before = serialize_model(tx)
+    is_paid = payload.event == "payment.captured"
+    bill: Bill | None = None
+    refund_req: RefundRequest | None = None
+
+    try:
+        tx.gateway_payment_id = payload.gateway_payment_id
+        tx.idempotency_key = idem_key
+
+        if is_paid:
+            tx.status = "paid"
+            await db.flush()
+            bill = (
+                await db.execute(_for_update(select(Bill).where(Bill.id == tx.bill_id), db))
+            ).scalar_one()
+            await _recalculate_bill(db, bill)
+            confirm_res = await confirm_appointment_payment(db, visit_id=tx.visit_id)
+            refund_req = await _apply_appointment_confirm_result(
+                db,
+                tx=tx,
+                bill=bill,
+                confirm_res=confirm_res,
+                actor_id=None,
+                actor_role="gateway_webhook",
+                ip_address=ip_address,
+            )
+        else:
+            tx.status = "failed"
+            await db.flush()
+            await fail_appointment_payment(db, visit_id=tx.visit_id)
+
+        await write_audit(
+            db,
+            user_id=None,
+            user_role="gateway_webhook",
+            action="update",
+            entity_type="payment_transaction",
+            entity_id=tx.id,
+            before=before,
+            after=serialize_model(tx),
+            ip_address=ip_address,
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raced = (
+            await db.execute(
+                select(PaymentTransaction).where(
+                    PaymentTransaction.idempotency_key == idem_key,
+                    PaymentTransaction.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if raced is not None:
+            return await _idempotent_webhook_response(db, raced)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Payment webhook conflict",
+        ) from exc
+
+    if is_paid and bill is not None:
         patient_dto = await get_patient_dto(db, tx.patient_id)
         await event_bus.publish(
             "payment_receipt",
@@ -925,32 +1106,39 @@ async def process_payment_webhook(
                 "bill_code": bill.bill_code,
             },
         )
-        await event_bus.publish(
-            "booking_confirmed",
-            {
-                "patient_id": str(tx.patient_id),
-                "phone": patient_dto.phone,
-                "visit_code": str(tx.visit_id),
-                "token_display": "Confirmed",
-            },
-        )
-    else:
-        tx.status = "failed"
-        await fail_appointment_payment(db, visit_id=tx.visit_id)
+        if refund_req is not None:
+            await event_bus.publish(
+                "payment_refund_required",
+                {
+                    "bill_id": str(bill.id),
+                    "bill_code": bill.bill_code,
+                    "payment_id": str(tx.id),
+                    "refund_request_id": str(refund_req.id),
+                    "visit_id": str(tx.visit_id),
+                    "patient_id": str(tx.patient_id),
+                    "amount": str(tx.amount),
+                    "reason": refund_req.reason,
+                },
+            )
+        else:
+            await event_bus.publish(
+                "booking_confirmed",
+                {
+                    "patient_id": str(tx.patient_id),
+                    "phone": patient_dto.phone,
+                    "visit_code": str(tx.visit_id),
+                    "token_display": "Confirmed",
+                },
+            )
 
-    await write_audit(
-        db,
-        user_id=None,
-        user_role="gateway_webhook",
-        action="update",
-        entity_type="payment_transaction",
-        entity_id=tx.id,
-        before=before,
-        after=serialize_model(tx),
-        ip_address=ip_address,
-    )
-    await db.commit()
-    return {"status": tx.status, "transaction_id": str(tx.id)}
+    resp: dict[str, str] = {
+        "status": tx.status,
+        "payment_id": str(tx.id),
+        "transaction_id": str(tx.id),
+    }
+    if tx.late_payment_action:
+        resp["late_payment_action"] = tx.late_payment_action
+    return resp
 
 
 async def record_counter_payment(
@@ -962,30 +1150,11 @@ async def record_counter_payment(
 ) -> PaymentTransaction:
     """Record cash, card-terminal ref, or UPI QR counter payment (no card numbers)."""
     visit = await get_visit_dto(db, payload.visit_id)
-    bill = (
-        await db.execute(
-            select(Bill).where(Bill.visit_id == visit.id, Bill.is_deleted.is_(False))
-        )
-    ).scalar_one_or_none()
-    if bill is None:
-        consult_fee = Decimal("500.00")
-        if visit.doctor_id is not None:
-            prof = await ensure_doctor_profile(db, visit.doctor_id)
-            consult_fee = prof.consultation_fee
-        await add_charge(
-            db,
-            visit_id=visit.id,
-            patient_id=visit.patient_id,
-            source="consult",
-            description=f"OPD Consultation ({visit.visit_code})",
-            unit_price=consult_fee,
-            actor_id=actor.id,
-            actor_role=actor.role,
-            ip_address=ip_address,
-        )
-        bill = await get_or_create_bill_for_visit(
-            db, visit_id=visit.id, patient_id=visit.patient_id
-        )
+    bill = await _get_or_create_locked_consult_bill(
+        db, visit=visit, actor=actor, ip_address=ip_address
+    )
+    charge_amount = _q2(payload.amount)
+    _validate_bill_payment_guard(bill, is_advance=payload.is_advance, amount=charge_amount)
 
     open_shift = (
         await db.execute(
@@ -1003,7 +1172,7 @@ async def record_counter_payment(
         patient_id=visit.patient_id,
         channel="counter",
         payment_mode=payload.payment_mode,
-        amount=_q2(payload.amount),
+        amount=charge_amount,
         is_advance=payload.is_advance,
         status="paid",
         provider="counter",
@@ -1014,7 +1183,16 @@ async def record_counter_payment(
     db.add(tx)
     await db.flush()
     await _recalculate_bill(db, bill)
-    await confirm_appointment_payment(db, visit_id=visit.id)
+    confirm_res = await confirm_appointment_payment(db, visit_id=visit.id)
+    refund_req = await _apply_appointment_confirm_result(
+        db,
+        tx=tx,
+        bill=bill,
+        confirm_res=confirm_res,
+        actor_id=actor.id,
+        actor_role=actor.role,
+        ip_address=ip_address,
+    )
 
     await write_audit(
         db,
@@ -1028,6 +1206,21 @@ async def record_counter_payment(
     )
     await db.commit()
     await db.refresh(tx)
+
+    if refund_req is not None:
+        await event_bus.publish(
+            "payment_refund_required",
+            {
+                "bill_id": str(bill.id),
+                "bill_code": bill.bill_code,
+                "payment_id": str(tx.id),
+                "refund_request_id": str(refund_req.id),
+                "visit_id": str(tx.visit_id),
+                "patient_id": str(tx.patient_id),
+                "amount": str(tx.amount),
+                "reason": refund_req.reason,
+            },
+        )
     return tx
 
 
@@ -1318,4 +1511,57 @@ async def get_finance_analytics_summary(db: AsyncSession) -> dict[str, Any]:
         "collected_inr": collected,
         "outstanding_inr": outstanding,
         "revenue_by_source": by_source,
+    }
+
+
+async def relink_patient_records(
+    db: AsyncSession,
+    *,
+    source_patient_id: uuid.UUID,
+    target_patient_id: uuid.UUID,
+    target_patient_code: str,
+) -> dict[str, int]:
+    """Relink bills, bill items, discount requests, invoices, and payments during patient merge."""
+    del target_patient_code
+    bills = (
+        await db.execute(select(Bill).where(Bill.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in bills:
+        row.patient_id = target_patient_id
+
+    items = (
+        await db.execute(select(BillItem).where(BillItem.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in items:
+        row.patient_id = target_patient_id
+
+    discounts = (
+        await db.execute(
+            select(DiscountRequest).where(DiscountRequest.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in discounts:
+        row.patient_id = target_patient_id
+
+    invoices = (
+        await db.execute(select(Invoice).where(Invoice.patient_id == source_patient_id))
+    ).scalars().all()
+    for row in invoices:
+        row.patient_id = target_patient_id
+
+    payments = (
+        await db.execute(
+            select(PaymentTransaction).where(PaymentTransaction.patient_id == source_patient_id)
+        )
+    ).scalars().all()
+    for row in payments:
+        row.patient_id = target_patient_id
+
+    await db.flush()
+    return {
+        "bills": len(bills),
+        "bill_items": len(items),
+        "discount_requests": len(discounts),
+        "invoices": len(invoices),
+        "payment_transactions": len(payments),
     }

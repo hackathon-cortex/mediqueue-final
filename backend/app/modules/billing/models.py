@@ -139,6 +139,8 @@ class PaymentTransaction(Base, BaseModelMixin):
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     shift_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
     collected_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    late_payment_action: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    refund_flagged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RefundRequest(Base, BaseModelMixin):

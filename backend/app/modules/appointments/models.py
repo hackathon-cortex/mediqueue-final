@@ -4,10 +4,10 @@ import uuid
 from datetime import date, datetime, time
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, String, Time, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, Time, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base, BaseModelMixin
+from app.core.db import Base, BaseModelMixin, utc_now
 
 
 class Visit(Base, BaseModelMixin):
@@ -36,6 +36,19 @@ class Appointment(Base, BaseModelMixin):
     """Scheduled or walk-in appointment tied to a Visit and optional AppointmentSlot."""
 
     __tablename__ = "appointments"
+    __table_args__ = (
+        Index(
+            "uq_active_appointment_per_slot",
+            "slot_id",
+            unique=True,
+            sqlite_where=text(
+                "slot_id IS NOT NULL AND status IN ('held', 'confirmed', 'checked_in') AND is_deleted = 0"
+            ),
+            postgresql_where=text(
+                "slot_id IS NOT NULL AND status IN ('held', 'confirmed', 'checked_in') AND is_deleted = false"
+            ),
+        ),
+    )
 
     visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), unique=True, nullable=False, index=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
@@ -67,3 +80,25 @@ class QueueToken(Base, BaseModelMixin):
     priority_rank: Mapped[int] = mapped_column(Integer, nullable=False, default=3, index=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="waiting", index=True)
     estimated_wait_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    wait_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    returned_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    returned_from_doctor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    referral_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+
+
+class PatientReferral(Base, BaseModelMixin):
+    """Cross-doctor or cross-department patient referral on an active Visit."""
+
+    __tablename__ = "patient_referrals"
+
+    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    from_doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    to_doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    to_department: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    urgency: Mapped[str] = mapped_column(String(24), nullable=False, default="routine")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    new_token_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    referred_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    referred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

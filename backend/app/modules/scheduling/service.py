@@ -7,10 +7,12 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import serialize_model, write_audit
 from app.core.deps import CurrentUser
+from app.core.events import event_bus
 from app.modules.scheduling.models import (
     AppointmentSlot,
     DoctorLeave,
@@ -29,6 +31,14 @@ from app.modules.scheduling.schemas import (
     SlotRead,
 )
 from app.modules.staff.service import get_staff_dto, list_doctors_dto
+
+
+def _for_update(stmt: Any, db: AsyncSession) -> Any:
+    """Apply row-level FOR UPDATE locking when running on PostgreSQL."""
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        return stmt.with_for_update()
+    return stmt
 
 
 async def ensure_doctor_profile(db: AsyncSession, doctor_id: uuid.UUID) -> DoctorProfile:
@@ -368,6 +378,7 @@ async def get_or_generate_slots(
 
     if existing:
         now = datetime.now(timezone.utc)
+        released_slots: list[AppointmentSlot] = []
         for s in existing:
             if s.state == "held" and s.held_until is not None:
                 held_until = s.held_until if s.held_until.tzinfo else s.held_until.replace(tzinfo=timezone.utc)
@@ -375,7 +386,14 @@ async def get_or_generate_slots(
                     s.state = "free"
                     s.held_until = None
                     s.held_by_visit_id = None
+                    released_slots.append(s)
         await db.commit()
+        for s in released_slots:
+            await event_bus.publish(
+                "slot_released",
+                SlotRead.model_validate(s).model_dump(mode="json"),
+                ws_channel="ws:slots",
+            )
         return list(existing)
 
     rosters = (
@@ -435,23 +453,32 @@ async def hold_slot(
     *,
     slot_id: uuid.UUID,
     visit_id: uuid.UUID,
-    hold_minutes: int,
+    hold_minutes: int | None = None,
 ) -> SlotRead:
     """Cross-module service: place a timed hold on a free slot."""
-    slot = (
-        await db.execute(
-            select(AppointmentSlot).where(
-                AppointmentSlot.id == slot_id,
-                AppointmentSlot.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    if hold_minutes is None:
+        from app.modules.admin.service import get_slot_hold_minutes
+
+        hold_minutes = await get_slot_hold_minutes(db)
+
+    stmt = _for_update(
+        select(AppointmentSlot).where(
+            AppointmentSlot.id == slot_id,
+            AppointmentSlot.is_deleted.is_(False),
+        ),
+        db,
+    )
+    slot = (await db.execute(stmt)).scalar_one_or_none()
     if slot is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Slot not found")
 
     now = datetime.now(timezone.utc)
     if slot.state == "held" and slot.held_until is not None:
-        held_until = slot.held_until if slot.held_until.tzinfo else slot.held_until.replace(tzinfo=timezone.utc)
+        held_until = (
+            slot.held_until
+            if slot.held_until.tzinfo
+            else slot.held_until.replace(tzinfo=timezone.utc)
+        )
         if held_until <= now:
             slot.state = "free"
             slot.held_until = None
@@ -466,8 +493,22 @@ async def hold_slot(
     slot.state = "held"
     slot.held_until = now + timedelta(minutes=hold_minutes)
     slot.held_by_visit_id = visit_id
-    await db.flush()
-    return SlotRead.model_validate(slot)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Slot is no longer available",
+        ) from exc
+
+    slot_dto = SlotRead.model_validate(slot)
+    await event_bus.publish(
+        "slot_held",
+        slot_dto.model_dump(mode="json"),
+        ws_channel="ws:slots",
+    )
+    return slot_dto
 
 
 async def confirm_slot_booking(
@@ -477,70 +518,109 @@ async def confirm_slot_booking(
     visit_id: uuid.UUID,
 ) -> SlotRead:
     """Cross-module service: mark a held or free slot as booked for a visit."""
-    slot = (
-        await db.execute(
-            select(AppointmentSlot).where(
-                AppointmentSlot.id == slot_id,
-                AppointmentSlot.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    stmt = _for_update(
+        select(AppointmentSlot).where(
+            AppointmentSlot.id == slot_id,
+            AppointmentSlot.is_deleted.is_(False),
+        ),
+        db,
+    )
+    slot = (await db.execute(stmt)).scalar_one_or_none()
     if slot is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Slot not found")
 
     if slot.state == "booked" and slot.held_by_visit_id != visit_id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Slot already booked")
+    if slot.state == "held" and slot.held_by_visit_id != visit_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Slot is currently held by another visit",
+        )
     if slot.state == "blocked":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Slot is blocked")
 
     slot.state = "booked"
     slot.held_until = None
     slot.held_by_visit_id = visit_id
-    await db.flush()
-    return SlotRead.model_validate(slot)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Slot booking conflict",
+        ) from exc
+
+    slot_dto = SlotRead.model_validate(slot)
+    await event_bus.publish(
+        "slot_booked",
+        slot_dto.model_dump(mode="json"),
+        ws_channel="ws:slots",
+    )
+    return slot_dto
 
 
 async def release_slot(db: AsyncSession, *, slot_id: uuid.UUID) -> None:
     """Cross-module service: release a held or booked slot back to free."""
-    slot = (
-        await db.execute(
-            select(AppointmentSlot).where(
-                AppointmentSlot.id == slot_id,
-                AppointmentSlot.is_deleted.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
+    stmt = _for_update(
+        select(AppointmentSlot).where(
+            AppointmentSlot.id == slot_id,
+            AppointmentSlot.is_deleted.is_(False),
+        ),
+        db,
+    )
+    slot = (await db.execute(stmt)).scalar_one_or_none()
     if slot is not None and slot.state in ("held", "booked"):
         slot.state = "free"
         slot.held_until = None
         slot.held_by_visit_id = None
         await db.flush()
+        await event_bus.publish(
+            "slot_released",
+            SlotRead.model_validate(slot).model_dump(mode="json"),
+            ws_channel="ws:slots",
+        )
+
+
+release_slot_hold = release_slot
 
 
 async def release_expired_slot_holds(db: AsyncSession) -> list[uuid.UUID]:
     """Release all slots whose hold window has expired and return released visit IDs."""
     now = datetime.now(timezone.utc)
-    held_slots = (
-        await db.execute(
-            select(AppointmentSlot).where(
-                AppointmentSlot.state == "held",
-                AppointmentSlot.is_deleted.is_(False),
-            )
-        )
-    ).scalars().all()
+    stmt = _for_update(
+        select(AppointmentSlot).where(
+            AppointmentSlot.state == "held",
+            AppointmentSlot.is_deleted.is_(False),
+        ),
+        db,
+    )
+    held_slots = (await db.execute(stmt)).scalars().all()
 
     released_visit_ids: list[uuid.UUID] = []
+    released_slots: list[AppointmentSlot] = []
     for slot in held_slots:
         if slot.held_until is None:
             continue
-        held_until = slot.held_until if slot.held_until.tzinfo else slot.held_until.replace(tzinfo=timezone.utc)
+        held_until = (
+            slot.held_until
+            if slot.held_until.tzinfo
+            else slot.held_until.replace(tzinfo=timezone.utc)
+        )
         if held_until <= now:
             if slot.held_by_visit_id is not None:
                 released_visit_ids.append(slot.held_by_visit_id)
             slot.state = "free"
             slot.held_until = None
             slot.held_by_visit_id = None
+            released_slots.append(slot)
     await db.flush()
+    for slot in released_slots:
+        await event_bus.publish(
+            "slot_released",
+            SlotRead.model_validate(slot).model_dump(mode="json"),
+            ws_channel="ws:slots",
+        )
     return released_visit_ids
 
 
