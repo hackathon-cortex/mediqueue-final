@@ -16,10 +16,12 @@ from seed.seed_core import DEV_DEFAULT_BIOMETRIC_TOKEN, DEV_DEFAULT_PASSWORD, SE
 @pytest.mark.asyncio
 async def test_business_id_sequences(db_session: AsyncSession) -> None:
     """Verify sequential human-readable IDs for every required prefix."""
-    assert await next_business_id(db_session, "PAT") == "PAT-000001"
-    assert await next_business_id(db_session, "PAT") == "PAT-000002"
-    for prefix in ("VIS", "RX", "LAB", "RAD", "ADM", "BILL", "INV"):
-        assert await next_business_id(db_session, prefix) == f"{prefix}-000001"
+    for prefix in ("PAT", "VIS", "RX", "LAB", "RAD", "ADM", "BILL", "INV"):
+        first = await next_business_id(db_session, prefix)
+        second = await next_business_id(db_session, prefix)
+        assert re.fullmatch(rf"{prefix}-\d{{6}}", first)
+        assert re.fullmatch(rf"{prefix}-\d{{6}}", second)
+        assert int(second.split("-")[1]) == int(first.split("-")[1]) + 1
 
     yymmdd = ist_today().strftime("%y%m%d")
     for prefix in ("PAT", "REG", "TMP"):

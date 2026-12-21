@@ -3,10 +3,11 @@
 OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 
 ## WebSocket Channels
-- `ws://<host>/ws/queue` — Live OPD queue & wait-time updates (Redis pub/sub)
-- `ws://<host>/ws/beds` — Live inpatient bed board & occupancy updates
-- `ws://<host>/ws/alarms` — Live ICU physiological alarm & emergency code broadcasts
-- `ws://<host>/ws/admin` — Live Admin Command Centre overview updates
+- `ws://<host>/ws/queue` — Live OPD queue & wait-time updates (Redis pub/sub `ws:queue` with `LocalWebSocketHub` fallback; Bearer JWT auth requiring `queue:read`; role-scoped so `doctor` receives only their own `doctor_id` updates and `patient` receives only their own `patient_id` items with minimal fields)
+- `ws://<host>/ws/beds` — Live inpatient bed board & occupancy updates (Bearer JWT auth requiring `beds:read`)
+- `ws://<host>/ws/alarms` — Live ICU physiological alarm, monitor-offline & emergency code broadcasts (Bearer JWT auth requiring `icu:read`; sends persisted active/escalated alarms snapshot immediately on connect/reconnect)
+- `ws://<host>/ws/admin` — Live Admin Command Centre overview updates (Bearer JWT auth requiring `admin:overview`)
+- `ws://<host>/ws/slots` — Live doctor schedule slot updates: `slot_held`, `slot_booked`, and `slot_released` events (Bearer JWT auth requiring `scheduling:read`, `appointments:read`, or `appointments:read_own`)
 
 ## REST Endpoints (`/api/v1`)
 
@@ -32,7 +33,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/auth/me` | Me | Bearer JWT |
 | `POST` | `/api/v1/auth/otp` | Otp Action | Public / Signature / Device Key |
 | `POST` | `/api/v1/auth/refresh` | Refresh | Public / Signature / Device Key |
-| `POST` | `/api/v1/auth/signup` | Patient Self-Signup | Public / Signature / Device Key |
+| `POST` | `/api/v1/auth/signup` | Signup Patient | Public / Signature / Device Key |
 | `GET` | `/api/v1/beds` | List Beds | Bearer JWT |
 | `POST` | `/api/v1/beds` | Create Bed | Bearer JWT |
 | `GET` | `/api/v1/beds/metrics` | Get Metrics | Bearer JWT |
@@ -71,6 +72,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/icu/alerts` | List Alerts | Bearer JWT |
 | `POST` | `/api/v1/icu/alerts/{alarm_id}/ack` | Ack Alert | Bearer JWT |
 | `POST` | `/api/v1/icu/emergency-codes` | Trigger Code | Bearer JWT |
+| `POST` | `/api/v1/icu/monitors/check-stale` | Check Stale Monitors | Bearer JWT |
 | `POST` | `/api/v1/icu/readings` | Create Reading | Bearer JWT |
 | `GET` | `/api/v1/icu/rounds` | Get Rounds | Bearer JWT |
 | `GET` | `/api/v1/icu/thresholds` | Get Thresholds | Bearer JWT |
@@ -102,9 +104,13 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/nursing/reports` | List Nursing Reports | Bearer JWT |
 | `POST` | `/api/v1/patients` | Create Patient | Bearer JWT |
 | `GET` | `/api/v1/patients` | Search Patients | Bearer JWT |
+| `POST` | `/api/v1/patients/merge` | Merge Temporary Patient | Bearer JWT |
+| `POST` | `/api/v1/patients/temporary` | Create Temporary Patient | Bearer JWT |
 | `GET` | `/api/v1/patients/{patient_id}` | Get Patient | Bearer JWT |
 | `PATCH` | `/api/v1/patients/{patient_id}` | Update Patient | Bearer JWT |
+| `POST` | `/api/v1/patients/{patient_id}/aliases` | Add Patient Alias | Bearer JWT |
 | `GET` | `/api/v1/patients/{patient_id}/history` | Get Patient History | Bearer JWT |
+| `POST` | `/api/v1/patients/{patient_id}/renew` | Renew Patient Registration | Bearer JWT |
 | `POST` | `/api/v1/payments/cash` | Record Counter Payment | Bearer JWT |
 | `POST` | `/api/v1/payments/create-order` | Create Payment Order | Bearer JWT |
 | `POST` | `/api/v1/payments/webhook` | Payment Webhook | Public / Signature / Device Key |
@@ -116,8 +122,10 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/prescriptions` | List Prescriptions | Bearer JWT |
 | `POST` | `/api/v1/prescriptions/{prescription_id}/dispense` | Dispense Prescription | Bearer JWT |
 | `POST` | `/api/v1/prescriptions/{prescription_id}/items/{item_id}/approve-substitute` | Approve Substitute | Bearer JWT |
+| `POST` | `/api/v1/prescriptions/{prescription_id}/override-safety` | Override Prescription Safety | Bearer JWT |
 | `POST` | `/api/v1/prescriptions/{prescription_id}/revise` | Revise Prescription | Bearer JWT |
 | `GET` | `/api/v1/queue` | Get Queue | Bearer JWT |
+| `POST` | `/api/v1/queue/{token_id}/return` | Return Wrong Assignment | Bearer JWT |
 | `GET` | `/api/v1/radiology/modalities` | Get Modalities | Bearer JWT |
 | `POST` | `/api/v1/radiology/modalities` | Upsert Modality | Bearer JWT |
 | `POST` | `/api/v1/radiology/orders` | Create Order | Bearer JWT |
@@ -141,6 +149,8 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/rosters` | Get Rosters | Bearer JWT |
 | `GET` | `/api/v1/settings` | Get Settings List | Bearer JWT |
 | `PUT` | `/api/v1/settings` | Update Setting | Bearer JWT |
+| `GET` | `/api/v1/settings/operational` | Get Operational Settings | Bearer JWT |
+| `PUT` | `/api/v1/settings/operational` | Update Operational Settings | Bearer JWT |
 | `GET` | `/api/v1/shifts` | List Shifts | Bearer JWT |
 | `POST` | `/api/v1/shifts/close` | Close Shift | Bearer JWT |
 | `POST` | `/api/v1/shifts/open` | Open Shift | Bearer JWT |
@@ -161,6 +171,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `PATCH` | `/api/v1/triage/{triage_id}/override` | Override Or Confirm Triage | Bearer JWT |
 | `GET` | `/api/v1/visits` | List Visits | Bearer JWT |
 | `POST` | `/api/v1/visits/{visit_id}/check-in` | Check In Visit | Bearer JWT |
+| `POST` | `/api/v1/visits/{visit_id}/refer` | Refer Patient | Bearer JWT |
 | `GET` | `/api/v1/visits/{visit_id}/summary` | Get Visit Summary | Bearer JWT |
 | `POST` | `/api/v1/visits/{visit_id}/vitals` | Record Vitals | Bearer JWT |
 | `GET` | `/api/v1/visits/{visit_id}/vitals` | Get Vitals | Bearer JWT |

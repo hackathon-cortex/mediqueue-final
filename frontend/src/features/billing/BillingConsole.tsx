@@ -47,6 +47,7 @@ export function BillingConsole() {
   const [payMode, setPayMode] = useState<"cash" | "card" | "upi_qr" | "insurance">("cash");
   const [payRef, setPayRef] = useState("");
   const [isAdvance, setIsAdvance] = useState(false);
+  const [submittingPay, setSubmittingPay] = useState(false);
 
   // Discount request form
   const [discType, setDiscType] = useState<"amount" | "percent">("amount");
@@ -129,23 +130,29 @@ export function BillingConsole() {
   const handleCounterPay = async (e: FormEvent) => {
     e.preventDefault();
     if (!detail) return;
-    const { error } = await apiClient.POST("/api/v1/payments/cash", {
-      body: {
-        visit_id: detail.bill.visit_id,
-        amount: payAmount,
-        payment_mode: payMode,
-        reference_number: payRef.trim() || null,
-        is_advance: isAdvance
+    if (!isAdvance && Number(detail.bill.balance_due) <= 0) return;
+    setSubmittingPay(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/payments/cash", {
+        body: {
+          visit_id: detail.bill.visit_id,
+          amount: payAmount,
+          payment_mode: payMode,
+          reference_number: payRef.trim() || null,
+          is_advance: isAdvance
+        }
+      });
+      if (error) {
+        pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+        return;
       }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({ title: t("paymentRecorded"), variant: "success" });
+      setPayRef("");
+      void loadDetail(detail.bill.id);
+      void loadBills();
+    } finally {
+      setSubmittingPay(false);
     }
-    pushToast({ title: t("paymentRecorded"), variant: "success" });
-    setPayRef("");
-    void loadDetail(detail.bill.id);
-    void loadBills();
   };
 
   const handleDiscountRequest = async (e: FormEvent) => {
@@ -390,6 +397,51 @@ export function BillingConsole() {
               ))}
             </div>
 
+            {detail.payments.length > 0 && (
+              <div className="space-y-2 border-t border-border pt-4">
+                <h4 className="text-sm font-semibold">{t("paidTotal")}</h4>
+                <div className="space-y-1.5 text-xs">
+                  {detail.payments.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold">{p.amount}</span>
+                        <span className="uppercase text-muted-foreground">
+                          {p.payment_mode}
+                        </span>
+                        {p.reference_number && (
+                          <span className="font-mono text-muted-foreground">
+                            ({p.reference_number})
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge
+                          label={p.status}
+                          tone={
+                            p.status === "paid" || p.status === "captured"
+                              ? "success"
+                              : "info"
+                          }
+                        />
+                        {p.late_payment_action === "refund_required" && (
+                          <StatusBadge
+                            label={t("refundRequiredBadge")}
+                            tone="danger"
+                          />
+                        )}
+                        {p.late_payment_action === "rebooked" && (
+                          <StatusBadge label={t("rebookedBadge")} tone="info" />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleAddCharge} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
               <h4 className="sm:col-span-2 text-sm font-semibold">{t("addChargeTitle")}</h4>
               <FormField id="chgSource" label={t("source")}>
@@ -541,10 +593,19 @@ export function BillingConsole() {
                 />
                 <span>{t("isAdvance")}</span>
               </label>
+              {Number(detail.bill.balance_due) <= 0 && (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 sm:col-span-2">
+                  {t("alreadyPaidHint")}
+                </p>
+              )}
               <div className="sm:col-span-2">
                 <button
                   type="submit"
-                  className="min-h-[42px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"
+                  disabled={
+                    submittingPay ||
+                    (!isAdvance && Number(detail.bill.balance_due) <= 0)
+                  }
+                  className="min-h-[42px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("recordPaymentBtn")}
                 </button>

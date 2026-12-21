@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Pill,
+  Printer,
   ScanLine,
   Sparkles,
   Stethoscope,
@@ -43,6 +44,23 @@ const NAV_ITEMS: NavItem[] = [
   { key: "beds", href: "/beds", roles: ["admin", "bed_manager", "icu_nurse", "doctor"], icon: BedDouble },
   { key: "housekeeping", href: "/housekeeping", roles: ["admin", "housekeeping", "bed_manager"], icon: Sparkles },
   { key: "billing", href: "/billing", roles: ["admin", "billing", "front_desk"], icon: CreditCard },
+  {
+    key: "downtime",
+    href: "/downtime",
+    roles: [
+      "admin",
+      "front_desk",
+      "opd_nurse",
+      "icu_nurse",
+      "doctor",
+      "pharmacist",
+      "lab_staff",
+      "radiology_staff",
+      "bed_manager",
+      "billing"
+    ],
+    icon: Printer
+  },
   { key: "admin", href: "/admin", roles: ["admin"], icon: LayoutDashboard },
   { key: "portal", href: "/portal", roles: ["admin", "patient"], icon: UserCheck }
 ];
@@ -137,7 +155,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 border-r border-border lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-border lg:block print:hidden">
         {content}
       </aside>
       {open && (

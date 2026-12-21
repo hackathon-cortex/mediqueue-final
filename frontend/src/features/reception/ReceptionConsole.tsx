@@ -358,6 +358,7 @@ export function ReceptionConsole() {
     const { data, error } = await apiClient.POST("/api/v1/patients", {
       body: {
         phone: regPhone.trim(),
+        is_temporary: false,
         full_name: regName.trim(),
         age: regAge ? Number(regAge) : null,
         gender: regGender,

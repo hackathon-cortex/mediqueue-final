@@ -8,6 +8,7 @@ import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
+import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { apiClient, getStoredTokens } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useAuth } from "@/lib/auth";
@@ -145,24 +146,67 @@ export function PatientPortal() {
     void loadAll();
   }, [loadAll]);
 
-  useEffect(() => {
+  const loadSlots = useCallback(async () => {
     if (!doctorId) return;
-    const loadSlots = async () => {
-      const { data } = await apiClient.GET("/api/v1/doctors/{doctor_id}/slots", {
-        params: { path: { doctor_id: doctorId }, query: { date: slotDate } }
-      });
-      const free = (data ?? []).filter((s) => s.state === "free");
-      setSlots(free);
-      setSlotId(free[0]?.id ?? "");
-    };
-    void loadSlots();
+    const { data } = await apiClient.GET("/api/v1/doctors/{doctor_id}/slots", {
+      params: { path: { doctor_id: doctorId }, query: { date: slotDate } }
+    });
+    const free = (data ?? []).filter((s) => s.state === "free");
+    setSlots(free);
+    setSlotId((prev) =>
+      prev && free.some((s) => s.id === prev) ? prev : free[0]?.id ?? ""
+    );
   }, [doctorId, slotDate]);
 
-  useWebSocket<{ items?: QueueTokenRead[] }>("/ws/queue", {
+  useEffect(() => {
+    void loadSlots();
+  }, [loadSlots]);
+
+  const { status: wsStatus } = useWebSocket<{
+    doctor_id?: string;
+    items?: QueueTokenRead[];
+  }>("/ws/queue", {
     onMessage: (msg) => {
-      if (msg?.items) {
-        setQueueItems(msg.items);
+      if (!Array.isArray(msg?.items)) return;
+      const incoming = msg.items;
+      const scopedDoctorId = msg.doctor_id ?? incoming[0]?.doctor_id;
+      if (incoming.length === 0 && !scopedDoctorId) {
+        return;
       }
+      setQueueItems((prev) => {
+        if (scopedDoctorId) {
+          const retained = prev.filter((item) => item.doctor_id !== scopedDoctorId);
+          return [...retained, ...incoming];
+        }
+        const byId = new Map(prev.map((item) => [item.id, item]));
+        for (const item of incoming) {
+          byId.set(item.id, item);
+        }
+        return Array.from(byId.values());
+      });
+    },
+    onReconnect: () => {
+      void loadAll();
+    }
+  });
+
+  useWebSocket<{
+    event?: string;
+    doctor_id?: string;
+    slot_date?: string;
+    date?: string;
+  }>("/ws/slots", {
+    enabled: Boolean(doctorId),
+    onMessage: (msg) => {
+      if (!msg) return;
+      const msgDoc = msg.doctor_id;
+      const msgDate = msg.slot_date ?? msg.date;
+      if (msgDoc && msgDoc !== doctorId) return;
+      if (msgDate && msgDate !== slotDate) return;
+      void loadSlots();
+    },
+    onReconnect: () => {
+      void loadSlots();
     }
   });
 
@@ -276,6 +320,8 @@ export function PatientPortal() {
           </div>
         }
       />
+
+      <WsStatusBanner status={wsStatus} />
 
       {patientProfile && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

@@ -7,13 +7,13 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.testclient import TestClient
 
 from app.core.events import LocalWebSocketHub
 from app.main import app
 from app.modules.appointments.models import Appointment
 from app.modules.appointments.service import expire_held_appointments
 from app.modules.scheduling.models import AppointmentSlot
+from tests.ws_helpers import asgi_ws_connect
 
 
 @pytest.mark.asyncio
@@ -262,19 +262,12 @@ async def test_slot_hold_timeout_expiration_releases_slot(
 @pytest.mark.asyncio
 async def test_ws_queue_receives_broadcast(client: AsyncClient, auth_headers_for) -> None:
     """Verify /ws/queue accepts an authenticated connection and receives queue broadcasts."""
-    import asyncio
-
     token = (await auth_headers_for("doctor"))["Authorization"].split()[1]
 
-    def _run() -> str:
-        with TestClient(app) as tc:
-            with tc.websocket_connect(f"/ws/queue?token={token}") as ws:
-                asyncio.run(
-                    LocalWebSocketHub.broadcast(
-                        "ws:queue",
-                        {"event": "queue_updated", "data": {"items": []}},
-                    )
-                )
-                return ws.receive_json()["event"]
-
-    assert await asyncio.to_thread(_run) == "queue_updated"
+    async with asgi_ws_connect(app, f"/ws/queue?token={token}") as ws:
+        await LocalWebSocketHub.broadcast(
+            "ws:queue",
+            {"event": "queue_updated", "data": {"items": []}},
+        )
+        msg = await ws.receive_json()
+        assert msg["event"] == "queue_updated"

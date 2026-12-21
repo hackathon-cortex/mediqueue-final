@@ -1,18 +1,20 @@
 """Phase 4 tests: silent-monitor alarm, no duplicate alarms, and WebSocket authentication."""
 
-from datetime import timedelta
+import asyncio
+from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.db import utc_now
+from app.core.events import LocalWebSocketHub
 from app.main import app
 from app.modules.icu.models import IcuAlarm
 from app.modules.icu.service import check_stale_monitors, ensure_icu_thresholds, run_icu_escalations
+from tests.ws_helpers import asgi_ws_connect
 
 
 async def _icu_patient_on_monitor(client: AsyncClient, auth_headers_for) -> dict:
@@ -168,10 +170,182 @@ async def test_unanswered_alarm_escalates_repeats_and_triggers_fallback_once(
     assert (await _alarm()).fallback_dispatched_at == first_dispatch
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["/ws/slots", "/ws/alarms", "/ws/queue", "/ws/beds", "/ws/admin"])
-def test_websockets_reject_missing_token(path: str) -> None:
+async def test_websockets_reject_missing_token(path: str) -> None:
     """Every live channel refuses a connection that has no valid token."""
-    with TestClient(app) as sync_client:
-        with pytest.raises(WebSocketDisconnect):
-            with sync_client.websocket_connect(path) as ws:
-                ws.receive_text()
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        async with asgi_ws_connect(app, path):
+            pass
+    assert exc_info.value.code == 4401
+
+
+@pytest.mark.asyncio
+async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
+    client: AsyncClient, db_session: AsyncSession, auth_headers_for
+) -> None:
+    """Verify WS role checks, /ws/slots events, /ws/queue doctor/patient scoping, and ICU reconnect reload."""
+    admin = await auth_headers_for("admin")
+    front_desk = await auth_headers_for("front_desk")
+    doctor = await auth_headers_for("doctor")
+    icu_nurse = await auth_headers_for("icu_nurse")
+    housekeeping = await auth_headers_for("housekeeping")
+
+    hk_token = housekeeping["Authorization"].split()[1]
+    icu_token = icu_nurse["Authorization"].split()[1]
+    fd_token = front_desk["Authorization"].split()[1]
+    doc_token = doctor["Authorization"].split()[1]
+
+    # 1. Role rejection (4403): housekeeping cannot connect to /ws/alarms or /ws/admin
+    for path in ("/ws/alarms", "/ws/admin"):
+        with pytest.raises(WebSocketDisconnect) as denied:
+            async with asgi_ws_connect(app, f"{path}?token={hk_token}"):
+                pass
+        assert denied.value.code == 4403
+
+    # 2. ICU alarm persistence & reload on WS reconnect
+    await _icu_patient_on_monitor(client, auth_headers_for)
+    created = await check_stale_monitors(db_session, now=utc_now() + timedelta(hours=1))
+    await db_session.commit()
+    assert len(created) == 1
+    alarm_id = str(created[0].id)
+
+    async def _connect_and_get_snapshot() -> list[str]:
+        async with asgi_ws_connect(app, f"/ws/alarms?token={icu_token}") as ws:
+            snap = await ws.receive_json()
+            assert snap["event"] == "icu_alarm_stream"
+            await ws.send_text("ping")
+            pong = await ws.receive_json()
+            assert pong["event"] == "heartbeat"
+            assert pong["type"] == "pong"
+            return [a["id"] for a in snap["data"]["alarms"]]
+
+    first_ids = await _connect_and_get_snapshot()
+    reconnected_ids = await _connect_and_get_snapshot()
+    assert alarm_id in first_ids
+    assert alarm_id in reconnected_ids
+
+    # 3. /ws/slots emits slot_held, slot_released
+    doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
+    day = (date.today() + timedelta(days=5)).isoformat()
+    slots = (await client.get(f"/api/v1/doctors/{doc_id}/slots?date={day}", headers=front_desk)).json()
+    slot_id = slots[0]["id"]
+
+    pat = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919877000010", "full_name": "Slot Event Patient", "gender": "female"},
+        )
+    ).json()
+
+    async with asgi_ws_connect(app, f"/ws/slots?token={fd_token}") as ws_slots:
+        await asyncio.sleep(0.05)
+        booked = await client.post(
+            "/api/v1/appointments",
+            headers=front_desk,
+            json={"patient_id": pat["id"], "doctor_id": doc_id, "slot_id": slot_id},
+        )
+        assert booked.status_code == 201
+        ev1 = await ws_slots.receive_json()
+        assert ev1["event"] == "slot_held"
+
+        appt_id = booked.json()["appointment"]["id"]
+        await client.post(
+            f"/api/v1/appointments/{appt_id}/cancel",
+            headers=front_desk,
+            json={"reason": "Reschedule"},
+        )
+        ev2 = await ws_slots.receive_json()
+        assert ev2["event"] == "slot_released"
+
+    # 4. /ws/queue per-doctor & per-patient scoping
+    signup_res = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "email": "ws.scope.patient@example.com",
+            "password": "StrongPassword!123",
+            "full_name": "WS Scope Patient",
+            "phone": "+919877000088",
+            "age": 31,
+            "gender": "female",
+        },
+    )
+    assert signup_res.status_code == 201, signup_res.text
+    pat_token = signup_res.json()["access_token"]
+    me_pat = (
+        await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {pat_token}"})
+    ).json()
+    own_patient_id = me_pat["patient_id"]
+    assert own_patient_id is not None
+    other_doctor = (
+        await client.post(
+            "/api/v1/staff",
+            headers=admin,
+            json={"full_name": "Dr. Scope Check", "role_name": "doctor", "phone": "+919877000099"},
+        )
+    ).json()
+
+    async with (
+        asgi_ws_connect(app, f"/ws/queue?token={doc_token}") as ws_doc,
+        asgi_ws_connect(app, f"/ws/queue?token={pat_token}") as ws_pat,
+    ):
+        # Broadcast for OTHER doctor: doctor 1 should NOT receive it; patient receives only own item
+        await LocalWebSocketHub.broadcast(
+            "ws:queue",
+            {
+                "event": "queue_updated",
+                "data": {
+                    "doctor_id": other_doctor["id"],
+                    "items": [
+                        {
+                            "visit_id": "v-other",
+                            "patient_id": "other-pat",
+                            "doctor_id": other_doctor["id"],
+                            "token_display": "T-999",
+                            "position": 1,
+                            "estimated_wait_minutes": 10,
+                            "status": "waiting",
+                        }
+                    ],
+                },
+            },
+        )
+        # Broadcast for Doctor 1 containing BOTH patient A (own) and patient B (other)
+        await LocalWebSocketHub.broadcast(
+            "ws:queue",
+            {
+                "event": "queue_updated",
+                "data": {
+                    "doctor_id": doc_id,
+                    "items": [
+                        {
+                            "visit_id": "v-other-2",
+                            "patient_id": "other-pat",
+                            "doctor_id": doc_id,
+                            "token_display": "T-001",
+                            "position": 1,
+                            "estimated_wait_minutes": 0,
+                            "status": "ready",
+                        },
+                        {
+                            "visit_id": "v-own",
+                            "patient_id": own_patient_id,
+                            "doctor_id": doc_id,
+                            "token_display": "T-002",
+                            "position": 2,
+                            "estimated_wait_minutes": 12,
+                            "status": "waiting",
+                        },
+                    ],
+                },
+            },
+        )
+        doc_msg = await ws_doc.receive_json()
+        pat_msg = await ws_pat.receive_json()
+
+    assert doc_msg["data"]["doctor_id"] == doc_id
+    assert len(doc_msg["data"]["items"]) == 2
+    assert len(pat_msg["data"]["items"]) == 1
+    assert pat_msg["data"]["items"][0]["token_display"] == "T-002"
+    assert "patient_id" not in pat_msg["data"]["items"][0]

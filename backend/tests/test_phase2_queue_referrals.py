@@ -210,3 +210,102 @@ async def test_referral_rejects_invalid_urgency(client: AsyncClient, auth_header
         json={"to_doctor_id": doc2_id, "reason": "Specialist needed", "urgency": "whenever"},
     )
     assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_queue_starvation_end_to_end_aging_and_critical_first(
+    client: AsyncClient, db_session, auth_headers_for
+) -> None:
+    """Routine patients gain priority over time without ever overtaking critical patients."""
+    import uuid
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.core.db import utc_now
+    from app.modules.appointments.models import QueueToken
+
+    admin = await auth_headers_for("admin")
+    front_desk = await auth_headers_for("front_desk")
+    doctor = await auth_headers_for("doctor")
+    doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
+
+    cfg_res = await client.put(
+        "/api/v1/settings/operational",
+        headers=admin,
+        json={"queue_aging_config": {"aging_step_minutes": 15, "max_boost": 2, "avg_consult_minutes": 12}},
+    )
+    assert cfg_res.status_code == 200
+
+    # 1. Routine patient who has waited 45 minutes (rank 3 -> boosted by 2 -> effective rank 1)
+    p_routine = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919855000010", "full_name": "Aged Routine", "gender": "female"},
+        )
+    ).json()
+    b_routine = (
+        await client.post(
+            "/api/v1/appointments",
+            headers=front_desk,
+            json={"patient_id": p_routine["id"], "doctor_id": doc_id, "booking_mode": "walk_in", "urgency": "routine"},
+        )
+    ).json()
+    tok_routine_id = b_routine["token"]["id"]
+
+    # Backdate wait_started_at in DB by 45 minutes
+    tok_row = (
+        await db_session.execute(select(QueueToken).where(QueueToken.id == uuid.UUID(tok_routine_id)))
+    ).scalar_one()
+    tok_row.wait_started_at = utc_now() - timedelta(minutes=45)
+    await db_session.commit()
+
+    # 2. Fresh urgent patient (rank 2, waited ~0m)
+    p_urgent = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919855000011", "full_name": "Fresh Urgent", "gender": "male"},
+        )
+    ).json()
+    b_urgent = (
+        await client.post(
+            "/api/v1/appointments",
+            headers=front_desk,
+            json={"patient_id": p_urgent["id"], "doctor_id": doc_id, "booking_mode": "walk_in", "urgency": "urgent"},
+        )
+    ).json()
+
+    # 3. Critical patient arriving last (rank 0)
+    p_crit = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919855000012", "full_name": "Critical Emergency", "gender": "male"},
+        )
+    ).json()
+    b_crit = (
+        await client.post(
+            "/api/v1/appointments",
+            headers=front_desk,
+            json={"patient_id": p_crit["id"], "doctor_id": doc_id, "booking_mode": "emergency", "urgency": "critical"},
+        )
+    ).json()
+
+    q = (await client.get(f"/api/v1/queue?doctor={doc_id}", headers=doctor)).json()["items"]
+    ordered_visits = [item["visit_id"] for item in q]
+    assert ordered_visits[:3] == [
+        b_crit["visit"]["id"],
+        b_routine["visit"]["id"],
+        b_urgent["visit"]["id"],
+    ]
+    routine_item = next(i for i in q if i["visit_id"] == b_routine["visit"]["id"])
+    assert routine_item["starvation_boosted"] is True
+    assert routine_item["effective_priority_rank"] == 1
+
+    # Calling next patient calls critical first, then aged routine
+    n1 = (await client.post(f"/api/v1/doctors/{doc_id}/next-patient", headers=doctor)).json()
+    assert n1["visit_id"] == b_crit["visit"]["id"]
+    n2 = (await client.post(f"/api/v1/doctors/{doc_id}/next-patient", headers=doctor)).json()
+    assert n2["visit_id"] == b_routine["visit"]["id"]

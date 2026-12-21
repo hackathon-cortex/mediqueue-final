@@ -8,6 +8,7 @@ import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
+import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { apiClient } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useAuth } from "@/lib/auth";
@@ -21,6 +22,7 @@ type StaffRead = components["schemas"]["StaffRead"];
 
 export function DoctorConsole() {
   const t = useTranslations("clinical");
+  const tDoc = useTranslations("doctor");
   const tMod = useTranslations("modules.doctor");
   const tRec = useTranslations("reception");
   const tCommon = useTranslations("common");
@@ -44,6 +46,13 @@ export function DoctorConsole() {
   const [admitRequested, setAdmitRequested] = useState(false);
   const [disposition, setDisposition] = useState<"completed" | "admit" | "follow_up" | "discharge">("completed");
   const [followUpDate, setFollowUpDate] = useState("");
+
+  // Return & referral controls
+  const [returnTargetDoctorId, setReturnTargetDoctorId] = useState("");
+  const [returnReason, setReturnReason] = useState("");
+  const [referDoctorId, setReferDoctorId] = useState("");
+  const [referUrgency, setReferUrgency] = useState<"routine" | "urgent" | "critical">("routine");
+  const [referReason, setReferReason] = useState("");
 
   useEffect(() => {
     const init = async () => {
@@ -95,9 +104,12 @@ export function DoctorConsole() {
     if (selectedVisitId) void loadSummary(selectedVisitId);
   }, [selectedVisitId, loadSummary]);
 
-  useWebSocket("/ws/queue", {
+  const { status: wsStatus } = useWebSocket("/ws/queue", {
     enabled: Boolean(doctorId),
     onMessage: () => {
+      if (doctorId) void loadQueueAndStatus(doctorId);
+    },
+    onReconnect: () => {
       if (doctorId) void loadQueueAndStatus(doctorId);
     }
   });
@@ -164,6 +176,67 @@ export function DoctorConsole() {
     setRadStudies("");
     void loadSummary(selectedVisitId);
     void loadQueueAndStatus(doctorId);
+  };
+
+  const selectedToken =
+    queueItems.find((item) => item.visit_id === selectedVisitId) ?? null;
+
+  const alternateDoctors = doctors.filter((d) => d.id !== doctorId);
+
+  useEffect(() => {
+    if (alternateDoctors.length > 0 && !referDoctorId) {
+      setReferDoctorId(alternateDoctors[0].id);
+    } else if (doctors.length > 0 && !referDoctorId) {
+      setReferDoctorId(doctors[0].id);
+    }
+  }, [alternateDoctors, doctors, referDoctorId]);
+
+  const handleReturnSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedToken || !returnReason.trim()) return;
+    const targetDoc = doctors.find((d) => d.id === returnTargetDoctorId);
+    const { error } = await apiClient.POST("/api/v1/queue/{token_id}/return", {
+      params: { path: { token_id: selectedToken.id } },
+      body: {
+        reason: returnReason.trim(),
+        target_doctor_id: returnTargetDoctorId || null,
+        target_department: targetDoc?.department ?? null
+      }
+    });
+    if (error) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    pushToast({ title: tDoc("returnSubmitted"), variant: "success" });
+    setReturnReason("");
+    setReturnTargetDoctorId("");
+    setSelectedVisitId("");
+    setSummary(null);
+    await loadQueueAndStatus(doctorId);
+  };
+
+  const handleReferSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedVisitId || !referDoctorId || !referReason.trim()) return;
+    const targetDoc = doctors.find((d) => d.id === referDoctorId);
+    const { error } = await apiClient.POST("/api/v1/visits/{visit_id}/refer", {
+      params: { path: { visit_id: selectedVisitId } },
+      body: {
+        to_doctor_id: referDoctorId,
+        to_department: targetDoc?.department ?? null,
+        urgency: referUrgency,
+        reason: referReason.trim()
+      }
+    });
+    if (error) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    pushToast({ title: tDoc("referSubmitted"), variant: "success" });
+    setReferReason("");
+    setReferUrgency("routine");
+    await loadQueueAndStatus(doctorId);
+    await loadSummary(selectedVisitId);
   };
 
   const cols: ColumnDef<QueueTokenRead>[] = [
@@ -234,6 +307,8 @@ export function DoctorConsole() {
           </div>
         }
       />
+
+      <WsStatusBanner status={wsStatus} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-3">
@@ -364,6 +439,107 @@ export function DoctorConsole() {
           </button>
         </form>
       </div>
+      {selectedVisitId && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <form
+            onSubmit={(e) => void handleReturnSubmit(e)}
+            className="space-y-3 rounded-xl border border-amber-200 bg-card p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">{tDoc("returnTitle")}</h3>
+              {selectedToken ? (
+                <StatusBadge label={selectedToken.token_display} tone="warning" />
+              ) : null}
+            </div>
+            <FormField id="ret-doc" label={tDoc("returnTargetDoctorLabel")}>
+              <select
+                id="ret-doc"
+                value={returnTargetDoctorId}
+                onChange={(e) => setReturnTargetDoctorId(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+              >
+                <option value="">{tDoc("returnAutoAssign")}</option>
+                {alternateDoctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.full_name} ({d.department})
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField id="ret-reason" label={tDoc("returnReasonLabel")} required>
+              <textarea
+                id="ret-reason"
+                rows={2}
+                required
+                value={returnReason}
+                onChange={(e) => setReturnReason(e.target.value)}
+                className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
+              />
+            </FormField>
+            <button
+              type="submit"
+              disabled={!selectedToken || !returnReason.trim()}
+              className="min-h-[40px] w-full rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              {tDoc("returnBtn")}
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => void handleReferSubmit(e)}
+            className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+          >
+            <h3 className="text-sm font-semibold">{tDoc("referTitle")}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="ref-doc" label={tDoc("referToDoctorLabel")} required>
+                <select
+                  id="ref-doc"
+                  value={referDoctorId}
+                  onChange={(e) => setReferDoctorId(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                >
+                  {(alternateDoctors.length > 0 ? alternateDoctors : doctors).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.department})
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField id="ref-urg" label={tDoc("referUrgencyLabel")}>
+                <select
+                  id="ref-urg"
+                  value={referUrgency}
+                  onChange={(e) =>
+                    setReferUrgency(e.target.value as "routine" | "urgent" | "critical")
+                  }
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
+                >
+                  <option value="routine">{tStatus("routine")}</option>
+                  <option value="urgent">{tStatus("urgent")}</option>
+                  <option value="critical">{tStatus("critical")}</option>
+                </select>
+              </FormField>
+            </div>
+            <FormField id="ref-reason" label={tDoc("referReasonLabel")} required>
+              <textarea
+                id="ref-reason"
+                rows={2}
+                required
+                value={referReason}
+                onChange={(e) => setReferReason(e.target.value)}
+                className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
+              />
+            </FormField>
+            <button
+              type="submit"
+              disabled={!referDoctorId || !referReason.trim()}
+              className="min-h-[40px] w-full rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {tDoc("referBtn")}
+            </button>
+          </form>
+        </div>
+      )}
       {selectedVisitId && <PrescriptionBuilder visitId={selectedVisitId} />}
       <ReviewQueuePanel doctorId={doctorId} />
     </div>

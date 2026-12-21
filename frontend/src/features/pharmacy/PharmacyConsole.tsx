@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -71,6 +71,7 @@ export function PharmacyConsole() {
   }, [loadAll]);
 
   const handleDispenseAll = async (rx: PrescriptionRead) => {
+    if (rx.has_blocking_alert && !rx.safety_override_by) return;
     const lines = (rx.items ?? [])
       .filter((it) => it.quantity_dispensed < it.quantity_prescribed)
       .map((it) => ({
@@ -217,50 +218,75 @@ export function PharmacyConsole() {
           <p className="mt-4 text-sm text-muted-foreground">{tCommon("noData")}</p>
         ) : (
           <div className="mt-4 space-y-3">
-            {worklist.map((rx) => (
-              <div key={rx.id} className="rounded-lg border border-border p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-primary">
-                      {rx.prescription_code}
-                    </span>
-                    <span className="font-mono text-muted-foreground">
-                      {rx.patient_code}
-                    </span>
-                    <StatusBadge label={tStatus(rx.status)} tone="warning" />
+            {worklist.map((rx) => {
+              const isBlocked = Boolean(rx.has_blocking_alert && !rx.safety_override_by);
+              return (
+                <div key={rx.id} className="rounded-lg border border-border p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-primary">
+                        {rx.prescription_code}
+                      </span>
+                      <span className="font-mono text-muted-foreground">
+                        {rx.patient_code}
+                      </span>
+                      <StatusBadge label={tStatus(rx.status)} tone="warning" />
+                      {rx.safety_override_by && (
+                        <StatusBadge label={t("overriddenBadge")} tone="warning" />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isBlocked}
+                      onClick={() => void handleDispenseAll(rx)}
+                      className="min-h-[38px] rounded-lg bg-primary px-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {t("dispenseBtn")}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDispenseAll(rx)}
-                    className="min-h-[38px] rounded-lg bg-primary px-3 font-semibold text-primary-foreground"
-                  >
-                    {t("dispenseBtn")}
-                  </button>
-                </div>
-                {rx.safety_warnings && rx.safety_warnings.length > 0 && (
-                  <div className="mt-2 rounded border border-destructive/40 bg-red-50 p-2 text-destructive">
-                    <p className="font-semibold">{t("safetyWarnings")}</p>
-                    {rx.safety_warnings.map((w, i) => (
-                      <p key={i}>
-                        {String(w.type)}: {String(w.detail)}
-                      </p>
+                  {isBlocked && (
+                    <div className="mt-2 flex items-start gap-2 rounded-lg border-2 border-red-500 bg-red-50 p-2.5 text-red-950">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                      <div>
+                        <p className="font-bold text-red-800">{t("blockingAlertTitle")}</p>
+                        <p className="mt-0.5 text-red-700">{t("dispenseBlockedHint")}</p>
+                      </div>
+                    </div>
+                  )}
+                  {rx.safety_override_by && rx.safety_override_reason && (
+                    <div className="mt-2 flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-amber-950">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div>
+                        <span className="font-semibold">{t("overriddenBadge")}: </span>
+                        <span>{rx.safety_override_reason}</span>
+                      </div>
+                    </div>
+                  )}
+                  {rx.safety_warnings && rx.safety_warnings.length > 0 && (
+                    <div className="mt-2 rounded border border-destructive/40 bg-red-50 p-2 text-destructive">
+                      <p className="font-semibold">{t("safetyWarnings")}</p>
+                      {rx.safety_warnings.map((w, i) => (
+                        <p key={i}>
+                          {String(w.type)}: {String(w.detail)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  <ul className="mt-2 space-y-1">
+                    {(rx.items ?? []).map((it) => (
+                      <li key={it.id} className="flex justify-between">
+                        <span>
+                          {it.medicine_name} · {it.dose} · {it.frequency}
+                        </span>
+                        <span className="font-mono">
+                          {it.quantity_dispensed}/{it.quantity_prescribed}
+                        </span>
+                      </li>
                     ))}
-                  </div>
-                )}
-                <ul className="mt-2 space-y-1">
-                  {(rx.items ?? []).map((it) => (
-                    <li key={it.id} className="flex justify-between">
-                      <span>
-                        {it.medicine_name} · {it.dose} · {it.frequency}
-                      </span>
-                      <span className="font-mono">
-                        {it.quantity_dispensed}/{it.quantity_prescribed}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

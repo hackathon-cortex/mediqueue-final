@@ -8,6 +8,7 @@ import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
+import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { apiClient, getStoredTokens } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useWebSocket } from "@/lib/ws";
@@ -16,7 +17,9 @@ type BedRead = components["schemas"]["BedRead"];
 type AdmissionRead = components["schemas"]["AdmissionRead"];
 type BedMetricsResponse = components["schemas"]["BedMetricsResponse"];
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000"
+).replace(/\/api\/v1\/?$/, "");
 
 function bedTone(st: string): StatusTone {
   switch (st) {
@@ -83,11 +86,14 @@ export function BedBoardConsole() {
     void loadAll();
   }, [loadAll]);
 
-  useWebSocket<{ beds?: BedRead[] }>("/ws/beds", {
+  const { status: wsStatus } = useWebSocket<{ beds?: BedRead[] }>("/ws/beds", {
     onMessage: (msg) => {
       if (msg?.beds) {
         setBeds(msg.beds);
       }
+    },
+    onReconnect: () => {
+      void loadAll();
     }
   });
 
@@ -243,6 +249,8 @@ export function BedBoardConsole() {
           </button>
         }
       />
+
+      <WsStatusBanner status={wsStatus} />
 
       {metrics ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">

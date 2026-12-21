@@ -112,11 +112,16 @@ def create_app() -> FastAPI:
         user = await authenticate_websocket(websocket, db, ("icu:read",))
         if user is None:
             return
+        initial_snapshot = await get_active_alarms_snapshot(db)
+
+        async def _initial() -> dict:
+            return initial_snapshot
+
         await stream_channel_to_websocket(
             "ws:alarms",
             websocket,
             user=user,
-            initial_payload_fn=lambda: get_active_alarms_snapshot(db),
+            initial_payload_fn=_initial,
         )
 
     @application.websocket("/ws/admin")

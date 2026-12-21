@@ -15,7 +15,9 @@ import { useAuth } from "@/lib/auth";
 type LabOrderRead = components["schemas"]["LabOrderRead"];
 type LabTestCatalogRead = components["schemas"]["LabTestCatalogRead"];
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000"
+).replace(/\/api\/v1\/?$/, "");
 
 function orderTone(st: string): StatusTone {
   switch (st) {

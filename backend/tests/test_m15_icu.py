@@ -1,14 +1,13 @@
 """M15 ICU tests: readings, NEWS2, configurable thresholds, timed escalation, ack, nursing reports, handover, rounds, /ws/alarms."""
 
-import asyncio
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import pytest
 from httpx import AsyncClient
-from starlette.testclient import TestClient
 
 from app.main import app
+from tests.ws_helpers import asgi_ws_connect
 
 
 @pytest.mark.asyncio
@@ -178,12 +177,9 @@ async def test_icu_readings_ews_escalation_timing_nursing_and_rbac(
 
 @pytest.mark.asyncio
 async def test_ws_alarms_endpoint(client: AsyncClient, auth_headers_for) -> None:
-    """Verify /ws/alarms connects with a valid ICU nurse token."""
+    """Verify /ws/alarms connects with a valid ICU nurse token and receives initial alarm snapshot."""
     token = (await auth_headers_for("icu_nurse"))["Authorization"].split()[1]
 
-    def _connect() -> bool:
-        with TestClient(app) as sync_client:
-            with sync_client.websocket_connect(f"/ws/alarms?token={token}") as ws:
-                return ws is not None
-
-    assert await asyncio.to_thread(_connect)
+    async with asgi_ws_connect(app, f"/ws/alarms?token={token}") as ws:
+        msg = await ws.receive_json()
+        assert msg["event"] == "icu_alarm_stream"

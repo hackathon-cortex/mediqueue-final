@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, RefreshCw, Siren } from "lucide-react";
+import { AlertTriangle, RefreshCw, ScanBarcode, Siren } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -8,6 +8,7 @@ import { FormField } from "@/components/FormField";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
+import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { apiClient } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useWebSocket } from "@/lib/ws";
@@ -61,6 +62,10 @@ export function IcuMonitorConsole() {
 
   const [nursingNotes, setNursingNotes] = useState("");
   const [sbarSummary, setSbarSummary] = useState("");
+  const [wardOrderId, setWardOrderId] = useState("");
+  const [scannedPatientCode, setScannedPatientCode] = useState("");
+  const [scannedMedicineCode, setScannedMedicineCode] = useState("");
+  const [wardDoseQty, setWardDoseQty] = useState(1);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -92,11 +97,14 @@ export function IcuMonitorConsole() {
     void loadAll();
   }, [loadAll]);
 
-  useWebSocket<{ alarms?: IcuAlarmRead[] }>("/ws/alarms", {
+  const { status: wsStatus } = useWebSocket<{ alarms?: IcuAlarmRead[] }>("/ws/alarms", {
     onMessage: (msg) => {
       if (msg?.alarms) {
         setAlarms(msg.alarms);
       }
+      void loadAll();
+    },
+    onReconnect: () => {
       void loadAll();
     }
   });
@@ -203,6 +211,38 @@ export function IcuMonitorConsole() {
     }
   };
 
+  const handleLogWardDose = async (e: FormEvent) => {
+    e.preventDefault();
+    if (
+      !wardOrderId.trim() ||
+      !scannedPatientCode.trim() ||
+      !scannedMedicineCode.trim()
+    ) {
+      return;
+    }
+    const { error } = await apiClient.POST(
+      "/api/v1/pharmacy/ward-orders/{order_id}/dose",
+      {
+        params: { path: { order_id: wardOrderId.trim() } },
+        body: {
+          quantity: Number(wardDoseQty) || 1,
+          scanned_patient_code: scannedPatientCode.trim(),
+          scanned_medicine_code: scannedMedicineCode.trim()
+        }
+      }
+    );
+    if (error) {
+      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+      return;
+    }
+    pushToast({ title: t("wardDoseLogged"), variant: "success" });
+    setWardOrderId("");
+    setScannedPatientCode("");
+    setScannedMedicineCode("");
+    setWardDoseQty(1);
+    await loadAll();
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -230,6 +270,8 @@ export function IcuMonitorConsole() {
           </div>
         }
       />
+
+      <WsStatusBanner status={wsStatus} />
 
       {thresholds ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
@@ -305,14 +347,27 @@ export function IcuMonitorConsole() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs"
                     >
                       <div>
-                        <span className="font-mono font-bold text-slate-900">
-                          {al.bed_code} · {al.patient_code}{" "}
-                          {al.emergency_code ? `[${al.emergency_code}]` : ""}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-slate-900">
+                            {al.bed_code} · {al.patient_code}{" "}
+                            {al.emergency_code ? `[${al.emergency_code}]` : ""}
+                          </span>
+                          {al.alarm_type === "monitor_offline" ? (
+                            <StatusBadge label={t("monitorOfflineBadge")} tone="danger" />
+                          ) : null}
+                          {al.fallback_dispatched_at ? (
+                            <StatusBadge label={t("fallbackDispatched")} tone="danger" />
+                          ) : null}
+                        </div>
                         <p className="text-slate-600">{al.trigger_reason}</p>
-                        {al.status === "active" ? (
-                          <p className="font-mono text-[11px] text-rose-600">L1 in {remSec}s</p>
-                        ) : null}
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px]">
+                          {al.status === "active" ? (
+                            <span className="font-mono text-rose-600">L1 in {remSec}s</span>
+                          ) : null}
+                          <span className="text-slate-500">
+                            {t("escalationRepeatsLabel")}: {al.escalation_repeat_count}
+                          </span>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <StatusBadge label={al.status} tone={alarmTone(al.status)} />
@@ -484,6 +539,60 @@ export function IcuMonitorConsole() {
                   </button>
                 </div>
               ))}
+          </form>
+
+          <form
+            onSubmit={(e) => void handleLogWardDose(e)}
+            className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          >
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <ScanBarcode className="h-4 w-4 text-teal-600" />
+              {t("wardScanTitle")}
+            </h3>
+            <FormField id="icu-ward-order" label={t("wardOrderIdLabel")} required>
+              <input
+                id="icu-ward-order"
+                required
+                value={wardOrderId}
+                onChange={(e) => setWardOrderId(e.target.value)}
+                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+              />
+            </FormField>
+            <FormField id="icu-scan-patient" label={t("scanPatientLabel")} required>
+              <input
+                id="icu-scan-patient"
+                required
+                value={scannedPatientCode}
+                onChange={(e) => setScannedPatientCode(e.target.value)}
+                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+              />
+            </FormField>
+            <FormField id="icu-scan-med" label={t("scanMedicineLabel")} required>
+              <input
+                id="icu-scan-med"
+                required
+                value={scannedMedicineCode}
+                onChange={(e) => setScannedMedicineCode(e.target.value)}
+                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+              />
+            </FormField>
+            <FormField id="icu-dose-qty" label={t("wardDoseQtyLabel")} required>
+              <input
+                id="icu-dose-qty"
+                type="number"
+                min={1}
+                required
+                value={wardDoseQty}
+                onChange={(e) => setWardDoseQty(Number(e.target.value))}
+                className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            </FormField>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+            >
+              {t("wardDoseSubmit")}
+            </button>
           </form>
         </div>
       </div>
