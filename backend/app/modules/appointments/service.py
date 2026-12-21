@@ -20,6 +20,8 @@ from app.modules.appointments.schemas import (
     AppointmentBookRequest,
     AppointmentPaymentConfirmResult,
     AppointmentRead,
+    CancellationPreviewResponse,
+    CancellationSummaryResponse,
     CheckInResponse,
     QueueListResponse,
     QueueReturnRequest,
@@ -452,6 +454,68 @@ async def fail_appointment_payment(db: AsyncSession, *, visit_id: uuid.UUID) -> 
     return appt
 
 
+def _scheduled_datetime_utc(appt: Appointment) -> datetime:
+    t = appt.scheduled_time or datetime.min.time()
+    return datetime.combine(appt.scheduled_date, t, tzinfo=timezone.utc)
+
+
+async def preview_visit_cancellation(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    actor: CurrentUser,
+) -> CancellationPreviewResponse:
+    """Return read-only refund preview and eligibility strictly for one visit_id."""
+    from app.modules.billing.service import preview_visit_cancellation as billing_preview
+
+    visit = await db.get(Visit, visit_id)
+    if visit is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visit not found")
+    _assert_patient_scope(visit.patient_id, actor)
+
+    appt = (
+        await db.execute(
+            select(Appointment)
+            .where(Appointment.visit_id == visit_id)
+            .order_by(Appointment.created_at.desc())
+        )
+    ).scalars().first()
+    if appt is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
+
+    can_cancel = True
+    block_reason: str | None = None
+    if appt.status in ("cancelled", "completed") or appt.is_deleted:
+        can_cancel = False
+        block_reason = f"Appointment is already '{appt.status}'"
+    elif actor.role == "patient" and (
+        appt.status in ("checked_in", "in_consultation")
+        or visit.status in ("checked_in", "in_consultation", "completed")
+    ):
+        can_cancel = False
+        block_reason = "Only staff can cancel after check-in or consultation start"
+
+    b_prev = await billing_preview(
+        db,
+        visit_id=visit_id,
+        scheduled_dt=_scheduled_datetime_utc(appt),
+    )
+    return CancellationPreviewResponse(
+        visit_id=visit.id,
+        visit_code=visit.visit_code,
+        appointment_id=appt.id,
+        appointment_status=appt.status,
+        bill_status=b_prev["bill_status"],
+        paid_total=b_prev["paid_total"],
+        refund_percent=b_prev["refund_percent"],
+        refund_amount=b_prev["refund_amount"],
+        refund_cutoff_hours=b_prev["refund_cutoff_hours"],
+        policy_status=b_prev["policy_status"],
+        can_cancel=can_cancel,
+        block_reason=block_reason,
+    )
+
+
 async def cancel_appointment(
     db: AsyncSession,
     *,
@@ -459,72 +523,233 @@ async def cancel_appointment(
     reason: str,
     actor: CurrentUser,
     ip_address: str,
-) -> Appointment:
-    """Cancel an appointment, release its slot, and evaluate refund eligibility."""
+) -> CancellationSummaryResponse:
+    """Atomically cancel an appointment, visit, slot, tokens, orders, admission, billing, and reminders."""
+    from app.modules.beds.service import cancel_visit_admission
+    from app.modules.billing.service import cancel_visit_billing
+    from app.modules.lab.service import cancel_visit_lab_orders
+    from app.modules.notifications.service import cancel_visit_reminders
+    from app.modules.patients.service import get_patient_dto
+    from app.modules.prescriptions.service import cancel_visit_prescriptions
+    from app.modules.radiology.service import cancel_visit_radiology_orders
+
     appt = (
-        await db.execute(
-            select(Appointment).where(
-                Appointment.id == appointment_id,
-                Appointment.is_deleted.is_(False),
-            )
-        )
+        await db.execute(select(Appointment).where(Appointment.id == appointment_id))
     ).scalar_one_or_none()
     if appt is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
 
     _assert_patient_scope(appt.patient_id, actor)
 
-    if appt.status in ("cancelled", "completed"):
+    if appt.status in ("cancelled", "completed") or appt.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Cannot cancel appointment in status '{appt.status}'",
         )
 
-    before = serialize_model(appt)
-    now = datetime.now(timezone.utc)
-
-    if appt.slot_id is not None:
-        await release_slot(db, slot_id=appt.slot_id)
-
-    appt.status = "cancelled"
-    appt.cancellation_reason = reason
-    appt.refund_eligible = bool(appt.payment_verified and appt.scheduled_date >= now.date())
-
     visit = await db.get(Visit, appt.visit_id)
-    if visit is not None:
-        visit.status = "cancelled"
-        visit.cancelled_at = now
-
-    tokens = (
-        await db.execute(
-            select(QueueToken).where(
-                QueueToken.visit_id == appt.visit_id,
-                QueueToken.is_deleted.is_(False),
-                QueueToken.status.in_(["waiting", "ready"]),
-            )
+    if actor.role == "patient" and (
+        appt.status in ("checked_in", "in_consultation")
+        or (visit is not None and visit.status in ("checked_in", "in_consultation", "completed"))
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only staff may cancel an appointment after check-in or consultation start",
         )
-    ).scalars().all()
-    for t in tokens:
-        t.status = "cancelled"
 
-    await write_audit(
-        db,
-        user_id=actor.id,
-        user_role=actor.role,
-        action="update",
-        entity_type="appointment",
-        entity_id=appt.id,
-        before=before,
-        after=serialize_model(appt),
-        ip_address=ip_address,
-    )
-    await db.commit()
-    await db.refresh(appt)
+    now = datetime.now(timezone.utc)
+    scheduled_dt = _scheduled_datetime_utc(appt)
+    visit_code = visit.visit_code if visit is not None else ""
+    slot_released = False
 
+    try:
+        before_appt = serialize_model(appt)
+
+        # 1. Release slot (scheduling.release_slot publishes ws:slots slot_released)
+        if appt.slot_id is not None:
+            await release_slot(db, slot_id=appt.slot_id)
+            slot_released = True
+
+        # 2. Cancel unstarted clinical orders strictly for THIS visit_id
+        lab_res = await cancel_visit_lab_orders(
+            db, visit_id=appt.visit_id, reason=reason, actor=actor, ip_address=ip_address
+        )
+        rad_res = await cancel_visit_radiology_orders(
+            db, visit_id=appt.visit_id, reason=reason, actor=actor, ip_address=ip_address
+        )
+        rx_res = await cancel_visit_prescriptions(
+            db, visit_id=appt.visit_id, reason=reason, actor=actor, ip_address=ip_address
+        )
+        orders_cancelled = (
+            lab_res["cancelled"] + rad_res["cancelled"] + rx_res["cancelled"]
+        )
+        orders_not_cancelled = (
+            lab_res["not_cancelled"] + rad_res["not_cancelled"] + rx_res["not_cancelled"]
+        )
+        kept_refs = {item["id"] for item in orders_not_cancelled} | {
+            item["code"] for item in orders_not_cancelled
+        }
+
+        # 3. Release any waiting/reserved admission strictly for THIS visit_id
+        adm_res = await cancel_visit_admission(
+            db, visit_id=appt.visit_id, reason=reason, actor=actor, ip_address=ip_address
+        )
+
+        # 4. Billing cascade strictly for THIS visit_id (void unpaid / refund / credit note / cancel discounts)
+        bill_res = await cancel_visit_billing(
+            db,
+            visit_id=appt.visit_id,
+            reason=reason,
+            scheduled_dt=scheduled_dt,
+            kept_order_refs=kept_refs,
+            actor=actor,
+            ip_address=ip_address,
+        )
+
+        # 5. Cancel queued reminders strictly for THIS visit_id
+        reminders_cancelled = await cancel_visit_reminders(
+            db, visit_id=appt.visit_id, actor=actor, ip_address=ip_address
+        )
+
+        # 6. Soft-delete appointment, visit, and waiting/ready queue tokens
+        appt.status = "cancelled"
+        appt.cancellation_reason = reason
+        appt.refund_eligible = bool(bill_res["refund_amount"] > 0)
+        appt.is_deleted = True
+        appt.deleted_at = now
+        appt.deleted_by = actor.id
+
+        if visit is not None:
+            before_visit = serialize_model(visit)
+            visit.status = "cancelled"
+            visit.cancelled_at = now
+            visit.is_deleted = True
+            visit.deleted_at = now
+            visit.deleted_by = actor.id
+            await write_audit(
+                db,
+                user_id=actor.id,
+                user_role=actor.role,
+                action="delete",
+                entity_type="visit",
+                entity_id=visit.id,
+                before=before_visit,
+                after={**serialize_model(visit), "reason": reason},
+                ip_address=ip_address,
+            )
+
+        tokens = (
+            await db.execute(
+                select(QueueToken).where(
+                    QueueToken.visit_id == appt.visit_id,
+                    QueueToken.is_deleted.is_(False),
+                    QueueToken.status.in_(["waiting", "ready"]),
+                )
+            )
+        ).scalars().all()
+        for t in tokens:
+            t.status = "cancelled"
+            t.is_deleted = True
+            t.deleted_at = now
+            t.deleted_by = actor.id
+
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="delete",
+            entity_type="appointment",
+            entity_id=appt.id,
+            before=before_appt,
+            after=serialize_model(appt),
+            ip_address=ip_address,
+        )
+
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except Exception:
+        await db.rollback()
+        raise
+
+    # Post-commit broadcasts & notifications
     if appt.doctor_id is not None:
         await _publish_queue_snapshot(db, appt.doctor_id, appt.scheduled_date)
 
-    return appt
+    if adm_res["released"]:
+        await event_bus.publish(
+            "admission_reservation_released",
+            {
+                "visit_id": str(appt.visit_id),
+                "visit_code": visit_code,
+                "released_beds": ", ".join(adm_res["released_beds"]) or "waiting list",
+            },
+            ws_channel="ws:beds",
+        )
+
+    try:
+        patient = await get_patient_dto(db, appt.patient_id)
+        await event_bus.publish(
+            "appointment_cancelled",
+            {
+                "visit_id": str(appt.visit_id),
+                "visit_code": visit_code,
+                "patient_id": str(appt.patient_id),
+                "phone": patient.phone,
+                "refund_amount": str(bill_res["refund_amount"]),
+                "refund_status": bill_res["refund_status"] or "none",
+            },
+        )
+    except Exception:
+        pass
+
+    return CancellationSummaryResponse(
+        appointment_id=appt.id,
+        visit_id=appt.visit_id,
+        visit_code=visit_code,
+        status="cancelled",
+        appointment_status="cancelled",
+        slot_released=slot_released,
+        bill_status=bill_res["bill_status"],
+        refund_amount=bill_res["refund_amount"],
+        refund_status=bill_res["refund_status"],
+        refund_percent=bill_res["refund_percent"],
+        credit_note_number=bill_res["credit_note_number"],
+        discounts_cancelled=bill_res["discounts_cancelled"],
+        admission_released=bool(adm_res["released"]),
+        released_beds=adm_res["released_beds"],
+        orders_cancelled=orders_cancelled,
+        orders_not_cancelled=orders_not_cancelled,
+        reminders_cancelled=reminders_cancelled,
+    )
+
+
+async def cancel_visit(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    reason: str,
+    actor: CurrentUser,
+    ip_address: str,
+) -> CancellationSummaryResponse:
+    """Cancel a visit by resolving its latest appointment (including soft-deleted for 409 idempotency)."""
+    appt = (
+        await db.execute(
+            select(Appointment)
+            .where(Appointment.visit_id == visit_id)
+            .order_by(Appointment.created_at.desc())
+        )
+    ).scalars().first()
+    if appt is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
+    return await cancel_appointment(
+        db,
+        appointment_id=appt.id,
+        reason=reason,
+        actor=actor,
+        ip_address=ip_address,
+    )
 
 
 async def check_in_visit(
@@ -1061,6 +1286,33 @@ async def expire_held_appointments(db: AsyncSession) -> int:
 
     await db.commit()
     return expired_count
+
+
+async def enrich_visits(db: AsyncSession, visits: list[Visit]) -> list[VisitRead]:
+    """Attach appointment ID, slot date/time, and hold expiry to VisitRead items."""
+    if not visits:
+        return []
+    visit_ids = [v.id for v in visits]
+    appts = (
+        await db.execute(
+            select(Appointment).where(
+                Appointment.visit_id.in_(visit_ids),
+                Appointment.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    appt_by_visit = {a.visit_id: a for a in appts}
+    result: list[VisitRead] = []
+    for v in visits:
+        base = VisitRead.model_validate(v)
+        appt = appt_by_visit.get(v.id)
+        if appt is not None:
+            base.appointment_id = appt.id
+            base.scheduled_date = appt.scheduled_date
+            base.scheduled_time = appt.scheduled_time
+            base.hold_expires_at = appt.hold_expires_at
+        result.append(base)
+    return result
 
 
 async def list_visits(

@@ -25,17 +25,17 @@ export function WsStatusBanner({ status, className }: WsStatusBannerProps) {
       role="alert"
       aria-live="polite"
       className={cn(
-        "flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-sm",
+        "flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium shadow-subtle",
         isConnecting
-          ? "border-amber-300 bg-amber-50 text-amber-900"
-          : "border-red-300 bg-red-50 text-red-900",
+          ? "border-status-warning-border bg-status-warning-bg text-status-warning-fg"
+          : "border-status-danger-border bg-status-danger-bg text-status-danger-fg",
         className
       )}
     >
       {isConnecting ? (
-        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
-        <WifiOff className="h-4 w-4 shrink-0 text-red-600" />
+        <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
       <span>
         {isConnecting ? t("wsReconnecting") : t("wsDisconnectedBanner")}

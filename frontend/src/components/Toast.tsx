@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, Info, X, AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   createContext,
   useCallback,
@@ -27,6 +28,7 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const tCommon = useTranslations("common");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: string) => {
@@ -53,21 +55,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              "flex items-start gap-3 rounded-lg border bg-card p-4 shadow-lg",
-              item.variant === "error" && "border-destructive/50 bg-red-50",
-              item.variant === "success" && "border-emerald-500/40 bg-emerald-50",
-              item.variant === "info" && "border-border"
+              "flex items-start gap-3 rounded-lg border bg-card p-3.5 shadow-medium",
+              item.variant === "error" &&
+                "border-status-danger-border bg-status-danger-bg text-status-danger-fg",
+              item.variant === "success" &&
+                "border-status-success-border bg-status-success-bg text-status-success-fg",
+              item.variant === "info" &&
+                "border-status-info-border bg-status-info-bg text-status-info-fg"
             )}
           >
             {item.variant === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <CheckCircle2
+                className="mt-0.5 h-5 w-5 shrink-0 text-status-success-fg"
+                aria-hidden="true"
+              />
             ) : item.variant === "error" ? (
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-status-danger-fg"
+                aria-hidden="true"
+              />
             ) : (
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <Info
+                className="mt-0.5 h-5 w-5 shrink-0 text-status-info-fg"
+                aria-hidden="true"
+              />
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-foreground">{item.title}</p>
+              <p className="text-sm font-semibold text-foreground">
+                {item.title}
+              </p>
               {item.description && (
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {item.description}
@@ -76,10 +92,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </div>
             <button
               type="button"
+              aria-label={tCommon("close")}
               onClick={() => dismiss(item.id)}
-              className="rounded p-1 text-muted-foreground hover:bg-muted"
+              className="inline-flex min-h-[44px] min-w-[44px] -mr-1.5 -mt-1.5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         ))}

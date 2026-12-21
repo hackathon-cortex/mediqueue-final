@@ -1,4 +1,4 @@
-const CACHE_NAME = "roshan-hms-portal-v1";
+const CACHE_NAME = "medique-portal-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());

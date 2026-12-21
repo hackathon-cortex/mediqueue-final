@@ -4,6 +4,10 @@ import { ArrowUpDown, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, type ReactNode } from "react";
 
+import { Button } from "./Button";
+import { EmptyState } from "./EmptyState";
+import { Input } from "./Input";
+
 export interface ColumnDef<T> {
   key: string;
   header: string;
@@ -11,7 +15,7 @@ export interface ColumnDef<T> {
   sortValue?: (row: T) => string | number;
 }
 
-interface DataTableProps<T> {
+export interface DataTableProps<T> {
   rows: T[];
   columns: ColumnDef<T>[];
   rowKey: (row: T) => string;
@@ -57,12 +61,15 @@ export function DataTable<T>({
   const pageRows = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm">
+    <div className="rounded-lg border border-border bg-card shadow-subtle">
       {searchFilter && (
         <div className="border-b border-border p-3">
           <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
               type="search"
               value={query}
               onChange={(e) => {
@@ -70,7 +77,7 @@ export function DataTable<T>({
                 setPage(1);
               }}
               placeholder={t("search")}
-              className="min-h-[40px] w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="pl-9"
             />
           </div>
         </div>
@@ -78,13 +85,14 @@ export function DataTable<T>({
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
+          <thead className="border-b border-border bg-surface-subtle text-xs uppercase text-muted-foreground">
             <tr>
               {columns.map((col) => (
-                <th key={col.key} className="px-4 py-3 font-medium">
+                <th key={col.key} className="px-4 py-2 font-medium">
                   {col.sortValue ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         if (sortKey === col.key) {
                           setSortAsc((v) => !v);
@@ -93,13 +101,15 @@ export function DataTable<T>({
                           setSortAsc(true);
                         }
                       }}
-                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      className="-mx-2 px-2 text-xs font-medium uppercase text-muted-foreground hover:text-foreground"
                     >
                       <span>{col.header}</span>
-                      <ArrowUpDown className="h-3.5 w-3.5" />
-                    </button>
+                      <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
                   ) : (
-                    col.header
+                    <span className="inline-flex min-h-[44px] items-center">
+                      {col.header}
+                    </span>
                   )}
                 </th>
               ))}
@@ -108,18 +118,21 @@ export function DataTable<T>({
           <tbody className="divide-y divide-border">
             {pageRows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-4 py-8 text-center text-muted-foreground"
-                >
-                  {t("noData")}
+                <td colSpan={columns.length} className="p-4">
+                  <EmptyState
+                    title={t("noData")}
+                    className="border-0 bg-transparent py-6"
+                  />
                 </td>
               </tr>
             ) : (
               pageRows.map((row) => (
-                <tr key={rowKey(row)} className="hover:bg-muted/30">
+                <tr
+                  key={rowKey(row)}
+                  className="transition-colors duration-150 hover:bg-surface-subtle/70"
+                >
                   {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-3 align-middle">
+                    <td key={col.key} className="px-4 py-3 align-middle text-foreground">
                       {col.render(row)}
                     </td>
                   ))}
@@ -131,25 +144,25 @@ export function DataTable<T>({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <span>{t("pageOf", { page: safePage, total: totalPages })}</span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-md border border-border px-3 py-1.5 font-medium text-foreground disabled:opacity-40"
             >
               {t("previous")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-md border border-border px-3 py-1.5 font-medium text-foreground disabled:opacity-40"
             >
               {t("next")}
-            </button>
+            </Button>
           </div>
         </div>
       )}

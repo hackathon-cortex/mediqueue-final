@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -47,6 +48,10 @@ class VisitRead(BaseModel):
     chief_complaint: str | None
     checked_in_at: datetime | None
     created_at: datetime
+    appointment_id: uuid.UUID | None = None
+    scheduled_date: date | None = None
+    scheduled_time: time | None = None
+    hold_expires_at: datetime | None = None
 
 
 class AppointmentRead(BaseModel):
@@ -170,3 +175,42 @@ class AppointmentPaymentConfirmResult(BaseModel):
     visit_id: uuid.UUID
     slot_id: uuid.UUID | None = None
     reason: str | None = None
+
+
+class CancellationSummaryResponse(BaseModel):
+    """Unified summary returned by visit/appointment cancellation."""
+
+    appointment_id: uuid.UUID
+    visit_id: uuid.UUID
+    visit_code: str
+    status: str = "cancelled"
+    appointment_status: str = "cancelled"
+    slot_released: bool = False
+    bill_status: str | None = None
+    refund_amount: Decimal = Decimal("0.00")
+    refund_status: str | None = None
+    refund_percent: int = 0
+    credit_note_number: str | None = None
+    discounts_cancelled: int = 0
+    admission_released: bool = False
+    released_beds: list[str] = Field(default_factory=list)
+    orders_cancelled: list[dict[str, str]] = Field(default_factory=list)
+    orders_not_cancelled: list[dict[str, str]] = Field(default_factory=list)
+    reminders_cancelled: int = 0
+
+
+class CancellationPreviewResponse(BaseModel):
+    """Read-only cancellation refund preview shown before confirmation."""
+
+    visit_id: uuid.UUID
+    visit_code: str
+    appointment_id: uuid.UUID | None = None
+    appointment_status: str | None = None
+    bill_status: str | None = None
+    paid_total: Decimal = Decimal("0.00")
+    refund_percent: int = 0
+    refund_amount: Decimal = Decimal("0.00")
+    refund_cutoff_hours: int = 24
+    policy_status: str = "REQUIRES HOSPITAL DECISION"
+    can_cancel: bool = True
+    block_reason: str | None = None

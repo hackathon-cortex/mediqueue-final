@@ -1,7 +1,7 @@
 {
   "app": {
-    "title": "Roshan Multispeciality Hospital",
-    "subtitle": "Hospital Management System",
+    "title": "Medique",
+    "subtitle": "Smart clinical workflows & queue management",
     "statusReady": "System Operational",
     "description": "Single-branch HMS covering OPD, IPD, ICU, Lab, Radiology, Pharmacy, Billing, and Admin Command Centre.",
     "openLogin": "Sign In",
@@ -36,15 +36,17 @@
     "modulePlaceholderBadge": "Module Shell Ready",
     "errorGeneric": "Request failed. Please try again.",
     "print": "Print",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "systemOnline": "System Online",
+    "systemOffline": "System Offline"
   },
   "auth": {
-    "title": "Sign in to Roshan HMS",
+    "title": "Sign in to Medique",
     "subtitle": "Staff password access or Patient mobile OTP login",
     "staffTab": "Staff Login",
     "patientTab": "Patient OTP",
     "username": "Username / Email",
-    "usernamePlaceholder": "doctor@roshanhospital.in",
+    "usernamePlaceholder": "you@example.com",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
     "signIn": "Sign In",
@@ -258,7 +260,10 @@
       "abdominal_pain": "Abdominal Pain",
       "injury": "Injury / Trauma",
       "dizziness": "Dizziness"
-    }
+    },
+    "cancelApptBtn": "Cancel Appointment",
+    "cancelReasonPrompt": "Cancellation Reason",
+    "apptCancelledToast": "Appointment cancelled"
   },
   "adminScheduling": {
     "title": "Doctors, Duty Status & Rosters",
@@ -366,7 +371,15 @@
     "modeInsurance": "Insurance Ref",
     "alreadyPaidHint": "Already paid on original booking — no additional consultation fee due",
     "refundRequiredBadge": "Refund / Credit Adjustment Required",
-    "rebookedBadge": "Rebooked / Reassigned"
+    "rebookedBadge": "Rebooked / Reassigned",
+    "tariffsTitle": "Tariff Master",
+    "tariffCodeLabel": "Tariff Code",
+    "tariffNameLabel": "Service Name",
+    "tariffTypeLabel": "Category / Type",
+    "tariffPriceLabel": "Base Price (INR)",
+    "tariffTaxLabel": "Tax %",
+    "saveTariffBtn": "Save Tariff",
+    "tariffSavedToast": "Tariff saved"
   },
   "clinical": {
     "selectVisit": "Select Checked-In Visit",
@@ -410,7 +423,14 @@
     "reviewedSaved": "Report marked reviewed",
     "viewTrendsBtn": "View Trends",
     "trendsTitle": "Longitudinal Report Trends",
-    "reviewNotes": "Review Note"
+    "reviewNotes": "Review Note",
+    "wardOrderTitle": "Ward Medication Order",
+    "wardOrderMedicine": "Medicine",
+    "wardOrderDose": "Dose",
+    "wardOrderFreq": "Frequency",
+    "wardOrderBed": "Bed / Admission",
+    "wardOrderBtn": "Submit Ward Order",
+    "wardOrderCreated": "Ward medication order created"
   },
   "pharmacy": {
     "worklistTitle": "Prescription Worklist",
@@ -453,7 +473,22 @@
     "overrideReasonLabel": "Clinical Override Justification (mandatory)",
     "overrideSuccess": "Safety alert overridden and logged",
     "overriddenBadge": "Doctor Overridden",
-    "dispenseBlockedHint": "Dispensing blocked until prescribing doctor records a clinical override or revises the prescription."
+    "dispenseBlockedHint": "Dispensing blocked until prescribing doctor records a clinical override or revises the prescription.",
+    "walkInTitle": "Walk-In Counter Sale",
+    "walkInSubmitBtn": "Dispense Walk-In Sale",
+    "walkInSuccess": "Walk-in sale dispensed and billed",
+    "stockAdjustTitle": "Stock Adjustment / Return / Write-Off",
+    "stockReturnBtn": "Return to Stock",
+    "stockWriteOffBtn": "Write Off Stock",
+    "adjustReasonLabel": "Adjustment Reason (mandatory)",
+    "stockAdjustedToast": "Stock batch adjusted",
+    "wardOrderBtn": "Issue Ward Order",
+    "wardOrderCreated": "Ward order issued",
+    "approveSubBtn": "Approve Substitute",
+    "subApprovedToast": "Substitute approved",
+    "reviseRxBtn": "Revise Prescription",
+    "reviseRxReason": "Revision Reason (mandatory)",
+    "rxRevisedToast": "Prescription revised"
   },
   "lab": {
     "worklistTitle": "Laboratory Worklist",
@@ -487,7 +522,13 @@
     "noOrders": "No laboratory orders found",
     "rawCol": "Raw Inputs",
     "aiCol": "AI Outputs",
-    "finalCol": "Final Verified"
+    "finalCol": "Final Verified",
+    "addCatalogTitle": "Add Lab Test to Catalog",
+    "testCodeLabel": "Test Code",
+    "testNameLabel": "Test Name",
+    "sampleTypeLabel": "Sample Type",
+    "addCatalogBtn": "Save Lab Test",
+    "catalogSavedToast": "Lab test saved to catalog"
   },
   "radiology": {
     "worklistTitle": "Radiology Worklist",
@@ -530,7 +571,17 @@
     "verifiedSuccess": "Radiology report verification saved",
     "publishedSuccess": "Radiology report published",
     "noOrders": "No radiology orders found",
-    "statusFilter": "Filter Status"
+    "statusFilter": "Filter Status",
+    "addModalityTitle": "Add Imaging Modality",
+    "modalityCodeLabel": "Modality Code",
+    "modalityNameLabel": "Modality Name",
+    "addModalityBtn": "Save Modality",
+    "modalitySavedToast": "Imaging modality saved",
+    "uploadImageTitle": "Upload Study Image / PACS Link",
+    "imageUrlLabel": "Image URL / Reference",
+    "imageNotesLabel": "Image Notes",
+    "uploadImageBtn": "Upload Image",
+    "imageUploadedToast": "Study image attached"
   },
   "beds": {
     "metricsOccupancy": "Occupancy",
@@ -566,7 +617,15 @@
     "markDoneBtn": "Mark Cleaned / Done",
     "verifyTaskBtn": "Nurse Verify",
     "noTasks": "No tasks pending",
-    "savedMsg": "Bed operation completed"
+    "savedMsg": "Bed operation completed",
+    "createBedTitle": "Add New Bed",
+    "bedCodeLabel": "Bed Code",
+    "wardNameLabel": "Ward Name",
+    "createBedBtn": "Create Bed",
+    "bedCreatedToast": "Bed created",
+    "runDailyChargesBtn": "Run Daily IPD Charges",
+    "dailyChargesDoneToast": "Daily IPD charges posted",
+    "noWaitingList": "No admissions in waiting list"
   },
   "icu": {
     "roundsTitle": "ICU & HDU Monitor Grid",
@@ -601,7 +660,10 @@
     "scanMedicineLabel": "Scan Medicine Barcode / Name",
     "wardDoseQtyLabel": "Dose Quantity",
     "wardDoseSubmit": "Verify & Log Ward Dose",
-    "wardDoseLogged": "Ward dose verified and logged"
+    "wardDoseLogged": "Ward dose verified and logged",
+    "checkEscalationsBtn": "Check Escalations",
+    "checkStaleBtn": "Check Stale Monitors",
+    "checksCompletedToast": "ICU checks completed"
   },
   "doctor": {
     "returnBtn": "Return (Wrong Assignment)",
@@ -668,7 +730,20 @@
     "rejectBtn": "Reject",
     "overtimeMin": "Overtime (min)",
     "workedMin": "Worked (min)",
-    "savedMsg": "Staff operation saved"
+    "savedMsg": "Staff operation saved",
+    "directoryTitle": "Staff Directory",
+    "addStaffBtn": "Add Staff Member",
+    "editStaffBtn": "Edit Staff",
+    "deactivateStaffBtn": "Deactivate Staff",
+    "staffRoleLabel": "Role",
+    "staffPhoneLabel": "Phone Number",
+    "staffSavedToast": "Staff profile saved",
+    "staffDeactivatedToast": "Staff member deactivated",
+    "submitLeaveBtn": "Submit Leave Request",
+    "leaveSubmittedToast": "Leave request submitted",
+    "leaveStartLabel": "Leave Start Date",
+    "leaveEndLabel": "Leave End Date",
+    "leaveReasonLabel": "Leave Reason"
   },
   "adminCmd": {
     "liveOverview": "Live Command Centre (/ws/admin)",
@@ -689,7 +764,31 @@
     "feedbackTitle": "Patient Feedback & Complaints",
     "resolveBtn": "Resolve",
     "auditTitle": "Recent Audit Logs",
-    "savedMsg": "Saved successfully"
+    "savedMsg": "Saved successfully",
+    "rolesTitle": "Role & Permission Matrix",
+    "permissionsLabel": "Permissions (JSON / List)",
+    "savePermissionsBtn": "Save Role Permissions",
+    "permissionsSavedToast": "Role permissions updated",
+    "templatesTitle": "Notification Templates",
+    "templateKeyLabel": "Template Key",
+    "templateChannelLabel": "Channel",
+    "templateTitleLabel": "Subject / Title",
+    "templateBodyLabel": "Message Body",
+    "saveTemplateBtn": "Save Template",
+    "templateSavedToast": "Notification template saved",
+    "sendNotifyTitle": "Send Manual Notification",
+    "recipientLabel": "Recipient (Email / WhatsApp)",
+    "notifyEmailBtn": "Send Email",
+    "notifyWhatsappBtn": "Send WhatsApp",
+    "notifySentToast": "Notification dispatched",
+    "scheduledReportsTitle": "Scheduled Analytics Reports",
+    "reportNameLabel": "Report Name",
+    "reportDashboardLabel": "Dashboard",
+    "reportFreqLabel": "Frequency",
+    "reportFormatLabel": "Format",
+    "reportRecipientsLabel": "Recipients (comma-separated)",
+    "scheduleReportBtn": "Schedule Report",
+    "reportScheduledToast": "Scheduled report created"
   },
   "portal": {
     "pwaReady": "Installable PWA Active",
@@ -716,7 +815,26 @@
     "rating": "Rating (1-5)",
     "comment": "Your Comment",
     "submitFeedbackBtn": "Submit Feedback",
-    "feedbackSent": "Feedback submitted"
+    "feedbackSent": "Feedback submitted",
+    "cancelApptBtn": "Cancel Appointment",
+    "cancelModalTitle": "Cancel Appointment",
+    "cancelModalDesc": "Confirm cancellation. This appointment will be removed from your active schedule and the slot will be released.",
+    "keepApptBtn": "Keep appointment",
+    "confirmCancelBtn": "Yes, cancel appointment",
+    "cancelReasonLabel": "Cancellation reason (optional)",
+    "cancelReasonPlaceholder": "Patient requested cancellation",
+    "cancelReasonValidation": "Reason must be at least 2 characters.",
+    "holdExpired": "Hold expired",
+    "paymentModalTitle": "Online Payment Order",
+    "paymentModalDesc": "Your payment order has been created for this visit.",
+    "paymentOrderId": "Order ID",
+    "paymentProvider": "Gateway",
+    "paymentAmount": "Amount",
+    "paymentVisitCode": "Visit",
+    "paymentMockHint": "Complete payment via the configured gateway. Status updates automatically once verified.",
+    "paymentRefreshBtn": "Refresh status",
+    "apptCancelledToast": "Appointment cancelled",
+    "noPatientProfileHint": "No linked patient profile found for this account. Please register at reception or verify your mobile number."
   },
   "modules": {
     "reception": {

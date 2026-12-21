@@ -1,6 +1,7 @@
 """Versioned prescriptions service layer."""
 
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -548,3 +549,73 @@ async def relink_patient_records(
 
     await db.flush()
     return {"prescriptions": len(rows)}
+
+
+async def cancel_visit_prescriptions(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    reason: str,
+    actor: CurrentUser,
+    ip_address: str,
+) -> dict[str, list[dict[str, str]]]:
+    """Cancel undispensed prescriptions for a specific visit (no commit). Keep dispensed items."""
+    prescriptions = (
+        await db.execute(
+            select(Prescription).where(
+                Prescription.visit_id == visit_id,
+                Prescription.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    cancelled: list[dict[str, str]] = []
+    not_cancelled: list[dict[str, str]] = []
+    now = datetime.now(timezone.utc)
+    for rx in prescriptions:
+        if rx.status == "cancelled":
+            continue
+        items = (
+            await db.execute(
+                select(PrescriptionItem).where(
+                    PrescriptionItem.prescription_id == rx.id,
+                    PrescriptionItem.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        any_dispensed = any(it.quantity_dispensed > 0 for it in items)
+        if rx.status == "pending" and not any_dispensed:
+            before = serialize_model(rx)
+            rx.status = "cancelled"
+            rx.is_deleted = True
+            rx.deleted_at = now
+            rx.deleted_by = actor.id
+            await write_audit(
+                db,
+                user_id=actor.id,
+                user_role=actor.role,
+                action="delete",
+                entity_type="prescription",
+                entity_id=rx.id,
+                before=before,
+                after={**serialize_model(rx), "reason": reason},
+                ip_address=ip_address,
+            )
+            cancelled.append(
+                {
+                    "type": "prescription",
+                    "id": str(rx.id),
+                    "code": rx.prescription_code,
+                    "reason": "cancelled_before_dispensing",
+                }
+            )
+        else:
+            not_cancelled.append(
+                {
+                    "type": "prescription",
+                    "id": str(rx.id),
+                    "code": rx.prescription_code,
+                    "reason": f"Prescription already in status '{rx.status}' or dispensed",
+                }
+            )
+    await db.flush()
+    return {"cancelled": cancelled, "not_cancelled": not_cancelled}

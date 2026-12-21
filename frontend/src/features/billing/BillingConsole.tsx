@@ -1,20 +1,33 @@
 "use client";
 
-import { FileText, RefreshCw } from "lucide-react";
+import { CheckSquare, FileText, RefreshCw, Square } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { DataTable, type ColumnDef } from "@/components/DataTable";
+import { Button } from "@/components/Button";
+import { DataTable, type ColumnDef } from "@/components/Table";
 import { FormField } from "@/components/FormField";
+import { Input } from "@/components/Input";
 import { PageHeader } from "@/components/PageHeader";
+import { Select } from "@/components/Select";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
-import { apiClient, getApiBaseUrl, getStoredTokens } from "@/lib/api";
+import { apiClient, downloadApiBlob, extractApiError } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
+import { useAuth } from "@/lib/auth";
 
 type BillRead = components["schemas"]["BillRead"];
 type BillDetailResponse = components["schemas"]["BillDetailResponse"];
 type CashierShiftRead = components["schemas"]["CashierShiftRead"];
+type TariffItemRead = components["schemas"]["TariffItemRead"];
+
+type ChargeSource =
+  | "consult"
+  | "lab"
+  | "radiology"
+  | "pharmacy"
+  | "bed"
+  | "procedure";
 
 function billTone(status: string): StatusTone {
   if (status === "paid" || status === "finalized") return "success";
@@ -28,19 +41,27 @@ export function BillingConsole() {
   const tMod = useTranslations("modules.billing");
   const tCommon = useTranslations("common");
   const tStatus = useTranslations("status");
+  const { hasPermission } = useAuth();
   const { pushToast } = useToast();
+
+  const canWriteBilling = hasPermission("billing:write");
+  const canRequestDiscount = hasPermission("billing:discount_request");
+  const canRefund = hasPermission("billing:refund");
+  const canManageTariffs = hasPermission("admin:settings");
 
   const [bills, setBills] = useState<BillRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedBillId, setSelectedBillId] = useState<string>("");
   const [detail, setDetail] = useState<BillDetailResponse | null>(null);
   const [shifts, setShifts] = useState<CashierShiftRead[]>([]);
+  const [tariffs, setTariffs] = useState<TariffItemRead[]>([]);
 
   // Charge form
-  const [source, setSource] = useState<"consult" | "lab" | "radiology" | "pharmacy" | "bed" | "procedure">("procedure");
+  const [source, setSource] = useState<ChargeSource>("procedure");
   const [desc, setDesc] = useState("");
   const [price, setPrice] = useState("250.00");
   const [taxPct, setTaxPct] = useState("0");
+  const [addingCharge, setAddingCharge] = useState(false);
 
   // Counter pay form
   const [payAmount, setPayAmount] = useState("500.00");
@@ -53,44 +74,103 @@ export function BillingConsole() {
   const [discType, setDiscType] = useState<"amount" | "percent">("amount");
   const [discValue, setDiscValue] = useState("50");
   const [discReason, setDiscReason] = useState("");
+  const [requestingDiscount, setRequestingDiscount] = useState(false);
 
   // Invoice form
-  const [invType, setInvType] = useState<"OPD" | "pharmacy" | "lab" | "IPD_final" | "advance_receipt" | "credit_note" | "duplicate">("OPD");
+  const [invType, setInvType] = useState<
+    | "OPD"
+    | "pharmacy"
+    | "lab"
+    | "IPD_final"
+    | "advance_receipt"
+    | "credit_note"
+    | "duplicate"
+  >("OPD");
+  const [generatingInvoice, setGeneratingInvoice] = useState(false);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
 
   // Refund form
   const [refundAmt, setRefundAmt] = useState("50.00");
   const [refundReason, setRefundReason] = useState("");
+  const [submittingRefund, setSubmittingRefund] = useState(false);
 
   // Shift close
   const [declaredCash, setDeclaredCash] = useState("0.00");
   const [shiftNotes, setShiftNotes] = useState("");
+  const [openingShift, setOpeningShift] = useState(false);
+  const [closingShift, setClosingShift] = useState(false);
+
+  // Accounting sync
+  const [syncingAccounting, setSyncingAccounting] = useState(false);
+
+  // Tariff catalog form
+  const [tariffCode, setTariffCode] = useState("");
+  const [tariffName, setTariffName] = useState("");
+  const [tariffType, setTariffType] = useState<ChargeSource>("procedure");
+  const [tariffPrice, setTariffPrice] = useState("500.00");
+  const [tariffTax, setTariffTax] = useState("0");
+  const [savingTariff, setSavingTariff] = useState(false);
 
   const loadBills = useCallback(async () => {
     setLoading(true);
-    const [billsRes, shiftsRes] = await Promise.all([
-      apiClient.GET("/api/v1/bills"),
-      apiClient.GET("/api/v1/shifts")
-    ]);
-    if (billsRes.data) {
-      setBills(billsRes.data);
-      if (billsRes.data.length > 0 && !selectedBillId) {
-        setSelectedBillId(billsRes.data[0].id);
+    try {
+      const [billsRes, shiftsRes, tariffsRes] = await Promise.all([
+        apiClient.GET("/api/v1/bills"),
+        apiClient.GET("/api/v1/shifts"),
+        apiClient.GET("/api/v1/tariffs")
+      ]);
+      const firstErr = billsRes.error ?? shiftsRes.error ?? tariffsRes.error;
+      if (firstErr) {
+        pushToast({
+          title: extractApiError(firstErr, tCommon("errorGeneric")),
+          variant: "error"
+        });
       }
+      if (billsRes.data) {
+        setBills(billsRes.data);
+        if (billsRes.data.length > 0 && !selectedBillId) {
+          setSelectedBillId(billsRes.data[0].id);
+        }
+      }
+      setShifts(shiftsRes.data ?? []);
+      setTariffs(tariffsRes.data ?? []);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setLoading(false);
     }
-    setShifts(shiftsRes.data ?? []);
-    setLoading(false);
-  }, [selectedBillId]);
+  }, [pushToast, selectedBillId, tCommon]);
 
-  const loadDetail = useCallback(async (billId: string) => {
-    if (!billId) return;
-    const { data } = await apiClient.GET("/api/v1/bills/{bill_id}", {
-      params: { path: { bill_id: billId } }
-    });
-    if (data) {
-      setDetail(data);
-      setPayAmount(String(data.bill.balance_due));
-    }
-  }, []);
+  const loadDetail = useCallback(
+    async (billId: string) => {
+      if (!billId) return;
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/bills/{bill_id}", {
+          params: { path: { bill_id: billId } }
+        });
+        if (error) {
+          pushToast({
+            title: extractApiError(error, tCommon("errorGeneric")),
+            variant: "error"
+          });
+          return;
+        }
+        if (data) {
+          setDetail(data);
+          setPayAmount(String(data.bill.balance_due));
+        }
+      } catch (err) {
+        pushToast({
+          title: extractApiError(err, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      }
+    },
+    [pushToast, tCommon]
+  );
 
   useEffect(() => {
     void loadBills();
@@ -104,32 +184,39 @@ export function BillingConsole() {
 
   const handleAddCharge = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedBillId) return;
-    const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/items", {
-      params: { path: { bill_id: selectedBillId } },
-      body: {
-        source,
-        description: desc.trim(),
-        quantity: 1,
-        unit_price: price,
-        tax_percent: taxPct,
-        discount_allowed: true,
-        is_implant: false
+    if (!canWriteBilling || !selectedBillId || addingCharge) return;
+    setAddingCharge(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/items", {
+        params: { path: { bill_id: selectedBillId } },
+        body: {
+          source,
+          description: desc.trim(),
+          quantity: 1,
+          unit_price: price,
+          tax_percent: taxPct,
+          discount_allowed: true,
+          is_implant: false
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({ title: t("chargeAdded"), variant: "success" });
+      setDesc("");
+      await Promise.all([loadDetail(selectedBillId), loadBills()]);
+    } finally {
+      setAddingCharge(false);
     }
-    pushToast({ title: t("chargeAdded"), variant: "success" });
-    setDesc("");
-    void loadDetail(selectedBillId);
-    void loadBills();
   };
 
   const handleCounterPay = async (e: FormEvent) => {
     e.preventDefault();
-    if (!detail) return;
+    if (!canWriteBilling || !detail || submittingPay) return;
     if (!isAdvance && Number(detail.bill.balance_due) <= 0) return;
     setSubmittingPay(true);
     try {
@@ -143,13 +230,15 @@ export function BillingConsole() {
         }
       });
       if (error) {
-        pushToast({ title: tCommon("errorGeneric"), variant: "error" });
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
         return;
       }
       pushToast({ title: t("paymentRecorded"), variant: "success" });
       setPayRef("");
-      void loadDetail(detail.bill.id);
-      void loadBills();
+      await Promise.all([loadDetail(detail.bill.id), loadBills()]);
     } finally {
       setSubmittingPay(false);
     }
@@ -157,121 +246,205 @@ export function BillingConsole() {
 
   const handleDiscountRequest = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedBillId) return;
-    const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/discounts", {
-      params: { path: { bill_id: selectedBillId } },
-      body: {
-        discount_type: discType,
-        requested_value: discValue,
-        reason: discReason.trim(),
-        is_post_emergency: false
+    if (!canRequestDiscount || !selectedBillId || requestingDiscount) return;
+    setRequestingDiscount(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/discounts", {
+        params: { path: { bill_id: selectedBillId } },
+        body: {
+          discount_type: discType,
+          requested_value: discValue,
+          reason: discReason.trim(),
+          is_post_emergency: false
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({ title: t("discountRequested"), variant: "success" });
+      setDiscReason("");
+      await loadDetail(selectedBillId);
+    } finally {
+      setRequestingDiscount(false);
     }
-    pushToast({ title: t("discountRequested"), variant: "success" });
-    setDiscReason("");
-    void loadDetail(selectedBillId);
   };
 
   const handleGenerateInvoice = async () => {
-    if (!selectedBillId) return;
-    const parentId =
-      invType === "credit_note" && detail?.invoices[0] ? detail.invoices[0].id : null;
-    const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/invoice", {
-      params: { path: { bill_id: selectedBillId } },
-      body: {
-        invoice_type: invType,
-        parent_invoice_id: parentId,
-        credit_amount: invType === "credit_note" ? "50.00" : null,
-        finalize: invType === "OPD" || invType === "IPD_final"
+    if (!canWriteBilling || !selectedBillId || generatingInvoice) return;
+    setGeneratingInvoice(true);
+    try {
+      const parentId =
+        invType === "credit_note" && detail?.invoices[0]
+          ? detail.invoices[0].id
+          : null;
+      const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/invoice", {
+        params: { path: { bill_id: selectedBillId } },
+        body: {
+          invoice_type: invType,
+          parent_invoice_id: parentId,
+          credit_amount: invType === "credit_note" ? "50.00" : null,
+          finalize: invType === "OPD" || invType === "IPD_final"
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({ title: t("invoiceGenerated"), variant: "success" });
+      await Promise.all([loadDetail(selectedBillId), loadBills()]);
+    } finally {
+      setGeneratingInvoice(false);
     }
-    pushToast({ title: t("invoiceGenerated"), variant: "success" });
-    void loadDetail(selectedBillId);
-    void loadBills();
   };
 
   const handleDownloadPdf = async (invoiceId: string, invoiceNo: string) => {
-    const tokens = getStoredTokens();
-    const res = await fetch(`${getApiBaseUrl()}/invoices/${invoiceId}/pdf`, {
-      headers: tokens?.accessToken
-        ? { Authorization: `Bearer ${tokens.accessToken}` }
-        : {}
-    });
-    if (!res.ok) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    if (downloadingInvoiceId) return;
+    setDownloadingInvoiceId(invoiceId);
+    try {
+      const blob = await downloadApiBlob(`/api/v1/invoices/${invoiceId}/pdf`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoiceNo}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setDownloadingInvoiceId(null);
     }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${invoiceNo}.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleRefund = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedBillId) return;
-    const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/refund", {
-      params: { path: { bill_id: selectedBillId } },
-      body: { amount: refundAmt, reason: refundReason.trim() }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    if (!canRefund || !selectedBillId || submittingRefund) return;
+    setSubmittingRefund(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/bills/{bill_id}/refund", {
+        params: { path: { bill_id: selectedBillId } },
+        body: { amount: refundAmt, reason: refundReason.trim() }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("refundDone"), variant: "success" });
+      setRefundReason("");
+      await Promise.all([loadDetail(selectedBillId), loadBills()]);
+    } finally {
+      setSubmittingRefund(false);
     }
-    pushToast({ title: t("refundDone"), variant: "success" });
-    setRefundReason("");
-    void loadDetail(selectedBillId);
-    void loadBills();
   };
 
   const handleOpenShift = async () => {
-    const { error } = await apiClient.POST("/api/v1/shifts/open");
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    if (!canWriteBilling || openingShift) return;
+    setOpeningShift(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/shifts/open");
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("shiftUpdated"), variant: "success" });
+      await loadBills();
+    } finally {
+      setOpeningShift(false);
     }
-    pushToast({ title: t("shiftUpdated"), variant: "success" });
-    void loadBills();
   };
 
   const handleCloseShift = async (e: FormEvent) => {
     e.preventDefault();
-    const { error } = await apiClient.POST("/api/v1/shifts/close", {
-      body: { declared_cash: declaredCash, notes: shiftNotes.trim() || null }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    if (!canWriteBilling || closingShift) return;
+    setClosingShift(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/shifts/close", {
+        body: { declared_cash: declaredCash, notes: shiftNotes.trim() || null }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("shiftUpdated"), variant: "success" });
+      await loadBills();
+    } finally {
+      setClosingShift(false);
     }
-    pushToast({ title: t("shiftUpdated"), variant: "success" });
-    void loadBills();
   };
 
   const handleAccountingSync = async () => {
-    const { error } = await apiClient.POST("/api/v1/accounting/sync", {
-      body: {
-        target_system: "tally",
-        bill_id: selectedBillId || null,
-        retry_failed: false,
-        simulate_failure: false
+    if (!canWriteBilling || syncingAccounting) return;
+    setSyncingAccounting(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/accounting/sync", {
+        body: {
+          target_system: "tally",
+          bill_id: selectedBillId || null,
+          retry_failed: false,
+          simulate_failure: false
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({ title: t("syncDone"), variant: "success" });
+    } finally {
+      setSyncingAccounting(false);
     }
-    pushToast({ title: t("syncDone"), variant: "success" });
+  };
+
+  const handleSaveTariff = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!canManageTariffs || savingTariff) return;
+    setSavingTariff(true);
+    try {
+      const { error } = await apiClient.POST("/api/v1/tariffs", {
+        body: {
+          code: tariffCode.trim(),
+          name: tariffName.trim(),
+          item_type: tariffType,
+          unit_price: tariffPrice,
+          tax_percent: tariffTax,
+          discount_allowed: true,
+          is_implant: false
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("tariffSavedToast"), variant: "success" });
+      setTariffCode("");
+      setTariffName("");
+      await loadBills();
+    } finally {
+      setSavingTariff(false);
+    }
   };
 
   const billCols: ColumnDef<BillRead>[] = [
@@ -279,13 +452,14 @@ export function BillingConsole() {
       key: "bill_code",
       header: t("billCode"),
       render: (r) => (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setSelectedBillId(r.id)}
-          className="font-mono font-bold text-primary hover:underline"
+          className="-mx-2 px-2 font-mono font-bold text-primary hover:underline"
         >
           {r.bill_code}
-        </button>
+        </Button>
       )
     },
     {
@@ -310,36 +484,68 @@ export function BillingConsole() {
     }
   ];
 
+  const tariffCols: ColumnDef<TariffItemRead>[] = [
+    {
+      key: "code",
+      header: t("tariffCodeLabel"),
+      render: (r) => <span className="font-mono font-semibold">{r.code}</span>,
+      sortValue: (r) => r.code
+    },
+    {
+      key: "name",
+      header: t("tariffNameLabel"),
+      render: (r) => <span>{r.name}</span>,
+      sortValue: (r) => r.name
+    },
+    {
+      key: "item_type",
+      header: t("tariffTypeLabel"),
+      render: (r) => <StatusBadge label={r.item_type} tone="info" />
+    },
+    {
+      key: "unit_price",
+      header: t("tariffPriceLabel"),
+      render: (r) => <span className="font-mono">{r.unit_price}</span>
+    },
+    {
+      key: "tax_percent",
+      header: t("tariffTaxLabel"),
+      render: (r) => <span className="font-mono">{r.tax_percent}%</span>
+    }
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={tMod("title")}
         description={tMod("description")}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              loading={loading}
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
               onClick={() => void loadBills()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{tCommon("refresh")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleAccountingSync()}
-              className="min-h-[40px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold"
-            >
-              {t("syncBtn")}
-            </button>
+              {tCommon("refresh")}
+            </Button>
+            {canWriteBilling ? (
+              <Button
+                variant="secondary"
+                loading={syncingAccounting}
+                onClick={() => void handleAccountingSync()}
+              >
+                {t("syncBtn")}
+              </Button>
+            ) : null}
           </div>
         }
       />
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">{t("billsTitle")}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t("billsTitle")}</h2>
         {loading ? (
-          <p className="text-sm text-muted-foreground">{tCommon("loading")}</p>
+          <p className="text-sm text-tertiary">{tCommon("loading")}</p>
         ) : (
           <DataTable
             rows={bills}
@@ -351,10 +557,10 @@ export function BillingConsole() {
       </section>
 
       {detail && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Bill Breakdown + Add Charge + Invoices */}
-          <section className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center justify-between">
+          <section className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-5 shadow-subtle">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-mono text-base font-bold text-primary">
                 {detail.bill.bill_code}
               </h3>
@@ -364,21 +570,21 @@ export function BillingConsole() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 text-xs sm:grid-cols-4">
-              <div>
-                <p className="text-muted-foreground">{t("subtotal")}</p>
-                <p className="font-semibold">{detail.bill.subtotal}</p>
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-surface-subtle p-3 text-xs sm:grid-cols-4">
+              <div className="min-w-0">
+                <p className="text-tertiary">{t("subtotal")}</p>
+                <p className="font-semibold text-foreground">{detail.bill.subtotal}</p>
               </div>
-              <div>
-                <p className="text-muted-foreground">{t("taxTotal")}</p>
-                <p className="font-semibold">{detail.bill.tax_total}</p>
+              <div className="min-w-0">
+                <p className="text-tertiary">{t("taxTotal")}</p>
+                <p className="font-semibold text-foreground">{detail.bill.tax_total}</p>
               </div>
-              <div>
-                <p className="text-muted-foreground">{t("discountTotal")}</p>
-                <p className="font-semibold">{detail.bill.discount_total}</p>
+              <div className="min-w-0">
+                <p className="text-tertiary">{t("discountTotal")}</p>
+                <p className="font-semibold text-foreground">{detail.bill.discount_total}</p>
               </div>
-              <div>
-                <p className="text-muted-foreground">{t("balanceDue")}</p>
+              <div className="min-w-0">
+                <p className="text-tertiary">{t("balanceDue")}</p>
                 <p className="font-bold text-primary">{detail.bill.balance_due}</p>
               </div>
             </div>
@@ -387,27 +593,31 @@ export function BillingConsole() {
               {detail.items.map((it) => (
                 <div
                   key={it.id}
-                  className="flex items-center justify-between rounded border border-border px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
                 >
-                  <span>
+                  <span className="min-w-0 text-foreground">
                     {it.description} ({it.source})
                   </span>
-                  <span className="font-mono font-semibold">{it.line_total}</span>
+                  <span className="shrink-0 font-mono font-semibold text-foreground">
+                    {it.line_total}
+                  </span>
                 </div>
               ))}
             </div>
 
             {detail.payments.length > 0 && (
               <div className="space-y-2 border-t border-border pt-4">
-                <h4 className="text-sm font-semibold">{t("paidTotal")}</h4>
+                <h4 className="text-sm font-semibold text-foreground">{t("paidTotal")}</h4>
                 <div className="space-y-1.5 text-xs">
                   {detail.payments.map((p) => (
                     <div
                       key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold">{p.amount}</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {p.amount}
+                        </span>
                         <span className="uppercase text-muted-foreground">
                           {p.payment_mode}
                         </span>
@@ -427,10 +637,7 @@ export function BillingConsole() {
                           }
                         />
                         {p.late_payment_action === "refund_required" && (
-                          <StatusBadge
-                            label={t("refundRequiredBadge")}
-                            tone="danger"
-                          />
+                          <StatusBadge label={t("refundRequiredBadge")} tone="danger" />
                         )}
                         {p.late_payment_action === "rebooked" && (
                           <StatusBadge label={t("rebookedBadge")} tone="info" />
@@ -442,313 +649,449 @@ export function BillingConsole() {
               </div>
             )}
 
-            <form onSubmit={handleAddCharge} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-              <h4 className="sm:col-span-2 text-sm font-semibold">{t("addChargeTitle")}</h4>
-              <FormField id="chgSource" label={t("source")}>
-                <select
-                  id="chgSource"
-                  value={source}
-                  onChange={(e) => setSource(e.target.value as typeof source)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                >
-                  <option value="consult">consult</option>
-                  <option value="procedure">procedure</option>
-                  <option value="lab">lab</option>
-                  <option value="radiology">radiology</option>
-                  <option value="pharmacy">pharmacy</option>
-                  <option value="bed">bed</option>
-                </select>
-              </FormField>
-              <FormField id="chgDesc" label={t("description")} required>
-                <input
+            {canWriteBilling ? (
+              <form
+                onSubmit={(e) => void handleAddCharge(e)}
+                className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2"
+              >
+                <h4 className="text-sm font-semibold text-foreground sm:col-span-2">
+                  {t("addChargeTitle")}
+                </h4>
+                <FormField id="chgSource" label={t("source")} className="min-w-0">
+                  <Select
+                    id="chgSource"
+                    value={source}
+                    onChange={(e) => setSource(e.target.value as ChargeSource)}
+                  >
+                    <option value="consult">consult</option>
+                    <option value="procedure">procedure</option>
+                    <option value="lab">lab</option>
+                    <option value="radiology">radiology</option>
+                    <option value="pharmacy">pharmacy</option>
+                    <option value="bed">bed</option>
+                  </Select>
+                </FormField>
+                <FormField
                   id="chgDesc"
+                  label={t("description")}
                   required
-                  value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <FormField id="chgPrice" label={t("unitPrice")} required>
-                <input
-                  id="chgPrice"
-                  type="number"
-                  step="0.01"
-                  required
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <FormField id="chgTax" label={t("taxPercent")}>
-                <input
-                  id="chgTax"
-                  type="number"
-                  step="0.01"
-                  value={taxPct}
-                  onChange={(e) => setTaxPct(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  className="min-h-[42px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"
+                  className="min-w-0"
                 >
-                  {t("addChargeBtn")}
-                </button>
-              </div>
-            </form>
+                  <Input
+                    id="chgDesc"
+                    required
+                    value={desc}
+                    onChange={(e) => setDesc(e.target.value)}
+                  />
+                </FormField>
+                <FormField
+                  id="chgPrice"
+                  label={t("unitPrice")}
+                  required
+                  className="min-w-0"
+                >
+                  <Input
+                    id="chgPrice"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="chgTax" label={t("taxPercent")} className="min-w-0">
+                  <Input
+                    id="chgTax"
+                    type="number"
+                    step="0.01"
+                    value={taxPct}
+                    onChange={(e) => setTaxPct(e.target.value)}
+                  />
+                </FormField>
+                <div className="sm:col-span-2">
+                  <Button type="submit" loading={addingCharge}>
+                    {t("addChargeBtn")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
 
             <div className="space-y-3 border-t border-border pt-4">
-              <h4 className="text-sm font-semibold">{t("invoiceTitle")}</h4>
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={invType}
-                  onChange={(e) => setInvType(e.target.value as typeof invType)}
-                  className="min-h-[42px] rounded-lg border border-input bg-background px-3 text-sm"
-                >
-                  <option value="OPD">OPD</option>
-                  <option value="pharmacy">pharmacy</option>
-                  <option value="lab">lab</option>
-                  <option value="IPD_final">IPD_final</option>
-                  <option value="advance_receipt">advance_receipt</option>
-                  <option value="credit_note">credit_note</option>
-                  <option value="duplicate">duplicate</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => void handleGenerateInvoice()}
-                  className="min-h-[42px] rounded-lg border border-border bg-secondary px-4 text-xs font-semibold"
-                >
-                  {t("generateInvoiceBtn")}
-                </button>
-              </div>
+              <h4 className="text-sm font-semibold text-foreground">{t("invoiceTitle")}</h4>
+              {canWriteBilling ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-[180px] flex-1">
+                    <Select
+                      aria-label={t("invoiceType")}
+                      value={invType}
+                      onChange={(e) => setInvType(e.target.value as typeof invType)}
+                    >
+                      <option value="OPD">OPD</option>
+                      <option value="pharmacy">pharmacy</option>
+                      <option value="lab">lab</option>
+                      <option value="IPD_final">IPD_final</option>
+                      <option value="advance_receipt">advance_receipt</option>
+                      <option value="credit_note">credit_note</option>
+                      <option value="duplicate">duplicate</option>
+                    </Select>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    loading={generatingInvoice}
+                    onClick={() => void handleGenerateInvoice()}
+                  >
+                    {t("generateInvoiceBtn")}
+                  </Button>
+                </div>
+              ) : null}
               <div className="space-y-2">
                 {detail.invoices.map((inv) => (
                   <div
                     key={inv.id}
-                    className="flex items-center justify-between rounded border border-border px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-xs"
                   >
-                    <span className="font-mono font-semibold">
+                    <span className="font-mono font-semibold text-foreground">
                       {inv.invoice_number} ({inv.invoice_type}) — {inv.net_total}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={downloadingInvoiceId === inv.id}
+                      disabled={downloadingInvoiceId !== null}
+                      leftIcon={<FileText className="h-3.5 w-3.5" aria-hidden="true" />}
                       onClick={() => void handleDownloadPdf(inv.id, inv.invoice_number)}
-                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                     >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>{t("downloadPdf")}</span>
-                    </button>
+                      {t("downloadPdf")}
+                    </Button>
                   </div>
                 ))}
               </div>
             </div>
           </section>
 
-          {/* Counter Payment, Discount Request, Refund & Shift Closing */}
-          <div className="space-y-6">
-            <form
-              onSubmit={handleCounterPay}
-              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2"
-            >
-              <h3 className="sm:col-span-2 text-sm font-semibold">{t("counterPayTitle")}</h3>
-              <FormField id="payAmt" label={t("amount")} required>
-                <input
-                  id="payAmt"
-                  type="number"
-                  step="0.01"
-                  required
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <FormField id="payMode" label={t("mode")}>
-                <select
-                  id="payMode"
-                  value={payMode}
-                  onChange={(e) => setPayMode(e.target.value as typeof payMode)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                >
-                  <option value="cash">{t("modeCash")}</option>
-                  <option value="card">{t("modeCard")}</option>
-                  <option value="upi_qr">{t("modeUpiQr")}</option>
-                  <option value="insurance">{t("modeInsurance")}</option>
-                </select>
-              </FormField>
-              <FormField id="payRef" label={t("refNumber")} className="sm:col-span-2">
-                <input
-                  id="payRef"
-                  value={payRef}
-                  onChange={(e) => setPayRef(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <label className="flex items-center gap-2 text-xs sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={isAdvance}
-                  onChange={(e) => setIsAdvance(e.target.checked)}
-                />
-                <span>{t("isAdvance")}</span>
-              </label>
-              {Number(detail.bill.balance_due) <= 0 && (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 sm:col-span-2">
-                  {t("alreadyPaidHint")}
-                </p>
-              )}
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  disabled={
-                    submittingPay ||
-                    (!isAdvance && Number(detail.bill.balance_due) <= 0)
-                  }
-                  className="min-h-[42px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {t("recordPaymentBtn")}
-                </button>
-              </div>
-            </form>
+          {/* Counter Payment, Discount Request, Refund */}
+          <div className="min-w-0 space-y-6">
+            {canWriteBilling ? (
+              <form
+                onSubmit={(e) => void handleCounterPay(e)}
+                className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-subtle sm:grid-cols-2"
+              >
+                <h3 className="text-sm font-semibold text-foreground sm:col-span-2">
+                  {t("counterPayTitle")}
+                </h3>
+                <FormField id="payAmt" label={t("amount")} required className="min-w-0">
+                  <Input
+                    id="payAmt"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="payMode" label={t("mode")} className="min-w-0">
+                  <Select
+                    id="payMode"
+                    value={payMode}
+                    onChange={(e) => setPayMode(e.target.value as typeof payMode)}
+                  >
+                    <option value="cash">{t("modeCash")}</option>
+                    <option value="card">{t("modeCard")}</option>
+                    <option value="upi_qr">{t("modeUpiQr")}</option>
+                    <option value="insurance">{t("modeInsurance")}</option>
+                  </Select>
+                </FormField>
+                <FormField id="payRef" label={t("refNumber")} className="min-w-0 sm:col-span-2">
+                  <Input
+                    id="payRef"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                  />
+                </FormField>
+                <div className="sm:col-span-2">
+                  <Button
+                    variant={isAdvance ? "secondary" : "outline"}
+                    size="sm"
+                    role="checkbox"
+                    aria-checked={isAdvance}
+                    leftIcon={
+                      isAdvance ? (
+                        <CheckSquare className="h-4 w-4 text-primary" aria-hidden="true" />
+                      ) : (
+                        <Square className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      )
+                    }
+                    onClick={() => setIsAdvance((v) => !v)}
+                  >
+                    {t("isAdvance")}
+                  </Button>
+                </div>
+                {Number(detail.bill.balance_due) <= 0 && (
+                  <p className="rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs font-medium text-status-success-fg sm:col-span-2">
+                    {t("alreadyPaidHint")}
+                  </p>
+                )}
+                <div className="sm:col-span-2">
+                  <Button
+                    type="submit"
+                    loading={submittingPay}
+                    disabled={!isAdvance && Number(detail.bill.balance_due) <= 0}
+                  >
+                    {t("recordPaymentBtn")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
 
-            <form
-              onSubmit={handleDiscountRequest}
-              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2"
-            >
-              <h3 className="sm:col-span-2 text-sm font-semibold">{t("discountReqTitle")}</h3>
-              <FormField id="discType" label={t("discountType")}>
-                <select
-                  id="discType"
-                  value={discType}
-                  onChange={(e) => setDiscType(e.target.value as typeof discType)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                >
-                  <option value="amount">INR</option>
-                  <option value="percent">%</option>
-                </select>
-              </FormField>
-              <FormField id="discVal" label={t("discountValue")} required>
-                <input
+            {canRequestDiscount ? (
+              <form
+                onSubmit={(e) => void handleDiscountRequest(e)}
+                className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-subtle sm:grid-cols-2"
+              >
+                <h3 className="text-sm font-semibold text-foreground sm:col-span-2">
+                  {t("discountReqTitle")}
+                </h3>
+                <FormField id="discType" label={t("discountType")} className="min-w-0">
+                  <Select
+                    id="discType"
+                    value={discType}
+                    onChange={(e) => setDiscType(e.target.value as typeof discType)}
+                  >
+                    <option value="amount">INR</option>
+                    <option value="percent">%</option>
+                  </Select>
+                </FormField>
+                <FormField
                   id="discVal"
-                  type="number"
-                  step="0.01"
+                  label={t("discountValue")}
                   required
-                  value={discValue}
-                  onChange={(e) => setDiscValue(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <FormField id="discReason" label={t("discountReason")} className="sm:col-span-2" required>
-                <input
+                  className="min-w-0"
+                >
+                  <Input
+                    id="discVal"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={discValue}
+                    onChange={(e) => setDiscValue(e.target.value)}
+                  />
+                </FormField>
+                <FormField
                   id="discReason"
+                  label={t("discountReason")}
+                  className="min-w-0 sm:col-span-2"
                   required
-                  value={discReason}
-                  onChange={(e) => setDiscReason(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  className="min-h-[42px] rounded-lg border border-border bg-secondary px-4 text-xs font-semibold"
                 >
-                  {t("requestDiscountBtn")}
-                </button>
-              </div>
-            </form>
+                  <Input
+                    id="discReason"
+                    required
+                    value={discReason}
+                    onChange={(e) => setDiscReason(e.target.value)}
+                  />
+                </FormField>
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="secondary" loading={requestingDiscount}>
+                    {t("requestDiscountBtn")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
 
-            <form
-              onSubmit={handleRefund}
-              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2"
-            >
-              <h3 className="sm:col-span-2 text-sm font-semibold">{t("refundTitle")}</h3>
-              <FormField id="refAmt" label={t("amount")} required>
-                <input
-                  id="refAmt"
-                  type="number"
-                  step="0.01"
-                  required
-                  value={refundAmt}
-                  onChange={(e) => setRefundAmt(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <FormField id="refReason" label={t("refundReason")} required>
-                <input
+            {canRefund ? (
+              <form
+                onSubmit={(e) => void handleRefund(e)}
+                className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-subtle sm:grid-cols-2"
+              >
+                <h3 className="text-sm font-semibold text-foreground sm:col-span-2">
+                  {t("refundTitle")}
+                </h3>
+                <FormField id="refAmt" label={t("amount")} required className="min-w-0">
+                  <Input
+                    id="refAmt"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={refundAmt}
+                    onChange={(e) => setRefundAmt(e.target.value)}
+                  />
+                </FormField>
+                <FormField
                   id="refReason"
+                  label={t("refundReason")}
                   required
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-                />
-              </FormField>
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  className="min-h-[42px] rounded-lg bg-destructive px-4 text-xs font-semibold text-destructive-foreground"
+                  className="min-w-0"
                 >
-                  {t("refundBtn")}
-                </button>
-              </div>
-            </form>
+                  <Input
+                    id="refReason"
+                    required
+                    value={refundReason}
+                    onChange={(e) => setRefundReason(e.target.value)}
+                  />
+                </FormField>
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="danger" loading={submittingRefund}>
+                    {t("refundBtn")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
           </div>
         </div>
       )}
 
-      {/* Cashier Shift Closing */}
-      <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t("shiftTitle")}</h2>
-          <button
-            type="button"
-            onClick={() => void handleOpenShift()}
-            className="min-h-[40px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold"
+      {/* Tariff Catalog */}
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <h2 className="text-base font-semibold text-foreground">{t("tariffsTitle")}</h2>
+        {canManageTariffs ? (
+          <form
+            onSubmit={(e) => void handleSaveTariff(e)}
+            className="grid grid-cols-1 gap-3 border-b border-border pb-4 sm:grid-cols-2 lg:grid-cols-6"
           >
-            {t("openShiftBtn")}
-          </button>
+            <FormField id="tar-code" label={t("tariffCodeLabel")} required className="min-w-0">
+              <Input
+                id="tar-code"
+                required
+                minLength={2}
+                maxLength={48}
+                value={tariffCode}
+                onChange={(e) => setTariffCode(e.target.value)}
+              />
+            </FormField>
+            <FormField
+              id="tar-name"
+              label={t("tariffNameLabel")}
+              required
+              className="min-w-0 lg:col-span-2"
+            >
+              <Input
+                id="tar-name"
+                required
+                minLength={2}
+                maxLength={200}
+                value={tariffName}
+                onChange={(e) => setTariffName(e.target.value)}
+              />
+            </FormField>
+            <FormField id="tar-type" label={t("tariffTypeLabel")} className="min-w-0">
+              <Select
+                id="tar-type"
+                value={tariffType}
+                onChange={(e) => setTariffType(e.target.value as ChargeSource)}
+              >
+                <option value="consult">consult</option>
+                <option value="lab">lab</option>
+                <option value="radiology">radiology</option>
+                <option value="pharmacy">pharmacy</option>
+                <option value="bed">bed</option>
+                <option value="procedure">procedure</option>
+              </Select>
+            </FormField>
+            <FormField
+              id="tar-price"
+              label={t("tariffPriceLabel")}
+              required
+              className="min-w-0"
+            >
+              <Input
+                id="tar-price"
+                type="number"
+                step="0.01"
+                min={0}
+                required
+                value={tariffPrice}
+                onChange={(e) => setTariffPrice(e.target.value)}
+              />
+            </FormField>
+            <FormField id="tar-tax" label={t("tariffTaxLabel")} className="min-w-0">
+              <Input
+                id="tar-tax"
+                type="number"
+                step="0.01"
+                min={0}
+                max={100}
+                value={tariffTax}
+                onChange={(e) => setTariffTax(e.target.value)}
+              />
+            </FormField>
+            <div className="flex flex-wrap justify-end sm:col-span-2 lg:col-span-6">
+              <Button type="submit" loading={savingTariff}>
+                {t("saveTariffBtn")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+
+        <DataTable
+          rows={tariffs}
+          columns={tariffCols}
+          rowKey={(r) => r.id}
+          searchFilter={(r, q) =>
+            r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)
+          }
+          pageSize={8}
+        />
+      </section>
+
+      {/* Cashier Shift Closing */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">{t("shiftTitle")}</h2>
+          {canWriteBilling ? (
+            <Button
+              variant="secondary"
+              loading={openingShift}
+              onClick={() => void handleOpenShift()}
+            >
+              {t("openShiftBtn")}
+            </Button>
+          ) : null}
         </div>
 
-        <form onSubmit={handleCloseShift} className="mt-4 grid gap-3 sm:grid-cols-3">
-          <FormField id="declaredCash" label={t("declaredCash")} required>
-            <input
-              id="declaredCash"
-              type="number"
-              step="0.01"
-              required
-              value={declaredCash}
-              onChange={(e) => setDeclaredCash(e.target.value)}
-              className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-            />
-          </FormField>
-          <FormField id="shiftNotes" label={t("shiftNotes")}>
-            <input
-              id="shiftNotes"
-              value={shiftNotes}
-              onChange={(e) => setShiftNotes(e.target.value)}
-              className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
-            />
-          </FormField>
-          <div className="flex items-end">
-            <button
-              type="submit"
-              className="min-h-[42px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"
-            >
-              {t("closeShiftBtn")}
-            </button>
-          </div>
-        </form>
+        {canWriteBilling ? (
+          <form onSubmit={(e) => void handleCloseShift(e)} className="mt-4 grid gap-3 sm:grid-cols-3">
+            <FormField id="declaredCash" label={t("declaredCash")} required className="min-w-0">
+              <Input
+                id="declaredCash"
+                type="number"
+                step="0.01"
+                required
+                value={declaredCash}
+                onChange={(e) => setDeclaredCash(e.target.value)}
+              />
+            </FormField>
+            <FormField id="shiftNotes" label={t("shiftNotes")} className="min-w-0">
+              <Input
+                id="shiftNotes"
+                value={shiftNotes}
+                onChange={(e) => setShiftNotes(e.target.value)}
+              />
+            </FormField>
+            <div className="flex items-end">
+              <Button type="submit" loading={closingShift}>
+                {t("closeShiftBtn")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
 
         {shifts.length > 0 && (
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {shifts.slice(0, 6).map((sh) => (
-              <div key={sh.id} className="rounded-lg border border-border p-3 text-xs">
-                <StatusBadge label={sh.status} tone={sh.status === "open" ? "info" : "success"} />
-                <p className="mt-1">
+              <div
+                key={sh.id}
+                className="min-w-0 rounded-lg border border-border bg-surface-subtle/40 p-3 text-xs"
+              >
+                <StatusBadge
+                  label={sh.status}
+                  tone={sh.status === "open" ? "info" : "success"}
+                />
+                <p className="mt-1 text-foreground">
                   Cash: {sh.expected_cash} | Card: {sh.expected_card} | UPI: {sh.expected_upi}
                 </p>
                 {sh.mismatch_amount !== null && (
-                  <p className="font-semibold">Mismatch: {sh.mismatch_amount}</p>
+                  <p className="font-semibold text-foreground">
+                    Mismatch: {sh.mismatch_amount}
+                  </p>
                 )}
               </div>
             ))}

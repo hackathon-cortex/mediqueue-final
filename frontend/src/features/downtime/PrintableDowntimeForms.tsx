@@ -3,11 +3,12 @@
 import { AlertTriangle, Printer } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { Button } from "@/components/Button";
 import { PageHeader } from "@/components/PageHeader";
 
 function BlankLineField({ label }: { label: string }) {
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground print:text-black">
         {label}
       </p>
@@ -24,7 +25,7 @@ function BlankBoxField({
   rows?: number;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground print:text-black">
         {label}
       </p>
@@ -58,23 +59,25 @@ export function PrintableDowntimeForms() {
           title={t("title")}
           description={t("description")}
           actions={
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              leftIcon={<Printer className="h-4 w-4" aria-hidden="true" />}
               onClick={() => window.print()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              <Printer className="h-4 w-4" />
-              <span>{t("printAllBtn")}</span>
-            </button>
+              {t("printAllBtn")}
+            </Button>
           }
         />
       </div>
 
       {/* SOP Banner */}
-      <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 print:rounded-none print:border-black print:bg-white print:text-black">
+      <section className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-xs text-status-warning-fg print:rounded-none print:border-black print:bg-white print:text-black">
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 print:text-black" />
-          <div className="space-y-1">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-fg print:text-black"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 space-y-1">
             <p className="font-bold">{t("title")}</p>
             <p>{t("sopNotice")}</p>
             <p className="font-mono font-semibold">{t("backEntryNote")}</p>
@@ -83,15 +86,17 @@ export function PrintableDowntimeForms() {
       </section>
 
       {/* Form 1: Registration & Token Slip */}
-      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-sm print:break-after-page print:rounded-none print:border-black print:shadow-none">
+      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-subtle print:break-after-page print:rounded-none print:border-black print:shadow-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 print:border-black">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary print:text-black">
               {tApp("title")}
             </p>
-            <h2 className="text-base font-bold">{t("regFormTitle")}</h2>
+            <h2 className="text-base font-bold text-foreground print:text-black">
+              {t("regFormTitle")}
+            </h2>
           </div>
-          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] print:border-black">
+          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] text-foreground print:border-black print:text-black">
             {t("backEntryNote")}
           </span>
         </div>
@@ -105,28 +110,30 @@ export function PrintableDowntimeForms() {
           <BlankLineField label={tRec("genderLabel")} />
           <BlankLineField label={tRec("bloodGroupLabel")} />
           <BlankLineField label={tRec("doctorLabel")} />
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <BlankLineField label={tRec("addressLabel")} />
           </div>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <BlankLineField label={tRec("allergiesLabel")} />
           </div>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <BlankBoxField label={t("diagnosisLabel")} rows={2} />
           </div>
         </div>
       </section>
 
       {/* Form 2: OPD Vitals & Consultation Sheet */}
-      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-sm print:break-after-page print:rounded-none print:border-black print:shadow-none">
+      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-subtle print:break-after-page print:rounded-none print:border-black print:shadow-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 print:border-black">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary print:text-black">
               {tApp("title")}
             </p>
-            <h2 className="text-base font-bold">{t("opdFormTitle")}</h2>
+            <h2 className="text-base font-bold text-foreground print:text-black">
+              {t("opdFormTitle")}
+            </h2>
           </div>
-          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] print:border-black">
+          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] text-foreground print:border-black print:text-black">
             {t("backEntryNote")}
           </span>
         </div>
@@ -158,15 +165,17 @@ export function PrintableDowntimeForms() {
       </section>
 
       {/* Form 3: Pharmacy, Lab & Radiology Orders */}
-      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-sm print:break-after-page print:rounded-none print:border-black print:shadow-none">
+      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-subtle print:break-after-page print:rounded-none print:border-black print:shadow-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 print:border-black">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary print:text-black">
               {tApp("title")}
             </p>
-            <h2 className="text-base font-bold">{t("ordersFormTitle")}</h2>
+            <h2 className="text-base font-bold text-foreground print:text-black">
+              {t("ordersFormTitle")}
+            </h2>
           </div>
-          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] print:border-black">
+          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] text-foreground print:border-black print:text-black">
             {t("backEntryNote")}
           </span>
         </div>
@@ -180,7 +189,7 @@ export function PrintableDowntimeForms() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border border-border bg-muted/40 print:border-black print:bg-white">
+              <tr className="border border-border bg-surface-subtle print:border-black print:bg-white">
                 <th className="w-10 border border-border px-2 py-2 print:border-black">#</th>
                 <th className="border border-border px-2 py-2 print:border-black">
                   {t("ordersLabel")}
@@ -206,15 +215,17 @@ export function PrintableDowntimeForms() {
       </section>
 
       {/* Form 4: ICU 15-Minute Vitals & Escalation Log */}
-      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-sm print:break-after-page print:rounded-none print:border-black print:shadow-none">
+      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-subtle print:break-after-page print:rounded-none print:border-black print:shadow-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 print:border-black">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary print:text-black">
               {tApp("title")}
             </p>
-            <h2 className="text-base font-bold">{t("icuFormTitle")}</h2>
+            <h2 className="text-base font-bold text-foreground print:text-black">
+              {t("icuFormTitle")}
+            </h2>
           </div>
-          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] print:border-black">
+          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] text-foreground print:border-black print:text-black">
             {t("backEntryNote")}
           </span>
         </div>
@@ -228,7 +239,7 @@ export function PrintableDowntimeForms() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full border-collapse text-left text-[11px]">
             <thead>
-              <tr className="border border-border bg-muted/40 print:border-black print:bg-white">
+              <tr className="border border-border bg-surface-subtle print:border-black print:bg-white">
                 <th className="border border-border px-2 py-2 print:border-black">#</th>
                 <th className="border border-border px-2 py-2 print:border-black">
                   {tIcu("hrLabel")}
@@ -270,15 +281,17 @@ export function PrintableDowntimeForms() {
       </section>
 
       {/* Form 5: Pre-Numbered Cash Receipt */}
-      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-sm print:rounded-none print:border-black print:shadow-none">
+      <section className="break-inside-avoid rounded-xl border border-border bg-card p-6 shadow-subtle print:rounded-none print:border-black print:shadow-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 print:border-black">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary print:text-black">
               {tApp("title")}
             </p>
-            <h2 className="text-base font-bold">{t("receiptFormTitle")}</h2>
+            <h2 className="text-base font-bold text-foreground print:text-black">
+              {t("receiptFormTitle")}
+            </h2>
           </div>
-          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] print:border-black">
+          <span className="rounded border border-border px-2 py-1 font-mono text-[11px] text-foreground print:border-black print:text-black">
             {t("backEntryNote")}
           </span>
         </div>

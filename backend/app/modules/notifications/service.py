@@ -133,6 +133,18 @@ SECTION_16_RULES: dict[str, dict[str, Any]] = {
         "title": "EMERGENCY BYPASS",
         "body": "Emergency case {visit_code} routed directly to ER/ICU.",
     },
+    "appointment_cancelled": {
+        "recipients": ["patient"],
+        "channels": ["in_app", "whatsapp", "email"],
+        "title": "Appointment Cancelled",
+        "body": "Visit {visit_code} cancelled. Refund: INR {refund_amount} ({refund_status}).",
+    },
+    "admission_reservation_released": {
+        "recipients": ["bed_manager"],
+        "channels": ["in_app"],
+        "title": "Bed Reservation Released",
+        "body": "Reservation released for cancelled visit {visit_code}. Beds: {released_beds}.",
+    },
 }
 
 DEFAULT_TRANSLATIONS: dict[str, dict[str, str]] = {
@@ -578,6 +590,51 @@ async def list_templates(db: AsyncSession) -> list[NotificationTemplate]:
             )
         ).scalars().all()
     )
+
+
+async def cancel_visit_reminders(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    actor: CurrentUser,
+    ip_address: str,
+) -> int:
+    """Cancel queued reminder notifications specifically linked to visit_id (no commit)."""
+    visit_str = str(visit_id)
+    rows = (
+        await db.execute(
+            select(NotificationMessage).where(
+                NotificationMessage.event_key.in_(["follow_up_reminder", "queue_turn_approaching"]),
+                NotificationMessage.status.in_(["queued", "pending"]),
+                NotificationMessage.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    now = datetime.now(timezone.utc)
+    count = 0
+    for msg in rows:
+        meta = msg.metadata_json or {}
+        if str(meta.get("visit_id", "")) != visit_str:
+            continue
+        before = serialize_model(msg)
+        msg.status = "cancelled"
+        msg.is_deleted = True
+        msg.deleted_at = now
+        msg.deleted_by = actor.id
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="delete",
+            entity_type="notification_message",
+            entity_id=msg.id,
+            before=before,
+            after=serialize_model(msg),
+            ip_address=ip_address,
+        )
+        count += 1
+    await db.flush()
+    return count
 
 
 async def _handle_domain_event(event_name: str, payload: dict[str, Any]) -> None:

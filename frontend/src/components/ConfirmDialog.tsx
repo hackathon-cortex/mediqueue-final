@@ -2,6 +2,9 @@
 
 import { useTranslations } from "next-intl";
 
+import { Button } from "./Button";
+import { Modal } from "./Modal";
+
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -9,6 +12,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,43 +24,40 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   destructive = false,
+  loading = false,
   onConfirm,
   onCancel
 }: ConfirmDialogProps) {
   const t = useTranslations("common");
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-    >
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
+    <Modal
+      open={open}
+      onClose={loading ? () => undefined : onCancel}
+      closeOnBackdrop={!loading}
+      title={title}
+      description={description}
+      size="sm"
+      footer={
+        <>
+          <Button
+            variant="outline"
             onClick={onCancel}
-            className="min-h-[44px] rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+            disabled={loading}
           >
             {cancelLabel ?? t("cancel")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={destructive ? "danger" : "primary"}
+            loading={loading}
             onClick={onConfirm}
-            className={`min-h-[44px] rounded-lg px-4 py-2 text-sm font-medium text-white ${
-              destructive
-                ? "bg-destructive hover:bg-destructive/90"
-                : "bg-primary hover:bg-primary/90"
-            }`}
           >
             {confirmLabel ?? t("confirm")}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <span className="sr-only">{description}</span>
+    </Modal>
   );
 }

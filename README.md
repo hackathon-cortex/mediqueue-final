@@ -1,6 +1,6 @@
-# Roshan Multispeciality Hospital — Hospital Management System (HMS)
+# Medique — Smart Clinical Workflows & Patient Queue Management
 
-Complete single-branch Hospital Management System built strictly from `docs/HMS_Workflow_and_Architecture.pdf`.
+Complete single-branch Medique clinical platform built strictly from `docs/HMS_Workflow_and_Architecture.pdf`.
 
 ## Stack & Architecture
 - **Backend:** Python, FastAPI, SQLAlchemy 2.0 (async), Alembic (16 migrations), PostgreSQL 16, Redis, Celery, ReportLab, OpenPyXL, pytest

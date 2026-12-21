@@ -111,6 +111,14 @@ class IcuTimingConfig(BaseModel):
     fallback_after_escalations: int = Field(default=2, ge=1, le=20)
 
 
+class CancellationPolicyConfig(BaseModel):
+    """Appointment cancellation refund policy settings (REQUIRES HOSPITAL DECISION)."""
+
+    refund_cutoff_hours: int = Field(default=24, ge=0, le=720)
+    refund_percent_before_cutoff: int = Field(default=100, ge=0, le=100)
+    refund_percent_after_cutoff: int = Field(default=50, ge=0, le=100)
+
+
 class OperationalLimitsRead(BaseModel):
     """Consolidated hospital operational and clinical-timing limits."""
 
@@ -118,8 +126,10 @@ class OperationalLimitsRead(BaseModel):
     slot_hold_minutes: int
     queue_aging_config: QueueAgingConfig
     icu_timing_config: IcuTimingConfig
+    cancellation_policy: CancellationPolicyConfig = Field(default_factory=CancellationPolicyConfig)
     queue_aging_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
     icu_timing_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
+    cancellation_policy_status: str = "REQUIRES HOSPITAL DECISION"
 
 
 class OperationalLimitsUpdate(BaseModel):
@@ -129,5 +139,6 @@ class OperationalLimitsUpdate(BaseModel):
     slot_hold_minutes: int | None = Field(default=None, ge=1, le=240)
     queue_aging_config: QueueAgingConfig | None = None
     icu_timing_config: IcuTimingConfig | None = None
+    cancellation_policy: CancellationPolicyConfig | None = None
     clinical_signed_off: bool = False
     threshold_status: str | None = Field(default=None, max_length=64)

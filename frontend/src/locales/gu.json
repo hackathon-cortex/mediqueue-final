@@ -1,7 +1,7 @@
 {
   "app": {
-    "title": "રોશન મલ્ટિસ્પેશિયાલિટી હોસ્પિટલ",
-    "subtitle": "હોસ્પિટલ મેનેજમેન્ટ સિસ્ટમ",
+    "title": "Medique",
+    "subtitle": "સ્માર્ટ ક્લિનિકલ વર્કફ્લો અને કતાર સંચાલન",
     "statusReady": "સિસ્ટમ કાર્યરત છે",
     "description": "ઓપીડી, આઈપીડી, આઈસીયુ, લેબ, રેડિયોલોજી, ફાર્મસી, બિલિંગ અને એડમિન કમાન્ડ સેન્ટર માટે સંકલિત સિસ્ટમ.",
     "openLogin": "સાઇન ઇન કરો",
@@ -36,15 +36,17 @@
     "modulePlaceholderBadge": "મોડ્યુલ શેલ તૈયાર",
     "errorGeneric": "વિનંતી નિષ્ફળ ગઈ. કૃપા કરીને ફરી પ્રયાસ કરો.",
     "print": "પ્રિન્ટ",
-    "refresh": "રીફ્રેશ"
+    "refresh": "રીફ્રેશ",
+    "systemOnline": "સિસ્ટમ ઓનલાઇન",
+    "systemOffline": "સિસ્ટમ ઓફલાઇન"
   },
   "auth": {
-    "title": "રોશન HMS માં સાઇન ઇન કરો",
+    "title": "Medique માં સાઇન ઇન કરો",
     "subtitle": "સ્ટાફ પાસવર્ડ અથવા દર્દી મોબાઇલ OTP લોગિન",
     "staffTab": "સ્ટાફ લોગિન",
     "patientTab": "દર્દી OTP",
     "username": "વપરાશકર્તા નામ / ઇમેઇલ",
-    "usernamePlaceholder": "doctor@roshanhospital.in",
+    "usernamePlaceholder": "you@example.com",
     "password": "પાસવર્ડ",
     "passwordPlaceholder": "તમારો પાસવર્ડ દાખલ કરો",
     "signIn": "સાઇન ઇન કરો",
@@ -258,7 +260,10 @@
       "abdominal_pain": "પેટમાં દુખાવો",
       "injury": "ઈજા",
       "dizziness": "ચક્કર આવવા"
-    }
+    },
+    "cancelApptBtn": "એપોઇન્ટમેન્ટ રદ કરો",
+    "cancelReasonPrompt": "રદ કરવાનું કારણ",
+    "apptCancelledToast": "એપોઇન્ટમેન્ટ રદ થઈ"
   },
   "adminScheduling": {
     "title": "ડોક્ટરો, ડ્યુટી સ્થિતિ અને રોસ્ટર",
@@ -366,7 +371,15 @@
     "modeInsurance": "વીમા રેફરન્સ",
     "alreadyPaidHint": "મૂળ બુકિંગ પર પહેલેથી ચુકવણી થઈ ગઈ છે — કોઈ વધારાની કન્સલ્ટેશન ફી બાકી નથી",
     "refundRequiredBadge": "રિફંડ / ક્રેડિટ એડજસ્ટમેન્ટ જરૂરી",
-    "rebookedBadge": "ફરીથી બુક / પુનઃ સોંપાયેલ"
+    "rebookedBadge": "ફરીથી બુક / પુનઃ સોંપાયેલ",
+    "tariffsTitle": "ટેરિફ માસ્ટર",
+    "tariffCodeLabel": "ટેરિફ કોડ",
+    "tariffNameLabel": "સેવાનું નામ",
+    "tariffTypeLabel": "શ્રેણી / પ્રકાર",
+    "tariffPriceLabel": "મૂળ કિંમત (INR)",
+    "tariffTaxLabel": "કર %",
+    "saveTariffBtn": "ટેરિફ સાચવો",
+    "tariffSavedToast": "ટેરિફ સાચવાયું"
   },
   "clinical": {
     "selectVisit": "ચેક-ઇન વિઝિટ પસંદ કરો",
@@ -410,7 +423,14 @@
     "reviewedSaved": "રિપોર્ટ રિવ્યૂ પૂર્ણ થયો",
     "viewTrendsBtn": "ટ્રેન્ડ તુલના જુઓ",
     "trendsTitle": "લાંબા ગાળાના રિપોર્ટ ટ્રેન્ડ",
-    "reviewNotes": "રિવ્યૂ નોંધ"
+    "reviewNotes": "રિવ્યૂ નોંધ",
+    "wardOrderTitle": "વોર્ડ દવા ઓર્ડર",
+    "wardOrderMedicine": "દવા",
+    "wardOrderDose": "ડોઝ",
+    "wardOrderFreq": "આવૃત્તિ",
+    "wardOrderBed": "બેડ / એડમિશન",
+    "wardOrderBtn": "વોર્ડ ઓર્ડર મોકલો",
+    "wardOrderCreated": "વોર્ડ દવા ઓર્ડર બન્યો"
   },
   "pharmacy": {
     "worklistTitle": "પ્રિસ્ક્રિપ્શન વર્કલિસ્ટ",
@@ -453,7 +473,22 @@
     "overrideReasonLabel": "ક્લિનિકલ ઓવરરાઇડ કારણ (ફરજિયાત)",
     "overrideSuccess": "સુરક્ષા ચેતવણી ઓવરરાઇડ થઈ અને લોગ થઈ",
     "overriddenBadge": "ડોક્ટર દ્વારા ઓવરરાઇડ",
-    "dispenseBlockedHint": "જ્યાં સુધી ડોક્ટર ક્લિનિકલ ઓવરરાઇડ નોંધે નહીં અથવા પ્રિસ્ક્રિપ્શન સુધારે નહીં ત્યાં સુધી વિતરણ બંધ છે."
+    "dispenseBlockedHint": "જ્યાં સુધી ડોક્ટર ક્લિનિકલ ઓવરરાઇડ નોંધે નહીં અથવા પ્રિસ્ક્રિપ્શન સુધારે નહીં ત્યાં સુધી વિતરણ બંધ છે.",
+    "walkInTitle": "વોક-ઇન કાઉન્ટર વેચાણ",
+    "walkInSubmitBtn": "વોક-ઇન વેચાણ વિતરિત કરો",
+    "walkInSuccess": "વોક-ઇન વેચાણ વિતરિત અને બિલ થયું",
+    "stockAdjustTitle": "સ્ટોક એડજસ્ટમેન્ટ / રિટર્ન / રાઇટ-ઓફ",
+    "stockReturnBtn": "સ્ટોકમાં પરત ઉમેરો",
+    "stockWriteOffBtn": "સ્ટોક રાઇટ-ઓફ કરો",
+    "adjustReasonLabel": "એડજસ્ટમેન્ટ કારણ (ફરજિયાત)",
+    "stockAdjustedToast": "સ્ટોક બેચ એડજસ્ટ થયો",
+    "wardOrderBtn": "વોર્ડ ઓર્ડર જારી કરો",
+    "wardOrderCreated": "વોર્ડ ઓર્ડર જારી થયો",
+    "approveSubBtn": "વિકલ્પ મંજૂર કરો",
+    "subApprovedToast": "દવા વિકલ્પ મંજૂર થયો",
+    "reviseRxBtn": "પ્રિસ્ક્રિપ્શન સુધારો",
+    "reviseRxReason": "સુધારાનું કારણ (ફરજિયાત)",
+    "rxRevisedToast": "પ્રિસ્ક્રિપ્શન સુધારાયું"
   },
   "lab": {
     "worklistTitle": "લેબોરેટરી વર્કલિસ્ટ",
@@ -487,7 +522,13 @@
     "noOrders": "કોઈ લેબ ઓર્ડર મળ્યા નથી",
     "rawCol": "રો મૂલ્યો",
     "aiCol": "AI મૂલ્યો",
-    "finalCol": "અંતિમ ચકાસાયેલ"
+    "finalCol": "અંતિમ ચકાસાયેલ",
+    "addCatalogTitle": "કેટલોગમાં લેબ ટેસ્ટ ઉમેરો",
+    "testCodeLabel": "ટેસ્ટ કોડ",
+    "testNameLabel": "ટેસ્ટ નામ",
+    "sampleTypeLabel": "સેમ્પલ પ્રકાર",
+    "addCatalogBtn": "લેબ ટેસ્ટ સાચવો",
+    "catalogSavedToast": "લેબ ટેસ્ટ કેટલોગમાં સાચવાયો"
   },
   "radiology": {
     "worklistTitle": "રેડિયોલોજી વર્કલિસ્ટ",
@@ -530,7 +571,17 @@
     "verifiedSuccess": "રેડિયોલોજી ચકાસણી સાચવાઈ",
     "publishedSuccess": "રેડિયોલોજી રિપોર્ટ પ્રકાશિત થયો",
     "noOrders": "કોઈ રેડિયોલોજી ઓર્ડર મળ્યા નથી",
-    "statusFilter": "સ્થિતિ ફિલ્ટર"
+    "statusFilter": "સ્થિતિ ફિલ્ટર",
+    "addModalityTitle": "ઇમેજિંગ મોડાલિટી ઉમેરો",
+    "modalityCodeLabel": "મોડાલિટી કોડ",
+    "modalityNameLabel": "મોડાલિટી નામ",
+    "addModalityBtn": "મોડાલિટી સાચવો",
+    "modalitySavedToast": "ઇમેજિંગ મોડાલિટી સાચવાઈ",
+    "uploadImageTitle": "સ્ટડી ઇમેજ / PACS લિંક અપલોડ કરો",
+    "imageUrlLabel": "ઇમેજ URL / રેફરન્સ",
+    "imageNotesLabel": "ઇમેજ નોંધ",
+    "uploadImageBtn": "ઇમેજ અપલોડ કરો",
+    "imageUploadedToast": "સ્ટડી ઇમેજ જોડાઈ"
   },
   "beds": {
     "metricsOccupancy": "ઓક્યુપન્સી",
@@ -566,7 +617,15 @@
     "markDoneBtn": "પૂર્ણ ચિહ્નિત કરો",
     "verifyTaskBtn": "નર્સ ચકાસણી",
     "noTasks": "કોઈ બાકી કાર્ય નથી",
-    "savedMsg": "બેડ કાર્ય પૂર્ણ થયું"
+    "savedMsg": "બેડ કાર્ય પૂર્ણ થયું",
+    "createBedTitle": "નવું બેડ ઉમેરો",
+    "bedCodeLabel": "બેડ કોડ",
+    "wardNameLabel": "વોર્ડ નામ",
+    "createBedBtn": "બેડ બનાવો",
+    "bedCreatedToast": "બેડ બન્યું",
+    "runDailyChargesBtn": "દૈનિક IPD ચાર્જ ચલાવો",
+    "dailyChargesDoneToast": "દૈનિક IPD ચાર્જ બિલમાં ઉમેરાયા",
+    "noWaitingList": "પ્રતીક્ષા સૂચિમાં કોઈ એડમિશન નથી"
   },
   "icu": {
     "roundsTitle": "ICU અને HDU મોનિટર ગ્રીડ",
@@ -601,7 +660,10 @@
     "scanMedicineLabel": "દવાનો બારકોડ / નામ સ્કેન કરો",
     "wardDoseQtyLabel": "ડોઝ જથ્થો",
     "wardDoseSubmit": "ચકાસો અને વોર્ડ ડોઝ નોંધો",
-    "wardDoseLogged": "વોર્ડ ડોઝ ચકાસાયો અને નોંધાયો"
+    "wardDoseLogged": "વોર્ડ ડોઝ ચકાસાયો અને નોંધાયો",
+    "checkEscalationsBtn": "એસ્કેલેશન તપાસો",
+    "checkStaleBtn": "નિષ્ક્રિય મોનિટર તપાસો",
+    "checksCompletedToast": "ICU તપાસ પૂર્ણ થઈ"
   },
   "doctor": {
     "returnBtn": "પરત મોકલો (ખોટી સોંપણી)",
@@ -668,7 +730,20 @@
     "rejectBtn": "નામંજૂર",
     "overtimeMin": "ઓવરટાઇમ (મિનિટ)",
     "workedMin": "કામ સમય (મિનિટ)",
-    "savedMsg": "સ્ટાફ કામગીરી સાચવાઈ"
+    "savedMsg": "સ્ટાફ કામગીરી સાચવાઈ",
+    "directoryTitle": "સ્ટાફ ડિરેક્ટરી",
+    "addStaffBtn": "સ્ટાફ સભ્ય ઉમેરો",
+    "editStaffBtn": "સ્ટાફ સંપાદિત કરો",
+    "deactivateStaffBtn": "સ્ટાફ નિષ્ક્રિય કરો",
+    "staffRoleLabel": "ભૂમિકા",
+    "staffPhoneLabel": "ફોન નંબર",
+    "staffSavedToast": "સ્ટાફ પ્રોફાઇલ સાચવાઈ",
+    "staffDeactivatedToast": "સ્ટાફ સભ્ય નિષ્ક્રિય કરાયા",
+    "submitLeaveBtn": "રજા વિનંતી મોકલો",
+    "leaveSubmittedToast": "રજા વિનંતી મોકલાઈ",
+    "leaveStartLabel": "રજા શરૂઆત તારીખ",
+    "leaveEndLabel": "રજા અંત તારીખ",
+    "leaveReasonLabel": "રજાનું કારણ"
   },
   "adminCmd": {
     "liveOverview": "લાઇવ કમાન્ડ સેન્ટર (/ws/admin)",
@@ -689,7 +764,31 @@
     "feedbackTitle": "દર્દી પ્રતિસાદ અને ફરિયાદો",
     "resolveBtn": "ઉકેલો",
     "auditTitle": "તાજેતરના ઓડિટ લોગ",
-    "savedMsg": "સફળતાપૂર્વક સાચવાયું"
+    "savedMsg": "સફળતાપૂર્વક સાચવાયું",
+    "rolesTitle": "ભૂમિકા અને પરવાનગી મેટ્રિક્સ",
+    "permissionsLabel": "પરવાનગીઓ (JSON / યાદી)",
+    "savePermissionsBtn": "ભૂમિકા પરવાનગીઓ સાચવો",
+    "permissionsSavedToast": "ભૂમિકા પરવાનગીઓ અપડેટ થઈ",
+    "templatesTitle": "સૂચના ટેમ્પલેટ્સ",
+    "templateKeyLabel": "ટેમ્પલેટ કી",
+    "templateChannelLabel": "ચેનલ",
+    "templateTitleLabel": "વિષય / શીર્ષક",
+    "templateBodyLabel": "સંદેશ લખાણ",
+    "saveTemplateBtn": "ટેમ્પલેટ સાચવો",
+    "templateSavedToast": "સૂચના ટેમ્પલેટ સાચવાયું",
+    "sendNotifyTitle": "મેન્યુઅલ સૂચના મોકલો",
+    "recipientLabel": "પ્રાપ્તકર્તા (ઇમેઇલ / WhatsApp)",
+    "notifyEmailBtn": "ઇમેઇલ મોકલો",
+    "notifyWhatsappBtn": "WhatsApp મોકલો",
+    "notifySentToast": "સૂચના મોકલાઈ",
+    "scheduledReportsTitle": "નિર્ધારિત એનાલિટિક્સ રિપોર્ટ્સ",
+    "reportNameLabel": "રિપોર્ટનું નામ",
+    "reportDashboardLabel": "ડેશબોર્ડ",
+    "reportFreqLabel": "આવૃત્તિ",
+    "reportFormatLabel": "ફોર્મેટ",
+    "reportRecipientsLabel": "પ્રાપ્તકર્તાઓ (અલ્પવિરામથી અલગ)",
+    "scheduleReportBtn": "રિપોર્ટ શેડ્યૂલ કરો",
+    "reportScheduledToast": "નિર્ધારિત રિપોર્ટ બન્યો"
   },
   "portal": {
     "pwaReady": "ઇન્સ્ટોલેબલ PWA સક્રિય",
@@ -716,7 +815,26 @@
     "rating": "રેટિંગ (1-5)",
     "comment": "તમારી ટિપ્પણી",
     "submitFeedbackBtn": "પ્રતિસાદ મોકલો",
-    "feedbackSent": "પ્રતિસાદ મોકલાયો"
+    "feedbackSent": "પ્રતિસાદ મોકલાયો",
+    "cancelApptBtn": "એપોઇન્ટમેન્ટ રદ કરો",
+    "cancelModalTitle": "એપોઇન્ટમેન્ટ રદ કરો",
+    "cancelModalDesc": "રદ કરવાની પુષ્ટિ કરો. આ એપોઇન્ટમેન્ટ તમારી સક્રિય યાદીમાંથી દૂર થશે અને સ્લોટ મુક્ત થશે.",
+    "keepApptBtn": "એપોઇન્ટમેન્ટ રાખો",
+    "confirmCancelBtn": "હા, એપોઇન્ટમેન્ટ રદ કરો",
+    "cancelReasonLabel": "રદ કરવાનું કારણ (વૈકલ્પિક)",
+    "cancelReasonPlaceholder": "Patient requested cancellation",
+    "cancelReasonValidation": "કારણ ઓછામાં ઓછા 2 અક્ષરોનું હોવું જોઈએ.",
+    "holdExpired": "હોલ્ડ સમાપ્ત",
+    "paymentModalTitle": "ઓનલાઇન પેમેન્ટ ઓર્ડર",
+    "paymentModalDesc": "આ વિઝિટ માટે તમારો પેમેન્ટ ઓર્ડર બની ગયો છે.",
+    "paymentOrderId": "ઓર્ડર ID",
+    "paymentProvider": "ગેટવે",
+    "paymentAmount": "રકમ",
+    "paymentVisitCode": "વિઝિટ",
+    "paymentMockHint": "નિર્ધારિત ગેટવે દ્વારા ચૂકવણી પૂર્ણ કરો. ચકાસણી પછી સ્થિતિ આપમેળે અપડેટ થશે.",
+    "paymentRefreshBtn": "સ્થિતિ રિફ્રેશ કરો",
+    "apptCancelledToast": "એપોઇન્ટમેન્ટ રદ થઈ",
+    "noPatientProfileHint": "આ ખાતા સાથે કોઈ લિંક કરેલ દર્દી પ્રોફાઇલ મળ્યું નથી. કૃપા કરીને રિસેપ્શન પર નોંધણી કરાવો અથવા તમારો મોબાઇલ નંબર ચકાસો."
   },
   "modules": {
     "reception": {

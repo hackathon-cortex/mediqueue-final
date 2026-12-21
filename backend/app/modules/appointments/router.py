@@ -19,6 +19,8 @@ from app.modules.appointments.schemas import (
     AppointmentBookRequest,
     AppointmentCancelRequest,
     AppointmentRead,
+    CancellationPreviewResponse,
+    CancellationSummaryResponse,
     CheckInResponse,
     QueueListResponse,
     QueueReturnRequest,
@@ -49,7 +51,7 @@ async def list_visits(
         status_filter=status_filter,
         actor=current_user,
     )
-    return [VisitRead.model_validate(v) for v in rows]
+    return await service.enrich_visits(db, rows)
 
 
 @router.post(
@@ -81,7 +83,7 @@ async def book_appointment(
     )
 
 
-@router.post("/appointments/{appointment_id}/cancel", response_model=AppointmentRead)
+@router.post("/appointments/{appointment_id}/cancel", response_model=CancellationSummaryResponse)
 async def cancel_appointment(
     appointment_id: uuid.UUID,
     payload: AppointmentCancelRequest,
@@ -90,16 +92,51 @@ async def cancel_appointment(
         require_any_permission("appointments:write", "appointments:write_own")
     ),
     db: AsyncSession = Depends(get_db),
-) -> AppointmentRead:
-    """Cancel an appointment, release slot, and flag refund eligibility."""
-    appt = await service.cancel_appointment(
+) -> CancellationSummaryResponse:
+    """Atomically cancel an appointment and dependent visit records in one transaction."""
+    return await service.cancel_appointment(
         db,
         appointment_id=appointment_id,
         reason=payload.reason,
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return AppointmentRead.model_validate(appt)
+
+
+@router.get("/visits/{visit_id}/cancellation-preview", response_model=CancellationPreviewResponse)
+async def cancellation_preview(
+    visit_id: uuid.UUID,
+    current_user: CurrentUser = Depends(
+        require_any_permission("appointments:read", "appointments:read_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> CancellationPreviewResponse:
+    """Return read-only refund amount and cancellation eligibility before confirming."""
+    return await service.preview_visit_cancellation(
+        db,
+        visit_id=visit_id,
+        actor=current_user,
+    )
+
+
+@router.post("/visits/{visit_id}/cancel", response_model=CancellationSummaryResponse)
+async def cancel_visit(
+    visit_id: uuid.UUID,
+    payload: AppointmentCancelRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(
+        require_any_permission("appointments:write", "appointments:write_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> CancellationSummaryResponse:
+    """Atomically cancel a visit and all dependent records in one transaction."""
+    return await service.cancel_visit(
+        db,
+        visit_id=visit_id,
+        reason=payload.reason,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
 
 
 @router.post("/visits/{visit_id}/check-in", response_model=CheckInResponse)

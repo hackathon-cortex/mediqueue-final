@@ -1048,6 +1048,76 @@ async def get_active_admission_by_bed(db: AsyncSession, bed_id: uuid.UUID) -> di
     }
 
 
+async def cancel_visit_admission(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    reason: str,
+    actor: CurrentUser,
+    ip_address: str,
+) -> dict[str, Any]:
+    """Cancel waiting/reserved admission for a specific visit and release reserved bed (no commit)."""
+    admissions = (
+        await db.execute(
+            select(Admission).where(
+                Admission.visit_id == visit_id,
+                Admission.is_deleted.is_(False),
+                Admission.status.in_(["waiting", "reserved"]),
+            )
+        )
+    ).scalars().all()
+    if not admissions:
+        return {"released": False, "released_beds": [], "admission_codes": []}
+
+    now = datetime.now(timezone.utc)
+    released_beds: list[str] = []
+    admission_codes: list[str] = []
+    for adm in admissions:
+        before_adm = serialize_model(adm)
+        adm.status = "cancelled"
+        adm.is_deleted = True
+        adm.deleted_at = now
+        adm.deleted_by = actor.id
+        admission_codes.append(adm.admission_code)
+        if adm.bed_id is not None:
+            bed = await db.get(Bed, adm.bed_id)
+            if bed is not None and bed.status == "reserved":
+                from_status = bed.status
+                bed.status = "available"
+                bed.reserved_for_patient_id = None
+                bed.current_admission_id = None
+                db.add(
+                    BedEvent(
+                        bed_id=bed.id,
+                        from_status=from_status,
+                        to_status="available",
+                        patient_id=adm.patient_id,
+                        admission_id=adm.id,
+                        actor_id=actor.id,
+                        notes=f"Released on visit cancellation: {reason}",
+                        event_at=now,
+                    )
+                )
+                released_beds.append(bed.bed_code)
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="delete",
+            entity_type="admission",
+            entity_id=adm.id,
+            before=before_adm,
+            after={**serialize_model(adm), "reason": reason},
+            ip_address=ip_address,
+        )
+    await db.flush()
+    return {
+        "released": True,
+        "released_beds": released_beds,
+        "admission_codes": admission_codes,
+    }
+
+
 async def relink_patient_records(
     db: AsyncSession,
     *,

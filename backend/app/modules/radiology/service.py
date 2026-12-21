@@ -811,3 +811,64 @@ async def relink_patient_records(
 
     await db.flush()
     return {"radiology_orders": len(orders), "radiology_reports": len(reports)}
+
+
+async def cancel_visit_radiology_orders(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    reason: str,
+    actor: CurrentUser,
+    ip_address: str,
+) -> dict[str, list[dict[str, str]]]:
+    """Cancel unstarted radiology orders for a specific visit (no commit). Keep scanned studies."""
+    orders = (
+        await db.execute(
+            select(RadiologyOrder).where(
+                RadiologyOrder.visit_id == visit_id,
+                RadiologyOrder.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    cancelled: list[dict[str, str]] = []
+    not_cancelled: list[dict[str, str]] = []
+    now = datetime.now(timezone.utc)
+    for order in orders:
+        if order.status == "cancelled":
+            continue
+        if order.status in ("ordered", "scheduled") and order.scanned_at is None:
+            before = serialize_model(order)
+            order.status = "cancelled"
+            order.is_deleted = True
+            order.deleted_at = now
+            order.deleted_by = actor.id
+            await write_audit(
+                db,
+                user_id=actor.id,
+                user_role=actor.role,
+                action="delete",
+                entity_type="radiology_order",
+                entity_id=order.id,
+                before=before,
+                after={**serialize_model(order), "reason": reason},
+                ip_address=ip_address,
+            )
+            cancelled.append(
+                {
+                    "type": "radiology",
+                    "id": str(order.id),
+                    "code": order.order_code,
+                    "reason": "cancelled_before_scan",
+                }
+            )
+        else:
+            not_cancelled.append(
+                {
+                    "type": "radiology",
+                    "id": str(order.id),
+                    "code": order.order_code,
+                    "reason": f"Radiology order already in status '{order.status}'",
+                }
+            )
+    await db.flush()
+    return {"cancelled": cancelled, "not_cancelled": not_cancelled}

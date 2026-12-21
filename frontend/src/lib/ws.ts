@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { getStoredTokens } from "./api";
+import {
+  getStoredTokens,
+  notifyAuthExpired,
+  refreshAccessToken,
+  setStoredTokens
+} from "./api";
 
 export type WsStatus = "connecting" | "open" | "closed";
 
@@ -52,6 +57,7 @@ export function useWebSocket<T = unknown>(
     let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
     let unmounted = false;
+    let refreshedAfter4401 = false;
 
     const clearHeartbeatTimers = () => {
       if (pingInterval) {
@@ -80,6 +86,7 @@ export function useWebSocket<T = unknown>(
         const isReconnect = hadConnectedRef.current || attempt > 0;
         hadConnectedRef.current = true;
         attempt = 0;
+        refreshedAfter4401 = false;
         setStatus("open");
         resetWatchdog();
         pingInterval = setInterval(() => {
@@ -115,14 +122,33 @@ export function useWebSocket<T = unknown>(
         }
       };
 
-      socket.onclose = () => {
+      socket.onclose = async (event) => {
         clearHeartbeatTimers();
         setStatus("closed");
-        if (!unmounted) {
-          const delayMs = Math.min(1000 * 2 ** attempt, 15000);
-          attempt += 1;
-          reconnectTimer = setTimeout(connect, delayMs);
+        if (unmounted) return;
+
+        if (event.code === 4403) {
+          return;
         }
+
+        if (event.code === 4401) {
+          if (!refreshedAfter4401) {
+            refreshedAfter4401 = true;
+            const newToken = await refreshAccessToken();
+            if (unmounted) return;
+            if (newToken) {
+              connect();
+              return;
+            }
+          }
+          setStoredTokens(null);
+          notifyAuthExpired();
+          return;
+        }
+
+        const delayMs = Math.min(1000 * 2 ** attempt, 15000);
+        attempt += 1;
+        reconnectTimer = setTimeout(connect, delayMs);
       };
 
       socket.onerror = () => {

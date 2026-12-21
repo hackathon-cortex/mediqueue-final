@@ -2208,7 +2208,7 @@
           "Appointments & Queue"
         ],
         "summary": "Cancel Appointment",
-        "description": "Cancel an appointment, release slot, and flag refund eligibility.",
+        "description": "Atomically cancel an appointment and dependent visit records in one transaction.",
         "operationId": "cancel_appointment_api_v1_appointments__appointment_id__cancel_post",
         "security": [
           {
@@ -2243,7 +2243,115 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AppointmentRead"
+                  "$ref": "#/components/schemas/CancellationSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits/{visit_id}/cancellation-preview": {
+      "get": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Cancellation Preview",
+        "description": "Return read-only refund amount and cancellation eligibility before confirming.",
+        "operationId": "cancellation_preview_api_v1_visits__visit_id__cancellation_preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits/{visit_id}/cancel": {
+      "post": {
+        "tags": [
+          "Appointments & Queue"
+        ],
+        "summary": "Cancel Visit",
+        "description": "Atomically cancel a visit and all dependent records in one transaction.",
+        "operationId": "cancel_visit_api_v1_visits__visit_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationSummaryResponse"
                 }
               }
             }
@@ -9491,8 +9599,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Daily Charge",
@@ -9589,7 +9696,6 @@
           },
           "daily_charge": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Daily Charge"
           },
           "status": {
@@ -9839,8 +9945,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Quantity",
@@ -9853,8 +9958,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Unit Price"
@@ -9867,8 +9971,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -9951,27 +10054,22 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Quantity"
           },
           "unit_price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "tax_amount": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Amount"
           },
           "line_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Line Total"
           },
           "discount_allowed": {
@@ -10030,37 +10128,30 @@
           },
           "subtotal": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Subtotal"
           },
           "tax_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Total"
           },
           "discount_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Discount Total"
           },
           "net_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Net Total"
           },
           "paid_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Paid Total"
           },
           "refunded_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Refunded Total"
           },
           "balance_due": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Balance Due"
           },
           "is_emergency": {
@@ -10190,6 +10281,7 @@
           "file": {
             "type": "string",
             "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -10198,6 +10290,255 @@
           "file"
         ],
         "title": "Body_upload_image_api_v1_radiology_orders__order_id__images_post"
+      },
+      "CancellationPolicyConfig": {
+        "properties": {
+          "refund_cutoff_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Refund Cutoff Hours",
+            "default": 24
+          },
+          "refund_percent_before_cutoff": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Refund Percent Before Cutoff",
+            "default": 100
+          },
+          "refund_percent_after_cutoff": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Refund Percent After Cutoff",
+            "default": 50
+          }
+        },
+        "type": "object",
+        "title": "CancellationPolicyConfig",
+        "description": "Appointment cancellation refund policy settings (REQUIRES HOSPITAL DECISION)."
+      },
+      "CancellationPreviewResponse": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "visit_code": {
+            "type": "string",
+            "title": "Visit Code"
+          },
+          "appointment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "appointment_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Status"
+          },
+          "bill_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Status"
+          },
+          "paid_total": {
+            "type": "string",
+            "title": "Paid Total",
+            "default": "0.00"
+          },
+          "refund_percent": {
+            "type": "integer",
+            "title": "Refund Percent",
+            "default": 0
+          },
+          "refund_amount": {
+            "type": "string",
+            "title": "Refund Amount",
+            "default": "0.00"
+          },
+          "refund_cutoff_hours": {
+            "type": "integer",
+            "title": "Refund Cutoff Hours",
+            "default": 24
+          },
+          "policy_status": {
+            "type": "string",
+            "title": "Policy Status",
+            "default": "REQUIRES HOSPITAL DECISION"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel",
+            "default": true
+          },
+          "block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id",
+          "visit_code"
+        ],
+        "title": "CancellationPreviewResponse",
+        "description": "Read-only cancellation refund preview shown before confirmation."
+      },
+      "CancellationSummaryResponse": {
+        "properties": {
+          "appointment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appointment Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "visit_code": {
+            "type": "string",
+            "title": "Visit Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "cancelled"
+          },
+          "appointment_status": {
+            "type": "string",
+            "title": "Appointment Status",
+            "default": "cancelled"
+          },
+          "slot_released": {
+            "type": "boolean",
+            "title": "Slot Released",
+            "default": false
+          },
+          "bill_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Status"
+          },
+          "refund_amount": {
+            "type": "string",
+            "title": "Refund Amount",
+            "default": "0.00"
+          },
+          "refund_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Status"
+          },
+          "refund_percent": {
+            "type": "integer",
+            "title": "Refund Percent",
+            "default": 0
+          },
+          "credit_note_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Note Number"
+          },
+          "discounts_cancelled": {
+            "type": "integer",
+            "title": "Discounts Cancelled",
+            "default": 0
+          },
+          "admission_released": {
+            "type": "boolean",
+            "title": "Admission Released",
+            "default": false
+          },
+          "released_beds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Released Beds"
+          },
+          "orders_cancelled": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Orders Cancelled"
+          },
+          "orders_not_cancelled": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Orders Not Cancelled"
+          },
+          "reminders_cancelled": {
+            "type": "integer",
+            "title": "Reminders Cancelled",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "appointment_id",
+          "visit_id",
+          "visit_code"
+        ],
+        "title": "CancellationSummaryResponse",
+        "description": "Unified summary returned by visit/appointment cancellation."
       },
       "CashierShiftRead": {
         "properties": {
@@ -10234,24 +10575,20 @@
           },
           "expected_cash": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Cash"
           },
           "expected_card": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Card"
           },
           "expected_upi": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expected Upi"
           },
           "declared_cash": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -10262,8 +10599,7 @@
           "mismatch_amount": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -10532,8 +10868,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Amount"
@@ -10690,8 +11025,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -10734,8 +11068,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Requested Value"
@@ -10797,14 +11130,12 @@
           },
           "requested_value": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Requested Value"
           },
           "approved_value": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -10964,7 +11295,6 @@
           },
           "billed_amount": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Billed Amount"
           },
           "alerts": {
@@ -11113,7 +11443,6 @@
           },
           "consultation_fee": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Consultation Fee"
           },
           "slot_duration_minutes": {
@@ -11165,8 +11494,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Consultation Fee",
@@ -12219,8 +12547,7 @@
                 "minimum": 30.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Temp C",
@@ -12302,7 +12629,6 @@
           },
           "temp_max": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Temp Max"
           },
           "escalation_seconds": {
@@ -12406,8 +12732,7 @@
                 "minimum": 36.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Temp Max",
@@ -12508,8 +12833,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -12583,22 +12907,18 @@
           },
           "subtotal": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Subtotal"
           },
           "tax_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Total"
           },
           "discount_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Discount Total"
           },
           "net_total": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Net Total"
           },
           "issued_by": {
@@ -13046,8 +13366,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Price",
@@ -13061,8 +13380,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Tax Percent",
@@ -13114,12 +13432,10 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Price"
           },
           "tax_percent": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "ranges_json": {
@@ -13322,8 +13638,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Unit Price"
@@ -13336,8 +13651,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Tax Percent",
@@ -13404,12 +13718,10 @@
           },
           "unit_price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "reorder_level": {
@@ -13529,8 +13841,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Price",
@@ -13544,8 +13855,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Tax Percent",
@@ -13585,12 +13895,10 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Price"
           },
           "tax_percent": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "is_active": {
@@ -14040,6 +14348,9 @@
           "icu_timing_config": {
             "$ref": "#/components/schemas/IcuTimingConfig"
           },
+          "cancellation_policy": {
+            "$ref": "#/components/schemas/CancellationPolicyConfig"
+          },
           "queue_aging_threshold_status": {
             "type": "string",
             "title": "Queue Aging Threshold Status",
@@ -14049,6 +14360,11 @@
             "type": "string",
             "title": "Icu Timing Threshold Status",
             "default": "REQUIRES CLINICAL SIGN-OFF"
+          },
+          "cancellation_policy_status": {
+            "type": "string",
+            "title": "Cancellation Policy Status",
+            "default": "REQUIRES HOSPITAL DECISION"
           }
         },
         "type": "object",
@@ -14103,6 +14419,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/IcuTimingConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellation_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancellationPolicyConfig"
               },
               {
                 "type": "null"
@@ -15145,8 +15471,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -15251,7 +15576,6 @@
           },
           "amount": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount"
           },
           "is_advance": {
@@ -15801,8 +16125,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Unit Cost"
@@ -15911,8 +16234,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Cost Price"
@@ -16909,8 +17231,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Amount"
@@ -16968,7 +17289,6 @@
           },
           "amount": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount"
           },
           "reason": {
@@ -17471,8 +17791,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Declared Cash"
@@ -18270,7 +18589,6 @@
           },
           "cost_price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cost Price"
           },
           "supplier_name": {
@@ -18317,8 +18635,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Unit Price"
@@ -18331,8 +18648,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Tax Percent",
@@ -18380,12 +18696,10 @@
           },
           "unit_price": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Unit Price"
           },
           "tax_percent": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax Percent"
           },
           "discount_allowed": {
@@ -19122,6 +19436,54 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "appointment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "scheduled_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Time"
+          },
+          "hold_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Expires At"
           }
         },
         "type": "object",
@@ -19219,8 +19581,7 @@
                 "minimum": 30.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Temperature C"
@@ -19239,8 +19600,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -19303,7 +19663,6 @@
           },
           "temperature_c": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Temperature C"
           },
           "spo2_pct": {
@@ -19313,8 +19672,7 @@
           "weight_kg": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -19445,7 +19803,6 @@
           },
           "total_amount": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total Amount"
           },
           "batches_deducted": {

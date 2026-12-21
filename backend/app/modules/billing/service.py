@@ -1367,6 +1367,21 @@ async def close_cashier_shift(
     exp_card = sum((_q2(t.amount) for t in txs if t.payment_mode == "card"), Decimal("0.00"))
     exp_upi = sum((_q2(t.amount) for t in txs if t.payment_mode in ("upi", "upi_qr")), Decimal("0.00"))
 
+    cash_tx_ids = [t.id for t in txs if t.payment_mode == "cash"]
+    cash_refunds_due = Decimal("0.00")
+    if cash_tx_ids:
+        refund_rows = (
+            await db.execute(
+                select(RefundRequest).where(
+                    RefundRequest.payment_id.in_(cash_tx_ids),
+                    RefundRequest.status.in_(["pending_cash_refund", "processed"]),
+                    RefundRequest.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        cash_refunds_due = sum((_q2(r.amount) for r in refund_rows), Decimal("0.00"))
+    exp_cash = max(Decimal("0.00"), _q2(exp_cash - cash_refunds_due))
+
     before = serialize_model(shift)
     shift.closed_at = datetime.now(timezone.utc)
     shift.expected_cash = _q2(exp_cash)
@@ -1564,4 +1579,333 @@ async def relink_patient_records(
         "discount_requests": len(discounts),
         "invoices": len(invoices),
         "payment_transactions": len(payments),
+    }
+
+
+async def _compute_cancellation_refund_percent(
+    db: AsyncSession,
+    *,
+    scheduled_dt: datetime | None,
+    now: datetime,
+) -> tuple[int, dict[str, int]]:
+    """Compute refund percent from admin cancellation_policy setting."""
+    from app.modules.admin.service import get_cancellation_policy_config
+
+    policy = await get_cancellation_policy_config(db)
+    cutoff_hours = policy["refund_cutoff_hours"]
+    if scheduled_dt is None:
+        return policy["refund_percent_before_cutoff"], policy
+    sched_aware = scheduled_dt if scheduled_dt.tzinfo else scheduled_dt.replace(tzinfo=timezone.utc)
+    hours_until = (sched_aware - now).total_seconds() / 3600.0
+    if hours_until >= cutoff_hours:
+        return policy["refund_percent_before_cutoff"], policy
+    return policy["refund_percent_after_cutoff"], policy
+
+
+async def preview_visit_cancellation(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    scheduled_dt: datetime | None,
+    kept_order_refs: set[str] | None = None,
+) -> dict[str, Any]:
+    """Read-only refund preview strictly scoped to a single visit_id."""
+    now = datetime.now(timezone.utc)
+    refund_pct, policy = await _compute_cancellation_refund_percent(
+        db, scheduled_dt=scheduled_dt, now=now
+    )
+    bill = (
+        await db.execute(
+            select(Bill).where(Bill.visit_id == visit_id, Bill.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if bill is None:
+        return {
+            "bill_status": None,
+            "paid_total": Decimal("0.00"),
+            "refund_percent": refund_pct,
+            "refund_amount": Decimal("0.00"),
+            "policy_status": "REQUIRES HOSPITAL DECISION",
+            "refund_cutoff_hours": policy["refund_cutoff_hours"],
+        }
+
+    payments = (
+        await db.execute(
+            select(PaymentTransaction).where(
+                PaymentTransaction.bill_id == bill.id,
+                PaymentTransaction.visit_id == visit_id,
+                PaymentTransaction.status == "paid",
+                PaymentTransaction.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    paid_total = sum((_q2(p.amount) for p in payments), Decimal("0.00"))
+
+    kept_total = Decimal("0.00")
+    if kept_order_refs:
+        kept_items = (
+            await db.execute(
+                select(BillItem).where(
+                    BillItem.bill_id == bill.id,
+                    BillItem.visit_id == visit_id,
+                    BillItem.reference_id.in_(list(kept_order_refs)),
+                    BillItem.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        kept_total = sum((_q2(it.line_total) for it in kept_items), Decimal("0.00"))
+
+    refundable_base = max(Decimal("0.00"), _q2(paid_total - kept_total))
+    refund_amount = _q2(refundable_base * Decimal(refund_pct) / Decimal("100"))
+    return {
+        "bill_status": bill.status,
+        "paid_total": paid_total,
+        "refund_percent": refund_pct,
+        "refund_amount": refund_amount,
+        "policy_status": "REQUIRES HOSPITAL DECISION",
+        "refund_cutoff_hours": policy["refund_cutoff_hours"],
+    }
+
+
+async def cancel_visit_billing(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    reason: str,
+    scheduled_dt: datetime | None,
+    kept_order_refs: set[str] | None,
+    actor: CurrentUser,
+    ip_address: str,
+) -> dict[str, Any]:
+    """Cancel billing records strictly for one visit_id (NO commit). Audited, never hard-deleted."""
+    now = datetime.now(timezone.utc)
+    kept_refs = kept_order_refs or set()
+
+    bill = (
+        await db.execute(
+            _for_update(
+                select(Bill).where(Bill.visit_id == visit_id, Bill.is_deleted.is_(False)),
+                db,
+            )
+        )
+    ).scalar_one_or_none()
+    if bill is None:
+        return {
+            "bill_status": None,
+            "refund_amount": Decimal("0.00"),
+            "refund_status": None,
+            "refund_percent": 0,
+            "credit_note_number": None,
+            "discounts_cancelled": 0,
+        }
+
+    # 1. Cancel pending discounts strictly for THIS bill & visit
+    pending_discounts = (
+        await db.execute(
+            select(DiscountRequest).where(
+                DiscountRequest.bill_id == bill.id,
+                DiscountRequest.visit_id == visit_id,
+                DiscountRequest.status == "pending",
+                DiscountRequest.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    for disc in pending_discounts:
+        before_d = serialize_model(disc)
+        disc.status = "cancelled"
+        disc.decided_by = actor.id
+        disc.decided_at = now
+        disc.decision_remarks = f"Visit cancelled: {reason}"[:500]
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="discount_request",
+            entity_id=disc.id,
+            before=before_d,
+            after=serialize_model(disc),
+            ip_address=ip_address,
+        )
+
+    # 2. Check paid transactions strictly for THIS bill & visit
+    payments = (
+        await db.execute(
+            select(PaymentTransaction).where(
+                PaymentTransaction.bill_id == bill.id,
+                PaymentTransaction.visit_id == visit_id,
+                PaymentTransaction.status == "paid",
+                PaymentTransaction.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    paid_total = sum((_q2(p.amount) for p in payments), Decimal("0.00"))
+
+    # 3. Inspect bill items strictly for THIS bill & visit
+    items = (
+        await db.execute(
+            select(BillItem).where(
+                BillItem.bill_id == bill.id,
+                BillItem.visit_id == visit_id,
+                BillItem.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    kept_items = [it for it in items if it.reference_id and it.reference_id in kept_refs]
+    cancellable_items = [it for it in items if it not in kept_items]
+
+    before_bill = serialize_model(bill)
+
+    if paid_total <= Decimal("0.00"):
+        for it in cancellable_items:
+            it.is_deleted = True
+            it.deleted_at = now
+            it.deleted_by = actor.id
+        if kept_items:
+            await _recalculate_bill(db, bill)
+        else:
+            bill.status = "void"
+            bill.subtotal = Decimal("0.00")
+            bill.tax_total = Decimal("0.00")
+            bill.discount_total = Decimal("0.00")
+            bill.net_total = Decimal("0.00")
+            bill.balance_due = Decimal("0.00")
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="bill",
+            entity_id=bill.id,
+            before=before_bill,
+            after={**serialize_model(bill), "reason": reason},
+            ip_address=ip_address,
+        )
+        await db.flush()
+        return {
+            "bill_status": bill.status,
+            "refund_amount": Decimal("0.00"),
+            "refund_status": None,
+            "refund_percent": 0,
+            "credit_note_number": None,
+            "discounts_cancelled": len(pending_discounts),
+        }
+
+    # 4. Payments exist -> compute refund from admin cancellation policy
+    refund_pct, _policy = await _compute_cancellation_refund_percent(
+        db, scheduled_dt=scheduled_dt, now=now
+    )
+    kept_total = sum((_q2(it.line_total) for it in kept_items), Decimal("0.00"))
+    remaining_to_refund = _q2(
+        max(Decimal("0.00"), paid_total - kept_total) * Decimal(refund_pct) / Decimal("100")
+    )
+
+    refund_total_created = Decimal("0.00")
+    refund_statuses: list[str] = []
+    for pay in payments:
+        if remaining_to_refund <= Decimal("0.00"):
+            break
+        alloc = min(_q2(pay.amount), remaining_to_refund)
+        if alloc <= Decimal("0.00"):
+            continue
+        is_cash = pay.channel == "counter" and pay.payment_mode == "cash"
+        r_status = "pending_cash_refund" if is_cash else "pending"
+        refund_req = RefundRequest(
+            bill_id=bill.id,
+            payment_id=pay.id,
+            amount=alloc,
+            reason=f"Visit cancellation ({refund_pct}% policy): {reason}"[:500],
+            status=r_status,
+            processed_by=actor.id,
+            processed_at=now,
+        )
+        db.add(refund_req)
+        await db.flush()
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="create",
+            entity_type="refund_request",
+            entity_id=refund_req.id,
+            after=serialize_model(refund_req),
+            ip_address=ip_address,
+        )
+        refund_total_created = _q2(refund_total_created + alloc)
+        remaining_to_refund = _q2(remaining_to_refund - alloc)
+        refund_statuses.append(r_status)
+
+    # 5. If an invoice already exists for THIS bill & visit, never edit it — create a credit note
+    existing_invoice = (
+        await db.execute(
+            select(Invoice)
+            .where(
+                Invoice.bill_id == bill.id,
+                Invoice.visit_id == visit_id,
+                Invoice.invoice_type != "credit_note",
+                Invoice.is_deleted.is_(False),
+            )
+            .order_by(Invoice.issued_at.desc())
+        )
+    ).scalars().first()
+    credit_note_number: str | None = None
+    if existing_invoice is not None:
+        credit_amount = refund_total_created if refund_total_created > Decimal("0.00") else existing_invoice.net_total
+        inv_no = await next_business_id(db, "INV")
+        cn = Invoice(
+            invoice_number=inv_no,
+            bill_id=bill.id,
+            visit_id=visit_id,
+            patient_id=bill.patient_id,
+            invoice_type="credit_note",
+            parent_invoice_id=existing_invoice.id,
+            subtotal=credit_amount,
+            tax_total=Decimal("0.00"),
+            discount_total=Decimal("0.00"),
+            net_total=credit_amount,
+            issued_by=actor.id,
+            issued_at=now,
+            is_finalized=True,
+            notes=f"Cancellation credit note for {existing_invoice.invoice_number}: {reason}"[:500],
+        )
+        db.add(cn)
+        await db.flush()
+        credit_note_number = cn.invoice_number
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="create",
+            entity_type="invoice",
+            entity_id=cn.id,
+            after=serialize_model(cn),
+            ip_address=ip_address,
+        )
+
+    if not kept_items and refund_total_created >= paid_total:
+        bill.status = "cancelled_pending_refund"
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="update",
+        entity_type="bill",
+        entity_id=bill.id,
+        before=before_bill,
+        after={**serialize_model(bill), "reason": reason},
+        ip_address=ip_address,
+    )
+    await db.flush()
+    final_refund_status = (
+        "pending_cash_refund"
+        if "pending_cash_refund" in refund_statuses
+        else ("pending" if refund_statuses else None)
+    )
+    return {
+        "bill_status": bill.status,
+        "refund_amount": refund_total_created,
+        "refund_status": final_refund_status,
+        "refund_percent": refund_pct,
+        "credit_note_number": credit_note_number,
+        "discounts_cancelled": len(pending_discounts),
     }

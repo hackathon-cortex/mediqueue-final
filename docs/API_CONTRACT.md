@@ -169,7 +169,9 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/tasks` | List Tasks | Bearer JWT |
 | `PUT` | `/api/v1/tasks/{task_id}/status` | Update Task Status | Bearer JWT |
 | `PATCH` | `/api/v1/triage/{triage_id}/override` | Override Or Confirm Triage | Bearer JWT |
-| `GET` | `/api/v1/visits` | List Visits | Bearer JWT |
+| `GET` | `/api/v1/visits` | List Visits (enriched with `appointment_id`, `scheduled_date`, `scheduled_time`, `hold_expires_at`) | Bearer JWT |
+| `POST` | `/api/v1/visits/{visit_id}/cancel` | Cancel Visit (atomic cascading cancel, returns `CancellationSummaryResponse`; `409` on repeat) | Bearer JWT |
+| `GET` | `/api/v1/visits/{visit_id}/cancellation-preview` | Preview Refund Amount & Eligibility (`CancellationPreviewResponse`) | Bearer JWT |
 | `POST` | `/api/v1/visits/{visit_id}/check-in` | Check In Visit | Bearer JWT |
 | `POST` | `/api/v1/visits/{visit_id}/refer` | Refer Patient | Bearer JWT |
 | `GET` | `/api/v1/visits/{visit_id}/summary` | Get Visit Summary | Bearer JWT |

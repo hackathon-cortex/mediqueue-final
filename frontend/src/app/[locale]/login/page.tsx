@@ -3,11 +3,17 @@
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 
+import { Button } from "@/components/Button";
 import { FormField } from "@/components/FormField";
+import { Input } from "@/components/Input";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { Select } from "@/components/Select";
 import { useToast } from "@/components/Toast";
+import { extractApiError } from "@/lib/api";
 import { ROLE_HOME_ROUTES, useAuth } from "@/lib/auth";
 import { Link, useRouter } from "@/lib/i18n";
+
+type BusyAction = "staff" | "sendOtp" | "patient" | "signup" | null;
 
 export default function LoginPage() {
   const t = useTranslations("auth");
@@ -28,55 +34,64 @@ export default function LoginPage() {
   const [signupPassword, setSignupPassword] = useState("");
   const [signupAge, setSignupAge] = useState("");
   const [signupGender, setSignupGender] = useState<"male" | "female" | "other">("other");
-  const [submitting, setSubmitting] = useState(false);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const submitting = busyAction !== null;
+
+  const resolveAuthError = (err: unknown, sentinel: string, fallback: string): string => {
+    if (err instanceof Error && err.message === sentinel) {
+      return fallback;
+    }
+    return extractApiError(err, fallback);
+  };
 
   const handleStaffSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setSubmitting(true);
+    setBusyAction("staff");
     try {
       const user = await loginPassword(username.trim(), password);
       router.replace(ROLE_HOME_ROUTES[user.role] ?? "/admin");
-    } catch {
-      setErrorMsg(t("invalidCredentials"));
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "INVALID_CREDENTIALS", t("invalidCredentials")));
     } finally {
-      setSubmitting(false);
+      setBusyAction(null);
     }
   };
 
   const handleSendOtp = async () => {
     setErrorMsg(null);
-    setSubmitting(true);
+    setBusyAction("sendOtp");
     try {
       await sendOtp(phone.trim());
       setOtpSent(true);
       pushToast({ title: t("otpSentMessage"), variant: "info" });
-    } catch {
-      setErrorMsg(t("otpSendFailed"));
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "OTP_SEND_FAILED", t("otpSendFailed")));
     } finally {
-      setSubmitting(false);
+      setBusyAction(null);
     }
   };
 
   const handlePatientSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setSubmitting(true);
+    setBusyAction("patient");
     try {
       const user = await loginOtp(phone.trim(), otp.trim());
       router.replace(ROLE_HOME_ROUTES[user.role] ?? "/portal");
-    } catch {
-      setErrorMsg(t("invalidOtp"));
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "INVALID_OTP", t("invalidOtp")));
     } finally {
-      setSubmitting(false);
+      setBusyAction(null);
     }
   };
 
   const handleSignupSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setSubmitting(true);
+    setBusyAction("signup");
     try {
       const parsedAge = signupAge.trim() ? Number.parseInt(signupAge.trim(), 10) : null;
       const user = await signupPatient({
@@ -89,71 +104,69 @@ export default function LoginPage() {
       });
       pushToast({ title: t("signupSuccess"), variant: "success" });
       router.replace(ROLE_HOME_ROUTES[user.role] ?? "/portal");
-    } catch {
-      setErrorMsg(t("signupFailed"));
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "SIGNUP_FAILED", t("signupFailed")));
     } finally {
-      setSubmitting(false);
+      setBusyAction(null);
     }
   };
 
+  const selectTab = (nextTab: "staff" | "patient" | "signup") => {
+    setTab(nextTab);
+    setErrorMsg(null);
+  };
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4 sm:p-6">
-      <div className="mb-4 flex w-full max-w-md items-center justify-between">
-        <span className="text-sm font-bold text-primary">{tApp("title")}</span>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-surface-page p-4 sm:p-6">
+      <div className="mb-4 flex w-full max-w-md flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0 truncate text-sm font-bold text-primary">
+          {tApp("title")}
+        </span>
         <LanguageSwitcher />
       </div>
 
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-medium sm:p-8">
         <h1 className="text-xl font-bold text-foreground">{t("title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
 
-        <div className="mt-5 grid grid-cols-3 gap-1.5 rounded-xl bg-muted p-1">
-          <button
+        <div className="mt-5 grid grid-cols-1 gap-1.5 rounded-lg bg-surface-subtle p-1 sm:grid-cols-3">
+          <Button
             type="button"
-            onClick={() => {
-              setTab("staff");
-              setErrorMsg(null);
-            }}
-            className={`min-h-[42px] rounded-lg px-2 text-xs font-medium transition sm:text-sm ${
-              tab === "staff"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground"
-            }`}
+            variant={tab === "staff" ? "primary" : "ghost"}
+            size="sm"
+            fullWidth
+            onClick={() => selectTab("staff")}
+            className="min-w-0"
           >
-            {t("staffTab")}
-          </button>
-          <button
+            <span className="truncate">{t("staffTab")}</span>
+          </Button>
+          <Button
             type="button"
-            onClick={() => {
-              setTab("patient");
-              setErrorMsg(null);
-            }}
-            className={`min-h-[42px] rounded-lg px-2 text-xs font-medium transition sm:text-sm ${
-              tab === "patient"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground"
-            }`}
+            variant={tab === "patient" ? "primary" : "ghost"}
+            size="sm"
+            fullWidth
+            onClick={() => selectTab("patient")}
+            className="min-w-0"
           >
-            {t("patientTab")}
-          </button>
-          <button
+            <span className="truncate">{t("patientTab")}</span>
+          </Button>
+          <Button
             type="button"
-            onClick={() => {
-              setTab("signup");
-              setErrorMsg(null);
-            }}
-            className={`min-h-[42px] rounded-lg px-2 text-xs font-medium transition sm:text-sm ${
-              tab === "signup"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground"
-            }`}
+            variant={tab === "signup" ? "primary" : "ghost"}
+            size="sm"
+            fullWidth
+            onClick={() => selectTab("signup")}
+            className="min-w-0"
           >
-            {t("signupTab")}
-          </button>
+            <span className="truncate">{t("signupTab")}</span>
+          </Button>
         </div>
 
         {errorMsg && (
-          <div className="mt-4 rounded-lg border border-destructive/40 bg-red-50 p-3 text-xs font-medium text-destructive">
+          <div
+            role="alert"
+            className="mt-4 rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-xs font-medium text-status-danger-fg"
+          >
             {errorMsg}
           </div>
         )}
@@ -161,86 +174,87 @@ export default function LoginPage() {
         {tab === "staff" ? (
           <form onSubmit={handleStaffSubmit} className="mt-5 space-y-4">
             <FormField id="username" label={t("username")} required>
-              <input
+              <Input
                 id="username"
                 type="text"
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t("usernamePlaceholder")}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </FormField>
             <FormField id="password" label={t("password")} required>
-              <input
+              <Input
                 id="password"
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t("passwordPlaceholder")}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </FormField>
-            <button
+            <Button
               type="submit"
+              fullWidth
+              loading={busyAction === "staff"}
               disabled={submitting}
-              className="min-h-[44px] w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {t("signIn")}
-            </button>
+            </Button>
           </form>
         ) : tab === "patient" ? (
           <form onSubmit={handlePatientSubmit} className="mt-5 space-y-4">
             <FormField id="phone" label={t("phone")} required>
-              <div className="flex gap-2">
-                <input
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
                   id="phone"
                   type="tel"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t("phonePlaceholder")}
-                  className="min-h-[44px] flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="min-w-0 flex-1"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  loading={busyAction === "sendOtp"}
                   disabled={submitting || !phone.trim()}
                   onClick={handleSendOtp}
-                  className="min-h-[44px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+                  className="shrink-0"
                 >
                   {t("sendOtp")}
-                </button>
+                </Button>
               </div>
             </FormField>
             {otpSent && (
               <FormField id="otp" label={t("otp")} required>
-                <input
+                <Input
                   id="otp"
                   type="text"
                   required
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
                   placeholder={t("otpPlaceholder")}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </FormField>
             )}
-            <button
+            <Button
               type="submit"
+              fullWidth
+              loading={busyAction === "patient"}
               disabled={submitting || !otpSent}
-              className="min-h-[44px] w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {t("verifyAndSignIn")}
-            </button>
+            </Button>
           </form>
         ) : (
           <form onSubmit={handleSignupSubmit} className="mt-5 space-y-3.5">
-            <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <p className="rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
               {t("patientSignupNote")}
             </p>
             <FormField id="signup-name" label={t("fullName")} required>
-              <input
+              <Input
                 id="signup-name"
                 type="text"
                 required
@@ -248,12 +262,11 @@ export default function LoginPage() {
                 value={signupName}
                 onChange={(e) => setSignupName(e.target.value)}
                 placeholder={t("fullNamePlaceholder")}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </FormField>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField id="signup-phone" label={t("phone")} required>
-                <input
+              <FormField id="signup-phone" label={t("phone")} required className="min-w-0">
+                <Input
                   id="signup-phone"
                   type="tel"
                   required
@@ -261,48 +274,44 @@ export default function LoginPage() {
                   value={signupPhone}
                   onChange={(e) => setSignupPhone(e.target.value)}
                   placeholder={t("phonePlaceholder")}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </FormField>
-              <FormField id="signup-email" label={t("email")} required>
-                <input
+              <FormField id="signup-email" label={t("email")} required className="min-w-0">
+                <Input
                   id="signup-email"
                   type="email"
                   required
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
                   placeholder={t("emailPlaceholder")}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </FormField>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField id="signup-age" label={t("age")}>
-                <input
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField id="signup-age" label={t("age")} className="min-w-0">
+                <Input
                   id="signup-age"
                   type="number"
                   min={0}
                   max={130}
                   value={signupAge}
                   onChange={(e) => setSignupAge(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </FormField>
-              <FormField id="signup-gender" label={t("gender")} required>
-                <select
+              <FormField id="signup-gender" label={t("gender")} required className="min-w-0">
+                <Select
                   id="signup-gender"
                   value={signupGender}
                   onChange={(e) => setSignupGender(e.target.value as "male" | "female" | "other")}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="female">{t("genderFemale")}</option>
                   <option value="male">{t("genderMale")}</option>
                   <option value="other">{t("genderOther")}</option>
-                </select>
+                </Select>
               </FormField>
             </div>
             <FormField id="signup-password" label={t("password")} required>
-              <input
+              <Input
                 id="signup-password"
                 type="password"
                 required
@@ -310,22 +319,25 @@ export default function LoginPage() {
                 value={signupPassword}
                 onChange={(e) => setSignupPassword(e.target.value)}
                 placeholder={t("passwordMinHint")}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </FormField>
-            <button
+            <Button
               type="submit"
+              fullWidth
+              loading={busyAction === "signup"}
               disabled={submitting}
-              className="min-h-[44px] w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {t("createAccountBtn")}
-            </button>
+            </Button>
           </form>
         )}
 
         <div className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
           <span>{t("kioskPrompt")} </span>
-          <Link href="/kiosk" className="font-semibold text-primary hover:underline">
+          <Link
+            href="/kiosk"
+            className="rounded-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             {t("kioskLink")}
           </Link>
         </div>

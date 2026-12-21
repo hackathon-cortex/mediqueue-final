@@ -1,20 +1,40 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
+import { DM_Sans, JetBrains_Mono, Sora } from "next/font/google";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { ToastProvider } from "@/components/Toast";
+import { BRAND } from "@/config/brand";
 import { routing, type Locale } from "@/i18n/routing";
 import { AuthProvider } from "@/lib/auth";
 import "../globals.css";
 
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-dm-sans"
+});
+
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sora"
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains"
+});
+
 export const metadata: Metadata = {
-  title: "Roshan Multispeciality Hospital — HMS",
-  description: "Hospital Management System",
+  title: `${BRAND.productName} — ${BRAND.tagline}`,
+  description: BRAND.tagline,
   manifest: "/manifest.json",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
-  appleWebApp: { capable: true, title: "Roshan HMS", statusBarStyle: "default" }
+  appleWebApp: { capable: true, title: BRAND.productName, statusBarStyle: "default" }
 };
 
 export default async function LocaleLayout({
@@ -33,8 +53,11 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale}>
-      <body className="min-h-screen antialiased">
+    <html
+      lang={locale}
+      className={`${dmSans.variable} ${sora.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen font-sans antialiased">
         <NextIntlClientProvider messages={messages}>
           <ToastProvider>
             <AuthProvider>{children}</AuthProvider>

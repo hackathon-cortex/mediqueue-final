@@ -11,7 +11,12 @@ import {
   type ReactNode
 } from "react";
 
-import { apiClient, getStoredTokens, setStoredTokens } from "./api";
+import {
+  apiClient,
+  getStoredTokens,
+  setStoredTokens,
+  subscribeAuthExpired
+} from "./api";
 import type { components } from "./api.schema";
 import { useRouter } from "./i18n";
 
@@ -75,6 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshMe();
+    return subscribeAuthExpired(() => {
+      setUser(null);
+      setIsLoading(false);
+    });
   }, [refreshMe]);
 
   const loginPassword = useCallback(async (username: string, password: string) => {

@@ -271,3 +271,89 @@ async def test_ws_queue_receives_broadcast(client: AsyncClient, auth_headers_for
         )
         msg = await ws.receive_json()
         assert msg["event"] == "queue_updated"
+
+
+@pytest.mark.asyncio
+async def test_cancel_visit_soft_deletes_and_hides_from_list(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    auth_headers_for,
+) -> None:
+    """POST /visits/{visit_id}/cancel soft-deletes visit/appointment, frees slot, and validates errors."""
+    front_desk = await auth_headers_for("front_desk")
+    doctor = await auth_headers_for("doctor")
+    patient_headers = await auth_headers_for("patient")
+
+    doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
+    p_own = (
+        await client.post(
+            "/api/v1/patients",
+            headers=front_desk,
+            json={"phone": "+919800000014", "full_name": "Cancel Test Patient", "gender": "male"},
+        )
+    ).json()
+
+    today = date.today()
+    slots = (
+        await client.get(f"/api/v1/doctors/{doc_id}/slots?date={today.isoformat()}", headers=front_desk)
+    ).json()
+    slot_id = slots[0]["id"]
+
+    book = await client.post(
+        "/api/v1/appointments",
+        headers=front_desk,
+        json={"patient_id": p_own["id"], "doctor_id": doc_id, "slot_id": slot_id},
+    )
+    assert book.status_code == 201
+    visit_id = book.json()["visit"]["id"]
+    appt_id = book.json()["appointment"]["id"]
+
+    # GET /visits enriches VisitRead with appointment metadata
+    visits_before = await client.get("/api/v1/visits", headers=patient_headers)
+    assert visits_before.status_code == 200
+    matched = [v for v in visits_before.json() if v["id"] == visit_id]
+    assert len(matched) == 1
+    assert matched[0]["appointment_id"] == appt_id
+    assert matched[0]["scheduled_date"] == today.isoformat()
+    assert matched[0]["hold_expires_at"] is not None
+
+    # 1-char reason -> 422
+    bad_reason = await client.post(
+        f"/api/v1/visits/{visit_id}/cancel",
+        headers=patient_headers,
+        json={"reason": "x"},
+    )
+    assert bad_reason.status_code == 422
+
+    # Unauthenticated -> 401
+    unauth = await client.post(
+        f"/api/v1/visits/{visit_id}/cancel",
+        json={"reason": "Patient requested cancellation"},
+    )
+    assert unauth.status_code == 401
+
+    # Valid cancel -> 200, soft-deleted, slot freed, hidden from GET /visits
+    cancel_ok = await client.post(
+        f"/api/v1/visits/{visit_id}/cancel",
+        headers=patient_headers,
+        json={"reason": "Patient requested cancellation"},
+    )
+    assert cancel_ok.status_code == 200
+    assert cancel_ok.json()["status"] == "cancelled"
+
+    appt_row = await db_session.get(Appointment, uuid.UUID(appt_id))
+    assert appt_row is not None and appt_row.is_deleted is True
+    slot_row = await db_session.get(AppointmentSlot, uuid.UUID(slot_id))
+    assert slot_row is not None and slot_row.state == "free"
+
+    visits_after = await client.get("/api/v1/visits", headers=patient_headers)
+    assert visits_after.status_code == 200
+    assert all(v["id"] != visit_id for v in visits_after.json())
+
+    # Second cancel on already-cancelled/soft-deleted visit -> 409 Conflict (idempotent)
+    cancel_again = await client.post(
+        f"/api/v1/visits/{visit_id}/cancel",
+        headers=patient_headers,
+        json={"reason": "Duplicate cancel"},
+    )
+    assert cancel_again.status_code == 409

@@ -1,7 +1,7 @@
 {
   "app": {
-    "title": "रोशन मल्टीस्पेशलिटी अस्पताल",
-    "subtitle": "अस्पताल प्रबंधन प्रणाली",
+    "title": "Medique",
+    "subtitle": "स्मार्ट क्लिनिकल वर्कफ़्लो और कतार प्रबंधन",
     "statusReady": "सिस्टम चालू है",
     "description": "ओपीडी, आईपीडी, आईसीयू, लैब, रेडियोलॉजी, फार्मेसी, बिलिंग और एडमिन कमांड सेंटर के लिए एकीकृत प्रणाली।",
     "openLogin": "साइन इन करें",
@@ -36,15 +36,17 @@
     "modulePlaceholderBadge": "मॉड्यूल शेल तैयार",
     "errorGeneric": "अनुरोध विफल रहा। कृपया पुनः प्रयास करें।",
     "print": "प्रिंट",
-    "refresh": "रीफ्रेश"
+    "refresh": "रीफ्रेश",
+    "systemOnline": "सिस्टम ऑनलाइन",
+    "systemOffline": "सिस्टम ऑफ़लाइन"
   },
   "auth": {
-    "title": "रोशन एचएमएस में साइन इन करें",
+    "title": "Medique में साइन इन करें",
     "subtitle": "स्टाफ पासवर्ड या रोगी मोबाइल ओटीपी लॉगिन",
     "staffTab": "स्टाफ लॉगिन",
     "patientTab": "रोगी ओटीपी",
     "username": "उपयोगकर्ता नाम / ईमेल",
-    "usernamePlaceholder": "doctor@roshanhospital.in",
+    "usernamePlaceholder": "you@example.com",
     "password": "पासवर्ड",
     "passwordPlaceholder": "अपना पासवर्ड दर्ज करें",
     "signIn": "साइन इन करें",
@@ -258,7 +260,10 @@
       "abdominal_pain": "पेट दर्द",
       "injury": "चोट",
       "dizziness": "चक्कर आना"
-    }
+    },
+    "cancelApptBtn": "अपॉइंटमेंट रद्द करें",
+    "cancelReasonPrompt": "रद्द करने का कारण",
+    "apptCancelledToast": "अपॉइंटमेंट रद्द हो गई"
   },
   "adminScheduling": {
     "title": "डॉक्टर, ड्यूटी स्थिति और रोस्टर",
@@ -366,7 +371,15 @@
     "modeInsurance": "बीमा संदर्भ",
     "alreadyPaidHint": "मूल बुकिंग पर पहले ही भुगतान हो चुका है — कोई अतिरिक्त परामर्श शुल्क देय नहीं",
     "refundRequiredBadge": "रिफंड / क्रेडिट समायोजन आवश्यक",
-    "rebookedBadge": "पुनः बुक / पुनः आवंटित"
+    "rebookedBadge": "पुनः बुक / पुनः आवंटित",
+    "tariffsTitle": "टैरिफ मास्टर",
+    "tariffCodeLabel": "टैरिफ कोड",
+    "tariffNameLabel": "सेवा का नाम",
+    "tariffTypeLabel": "श्रेणी / प्रकार",
+    "tariffPriceLabel": "आधार मूल्य (INR)",
+    "tariffTaxLabel": "कर %",
+    "saveTariffBtn": "टैरिफ सहेजें",
+    "tariffSavedToast": "टैरिफ सहेजा गया"
   },
   "clinical": {
     "selectVisit": "चेक-इन विज़िट चुनें",
@@ -410,7 +423,14 @@
     "reviewedSaved": "रिपोर्ट समीक्षित चिह्नित हुई",
     "viewTrendsBtn": "ट्रेंड तुलना देखें",
     "trendsTitle": "दीर्घकालिक रिपोर्ट ट्रेंड",
-    "reviewNotes": "समीक्षा टिप्पणी"
+    "reviewNotes": "समीक्षा टिप्पणी",
+    "wardOrderTitle": "वार्ड दवा ऑर्डर",
+    "wardOrderMedicine": "दवा",
+    "wardOrderDose": "खुराक",
+    "wardOrderFreq": "आवृत्ति",
+    "wardOrderBed": "बेड / भर्ती",
+    "wardOrderBtn": "वार्ड ऑर्डर भेजें",
+    "wardOrderCreated": "वार्ड दवा ऑर्डर बनाया गया"
   },
   "pharmacy": {
     "worklistTitle": "प्रिस्क्रिप्शन कार्यसूची",
@@ -453,7 +473,22 @@
     "overrideReasonLabel": "क्लिनिकल ओवरराइड कारण (अनिवार्य)",
     "overrideSuccess": "सुरक्षा चेतावनी ओवरराइड कर लॉग की गई",
     "overriddenBadge": "डॉक्टर द्वारा ओवरराइड",
-    "dispenseBlockedHint": "जब तक डॉक्टर क्लिनिकल ओवरराइड दर्ज न करें या प्रिस्क्रिप्शन संशोधित न करें, वितरण अवरुद्ध है।"
+    "dispenseBlockedHint": "जब तक डॉक्टर क्लिनिकल ओवरराइड दर्ज न करें या प्रिस्क्रिप्शन संशोधित न करें, वितरण अवरुद्ध है।",
+    "walkInTitle": "वॉक-इन काउंटर बिक्री",
+    "walkInSubmitBtn": "वॉक-इन बिक्री वितरित करें",
+    "walkInSuccess": "वॉक-इन बिक्री वितरित और बिल की गई",
+    "stockAdjustTitle": "स्टॉक समायोजन / वापसी / राइट-ऑफ़",
+    "stockReturnBtn": "स्टॉक में वापस जोड़ें",
+    "stockWriteOffBtn": "स्टॉक राइट-ऑफ़ करें",
+    "adjustReasonLabel": "समायोजन कारण (अनिवार्य)",
+    "stockAdjustedToast": "स्टॉक बैच समायोजित किया गया",
+    "wardOrderBtn": "वार्ड ऑर्डर जारी करें",
+    "wardOrderCreated": "वार्ड ऑर्डर जारी हुआ",
+    "approveSubBtn": "विकल्प स्वीकृत करें",
+    "subApprovedToast": "दवा विकल्प स्वीकृत हुआ",
+    "reviseRxBtn": "प्रिस्क्रिप्शन संशोधित करें",
+    "reviseRxReason": "संशोधन कारण (अनिवार्य)",
+    "rxRevisedToast": "प्रिस्क्रिप्शन संशोधित हुआ"
   },
   "lab": {
     "worklistTitle": "प्रयोगशाला कार्यसूची",
@@ -487,7 +522,13 @@
     "noOrders": "कोई लैब ऑर्डर नहीं मिला",
     "rawCol": "कच्चे मान",
     "aiCol": "AI परिणाम",
-    "finalCol": "अंतिम सत्यापित"
+    "finalCol": "अंतिम सत्यापित",
+    "addCatalogTitle": "कैटलॉग में लैब टेस्ट जोड़ें",
+    "testCodeLabel": "टेस्ट कोड",
+    "testNameLabel": "टेस्ट नाम",
+    "sampleTypeLabel": "सैंपल प्रकार",
+    "addCatalogBtn": "लैब टेस्ट सहेजें",
+    "catalogSavedToast": "लैब टेस्ट कैटलॉग में सहेजा गया"
   },
   "radiology": {
     "worklistTitle": "रेडियोलॉजी कार्यसूची",
@@ -530,7 +571,17 @@
     "verifiedSuccess": "रेडियोलॉजी सत्यापन सहेजा गया",
     "publishedSuccess": "रेडियोलॉजी रिपोर्ट प्रकाशित हुई",
     "noOrders": "कोई रेडियोलॉजी ऑर्डर नहीं मिला",
-    "statusFilter": "स्थिति फ़िल्टर"
+    "statusFilter": "स्थिति फ़िल्टर",
+    "addModalityTitle": "इमेजिंग मॉडैलिटी जोड़ें",
+    "modalityCodeLabel": "मॉडैलिटी कोड",
+    "modalityNameLabel": "मॉडैलिटी नाम",
+    "addModalityBtn": "मॉडैलिटी सहेजें",
+    "modalitySavedToast": "इमेजिंग मॉडैलिटी सहेजी गई",
+    "uploadImageTitle": "अध्ययन छवि / PACS लिंक अपलोड करें",
+    "imageUrlLabel": "छवि URL / संदर्भ",
+    "imageNotesLabel": "छवि नोट्स",
+    "uploadImageBtn": "छवि अपलोड करें",
+    "imageUploadedToast": "अध्ययन छवि संलग्न की गई"
   },
   "beds": {
     "metricsOccupancy": "अधिभोग दर",
@@ -566,7 +617,15 @@
     "markDoneBtn": "पूर्ण चिह्नित करें",
     "verifyTaskBtn": "नर्स सत्यापन",
     "noTasks": "कोई लंबित कार्य नहीं",
-    "savedMsg": "बेड संचालन पूर्ण हुआ"
+    "savedMsg": "बेड संचालन पूर्ण हुआ",
+    "createBedTitle": "नया बेड जोड़ें",
+    "bedCodeLabel": "बेड कोड",
+    "wardNameLabel": "वार्ड नाम",
+    "createBedBtn": "बेड बनाएं",
+    "bedCreatedToast": "बेड बनाया गया",
+    "runDailyChargesBtn": "दैनिक IPD शुल्क चलाएं",
+    "dailyChargesDoneToast": "दैनिक IPD शुल्क बिल में जोड़े गए",
+    "noWaitingList": "प्रतीक्षा सूची में कोई भर्ती नहीं"
   },
   "icu": {
     "roundsTitle": "आईसीयू और एचडीयू मॉनिटर ग्रिड",
@@ -601,7 +660,10 @@
     "scanMedicineLabel": "दवा बारकोड / नाम स्कैन करें",
     "wardDoseQtyLabel": "खुराक मात्रा",
     "wardDoseSubmit": "सत्यापित करें और खुराक दर्ज करें",
-    "wardDoseLogged": "वार्ड खुराक सत्यापित और दर्ज हो गई"
+    "wardDoseLogged": "वार्ड खुराक सत्यापित और दर्ज हो गई",
+    "checkEscalationsBtn": "एस्केलेशन जांचें",
+    "checkStaleBtn": "निष्क्रिय मॉनिटर जांचें",
+    "checksCompletedToast": "ICU जांच पूर्ण हुई"
   },
   "doctor": {
     "returnBtn": "वापस भेजें (गलत आवंटन)",
@@ -668,7 +730,20 @@
     "rejectBtn": "अस्वीकार करें",
     "overtimeMin": "ओवरटाइम (मिनट)",
     "workedMin": "कार्य समय (मिनट)",
-    "savedMsg": "स्टाफ संचालन सहेजा गया"
+    "savedMsg": "स्टाफ संचालन सहेजा गया",
+    "directoryTitle": "स्टाफ निर्देशिका",
+    "addStaffBtn": "स्टाफ सदस्य जोड़ें",
+    "editStaffBtn": "स्टाफ संपादित करें",
+    "deactivateStaffBtn": "स्टाफ निष्क्रिय करें",
+    "staffRoleLabel": "भूमिका",
+    "staffPhoneLabel": "फ़ोन नंबर",
+    "staffSavedToast": "स्टाफ प्रोफ़ाइल सहेजी गई",
+    "staffDeactivatedToast": "स्टाफ सदस्य निष्क्रिय किया गया",
+    "submitLeaveBtn": "अवकाश अनुरोध भेजें",
+    "leaveSubmittedToast": "अवकाश अनुरोध भेजा गया",
+    "leaveStartLabel": "अवकाश प्रारंभ तिथि",
+    "leaveEndLabel": "अवकाश समाप्ति तिथि",
+    "leaveReasonLabel": "अवकाश का कारण"
   },
   "adminCmd": {
     "liveOverview": "लाइव कमांड सेंटर (/ws/admin)",
@@ -689,7 +764,31 @@
     "feedbackTitle": "रोगी प्रतिक्रिया व शिकायतें",
     "resolveBtn": "समाधान करें",
     "auditTitle": "नवीनतम ऑडिट लॉग",
-    "savedMsg": "सफलतापूर्वक सहेजा गया"
+    "savedMsg": "सफलतापूर्वक सहेजा गया",
+    "rolesTitle": "भूमिका और अनुमति मैट्रिक्स",
+    "permissionsLabel": "अनुमतियां (JSON / सूची)",
+    "savePermissionsBtn": "भूमिका अनुमतियां सहेजें",
+    "permissionsSavedToast": "भूमिका अनुमतियां अपडेट की गईं",
+    "templatesTitle": "सूचना टेम्पलेट",
+    "templateKeyLabel": "टेम्पलेट कुंजी",
+    "templateChannelLabel": "चैनल",
+    "templateTitleLabel": "विषय / शीर्षक",
+    "templateBodyLabel": "संदेश सामग्री",
+    "saveTemplateBtn": "टेम्पलेट सहेजें",
+    "templateSavedToast": "सूचना टेम्पलेट सहेजा गया",
+    "sendNotifyTitle": "मैन्युअल सूचना भेजें",
+    "recipientLabel": "प्राप्तकर्ता (ईमेल / WhatsApp)",
+    "notifyEmailBtn": "ईमेल भेजें",
+    "notifyWhatsappBtn": "WhatsApp भेजें",
+    "notifySentToast": "सूचना भेजी गई",
+    "scheduledReportsTitle": "निर्धारित एनालिटिक्स रिपोर्ट",
+    "reportNameLabel": "रिपोर्ट का नाम",
+    "reportDashboardLabel": "डैशबोर्ड",
+    "reportFreqLabel": "आवृत्ति",
+    "reportFormatLabel": "फ़ॉर्मेट",
+    "reportRecipientsLabel": "प्राप्तकर्ता (कॉमा से अलग)",
+    "scheduleReportBtn": "रिपोर्ट शेड्यूल करें",
+    "reportScheduledToast": "निर्धारित रिपोर्ट बनाई गई"
   },
   "portal": {
     "pwaReady": "इंस्टॉल करने योग्य PWA सक्रिय",
@@ -716,7 +815,26 @@
     "rating": "रेटिंग (1-5)",
     "comment": "आपकी टिप्पणी",
     "submitFeedbackBtn": "प्रतिक्रिया भेजें",
-    "feedbackSent": "प्रतिक्रिया भेजी गई"
+    "feedbackSent": "प्रतिक्रिया भेजी गई",
+    "cancelApptBtn": "अपॉइंटमेंट रद्द करें",
+    "cancelModalTitle": "अपॉइंटमेंट रद्द करें",
+    "cancelModalDesc": "रद्दीकरण की पुष्टि करें। यह अपॉइंटमेंट आपकी सक्रिय सूची से हट जाएगा और स्लॉट मुक्त हो जाएगा।",
+    "keepApptBtn": "अपॉइंटमेंट रखें",
+    "confirmCancelBtn": "हाँ, अपॉइंटमेंट रद्द करें",
+    "cancelReasonLabel": "रद्द करने का कारण (वैकल्पिक)",
+    "cancelReasonPlaceholder": "Patient requested cancellation",
+    "cancelReasonValidation": "कारण कम से कम 2 अक्षरों का होना चाहिए।",
+    "holdExpired": "होल्ड समाप्त",
+    "paymentModalTitle": "ऑनलाइन भुगतान ऑर्डर",
+    "paymentModalDesc": "इस विज़िट के लिए आपका भुगतान ऑर्डर बन गया है।",
+    "paymentOrderId": "ऑर्डर ID",
+    "paymentProvider": "गेटवे",
+    "paymentAmount": "राशि",
+    "paymentVisitCode": "विज़िट",
+    "paymentMockHint": "निर्धारित गेटवे से भुगतान पूरा करें। सत्यापन के बाद स्थिति अपने आप अपडेट हो जाएगी।",
+    "paymentRefreshBtn": "स्थिति रिफ्रेश करें",
+    "apptCancelledToast": "अपॉइंटमेंट रद्द हो गई",
+    "noPatientProfileHint": "इस खाते से कोई लिंक किया गया रोगी प्रोफ़ाइल नहीं मिला। कृपया रिसेप्शन पर पंजीकरण करें या अपना मोबाइल नंबर सत्यापित करें।"
   },
   "modules": {
     "reception": {

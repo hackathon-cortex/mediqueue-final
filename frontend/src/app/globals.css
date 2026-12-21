@@ -3,28 +3,188 @@
 @tailwind utilities;
 
 :root {
-  --background: 210 40% 98%;
-  --foreground: 222 47% 11%;
+  /* MediQueue surface tokens */
+  --surface-page: 0 0% 100%;
+  --surface-subtle: 210 20% 98%;
+  --surface-dark: 0 0% 0%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --primary: 173 80% 26%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 210 40% 94%;
-  --secondary-foreground: 222 47% 11%;
-  --muted: 210 40% 94%;
-  --muted-foreground: 215 16% 47%;
-  --accent: 199 89% 48%;
-  --accent-foreground: 0 0% 100%;
-  --destructive: 0 84% 60%;
+  --card-foreground: 180 14% 10%;
+
+  /* MediQueue typography tokens (WCAG 2.2 AA) */
+  --text-primary: 180 14% 10%;
+  --text-secondary: 221 39% 11%;
+  --text-tertiary: 220 9% 46%;
+
+  /* MediQueue brand & border tokens */
+  --brand: 175 84% 32%;
+  --brand-strong: 175 77% 26%;
+  --brand-foreground: 0 0% 100%;
+  --border-default: 180 15% 90%;
+  --border-muted: 220 14% 96%;
+  --border-accent: 167 85% 78%;
+
+  /* Semantic status tokens (WCAG 2.2 AA) */
+  --status-success-bg: 152 76% 95%;
+  --status-success-fg: 158 64% 24%;
+  --status-success-border: 152 55% 80%;
+  --status-warning-bg: 45 93% 94%;
+  --status-warning-fg: 32 81% 29%;
+  --status-warning-border: 43 85% 75%;
+  --status-danger-bg: 0 86% 96%;
+  --status-danger-fg: 0 72% 38%;
+  --status-danger-border: 0 78% 84%;
+  --status-info-bg: 175 60% 95%;
+  --status-info-fg: 175 77% 26%;
+  --status-info-border: 167 85% 78%;
+
+  /* Tailwind / shadcn compatibility mappings */
+  --background: var(--surface-page);
+  --foreground: var(--text-primary);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: var(--surface-subtle);
+  --secondary-foreground: var(--text-secondary);
+  --muted: var(--border-muted);
+  --muted-foreground: var(--text-tertiary);
+  --accent: var(--status-info-bg);
+  --accent-foreground: var(--brand-strong);
+  --destructive: var(--status-danger-fg);
   --destructive-foreground: 0 0% 100%;
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 173 80% 26%;
-  --radius: 0.5rem;
+  --border: var(--border-default);
+  --input: var(--border-default);
+  --ring: var(--brand);
+
+  /* Radii & elevation */
+  --radius: 12px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-subtle: 0 1px 2px 0 rgb(22 29 29 / 0.05);
+  --shadow-medium: 0 4px 6px -1px rgb(22 29 29 / 0.08), 0 2px 4px -2px rgb(22 29 29 / 0.05);
+  --shadow-large: 0 10px 15px -3px rgb(22 29 29 / 0.1), 0 4px 6px -4px rgb(22 29 29 / 0.06);
 }
 
 body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+  font-family: var(--font-dm-sans), "DM Sans", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  background-color: hsl(var(--surface-page));
+  color: hsl(var(--text-primary));
   font-feature-settings: "rlig" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-sora), "Sora", sans-serif;
+}
+
+code,
+pre,
+.font-mono,
+.mono {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+}
+
+@layer components {
+  .glass-card {
+    @apply border border-white/60 bg-white/80 shadow-xl backdrop-blur-xl;
+  }
+
+  .page-card {
+    @apply rounded-2xl border border-border bg-card p-6 shadow-subtle;
+  }
+
+  .severity-high {
+    @apply border-red-200 bg-red-50 text-red-700;
+  }
+
+  .severity-moderate {
+    @apply border-amber-200 bg-amber-50 text-amber-700;
+  }
+
+  .severity-low {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-700;
+  }
+
+  .btn-primary {
+    @apply rounded-xl bg-teal-600 px-6 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:bg-teal-700 hover:shadow-lg hover:shadow-teal-200 active:scale-95;
+  }
+
+  .btn-secondary {
+    @apply rounded-xl border-2 border-teal-200 bg-white px-6 py-3 font-semibold text-teal-700 transition-all duration-200 hover:border-teal-400 hover:bg-teal-50 active:scale-95;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-border bg-white/80 px-4 py-3 text-foreground backdrop-blur-sm transition-all duration-200 placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-teal-400;
+  }
+
+  .label-text {
+    @apply mb-1.5 block text-sm font-semibold text-text-secondary;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-teal-600 to-emerald-500 bg-clip-text text-transparent;
+  }
+
+  .bg-mesh {
+    background-color: #f0fdfa;
+    background-image:
+      radial-gradient(at 20% 10%, rgba(20, 184, 166, 0.15) 0px, transparent 50%),
+      radial-gradient(at 80% 20%, rgba(16, 185, 129, 0.12) 0px, transparent 50%),
+      radial-gradient(at 50% 80%, rgba(20, 184, 166, 0.1) 0px, transparent 50%);
+  }
+}
+
+.queue-row {
+  animation: medique-fade-in 0.4s ease forwards;
+}
+
+@keyframes medique-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pulse-ring {
+  animation: pulse-ring 2s ease-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(20, 184, 166, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(20, 184, 166, 0);
+  }
+}
+
+:focus-visible {
+  outline: 2px solid hsl(var(--brand));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -10,19 +10,28 @@ import {
   RotateCcw,
   Search,
   UserPlus,
+  XCircle,
   Zap
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
 import { DataTable, type ColumnDef } from "@/components/DataTable";
+import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
+import { Input } from "@/components/Input";
+import { Modal } from "@/components/Modal";
 import { PageHeader } from "@/components/PageHeader";
+import { Select } from "@/components/Select";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { WsStatusBanner } from "@/components/WsStatusBanner";
-import { apiClient } from "@/lib/api";
+import { apiClient, extractApiError } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import { useWebSocket } from "@/lib/ws";
 
 type PatientRead = components["schemas"]["PatientRead"];
@@ -34,6 +43,12 @@ type QueueTokenRead = components["schemas"]["QueueTokenRead"];
 type TriageAssessmentRead = components["schemas"]["TriageAssessmentRead"];
 
 type RegistrationStatus = "active" | "expired" | "temporary";
+
+interface CancelTarget {
+  appointmentId: string;
+  visitId: string;
+  visitCode: string;
+}
 
 function isTemporaryPatient(patient: PatientRead): boolean {
   return Boolean(
@@ -131,7 +146,7 @@ const SYMPTOM_KEYS = [
 ] as const;
 
 function statusTone(status: string): StatusTone {
-  if (status === "critical" || status === "emergency_er" || status === "blocked") {
+  if (status === "critical" || status === "emergency_er" || status === "blocked" || status === "cancelled") {
     return "danger";
   }
   if (status === "urgent" || status === "held" || status === "hold") {
@@ -154,7 +169,15 @@ export function ReceptionConsole() {
   const tCommon = useTranslations("common");
   const tStatus = useTranslations("status");
   const tMod = useTranslations("modules.reception");
+  const { hasPermission } = useAuth();
   const { pushToast } = useToast();
+
+  const canWritePatients = hasPermission("patients:write");
+  const canMergePatients = hasPermission("patients:merge");
+  const canWriteAppointments = hasPermission("appointments:write");
+  const canOverrideAi = hasPermission("ai:override");
+  const canWriteBilling = hasPermission("billing:write");
+  const canManageQueue = hasPermission("queue:manage");
 
   // Patient search & registration
   const [searchQuery, setSearchQuery] = useState("");
@@ -218,53 +241,129 @@ export function ReceptionConsole() {
   const [urgency, setUrgency] = useState<"routine" | "urgent" | "critical">("routine");
   const [booking, setBooking] = useState(false);
   const [lastBooking, setLastBooking] = useState<AppointmentBookingResponse | null>(null);
+  const [appointmentIdByVisit, setAppointmentIdByVisit] = useState<Record<string, string>>({});
   const [triage, setTriage] = useState<TriageAssessmentRead | null>(null);
   const [triageReason, setTriageReason] = useState("");
   const [triageBusy, setTriageBusy] = useState(false);
+
+  // Cancel appointment modal state
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+
+  // Per-action busy tracking
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Live queue
   const [queueItems, setQueueItems] = useState<QueueTokenRead[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
 
   const loadDoctors = useCallback(async () => {
-    const { data } = await apiClient.GET("/api/v1/staff", {
-      params: { query: { role: "doctor" } }
-    });
-    if (data && data.length > 0) {
-      setDoctors(data);
-      setSelectedDoctorId((prev) => prev || data[0].id);
+    try {
+      const { data, error } = await apiClient.GET("/api/v1/staff", {
+        params: { query: { role: "doctor" } }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      if (data && data.length > 0) {
+        setDoctors(data);
+        setSelectedDoctorId((prev) => prev || data[0].id);
+      }
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
     }
-  }, []);
+  }, [pushToast, tCommon]);
 
-  const loadSlots = useCallback(async (doctorId: string, dateStr: string) => {
-    if (!doctorId) return;
-    setSlotsLoading(true);
-    const { data } = await apiClient.GET("/api/v1/doctors/{doctor_id}/slots", {
-      params: { path: { doctor_id: doctorId }, query: { date: dateStr } }
-    });
-    setSlots(data ?? []);
-    setSelectedSlotId("");
-    setSlotsLoading(false);
-  }, []);
+  const loadSlots = useCallback(
+    async (doctorId: string, dateStr: string) => {
+      if (!doctorId) return;
+      setSlotsLoading(true);
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/doctors/{doctor_id}/slots", {
+          params: { path: { doctor_id: doctorId }, query: { date: dateStr } }
+        });
+        if (error) {
+          pushToast({
+            title: extractApiError(error, tCommon("errorGeneric")),
+            variant: "error"
+          });
+          return;
+        }
+        setSlots(data ?? []);
+        setSelectedSlotId("");
+      } catch (err) {
+        pushToast({
+          title: extractApiError(err, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      } finally {
+        setSlotsLoading(false);
+      }
+    },
+    [pushToast, tCommon]
+  );
 
-  const loadQueue = useCallback(async (doctorId: string, dateStr: string) => {
-    if (!doctorId) return;
-    setQueueLoading(true);
-    const { data } = await apiClient.GET("/api/v1/queue", {
-      params: { query: { doctor: doctorId, date: dateStr } }
-    });
-    setQueueItems(data?.items ?? []);
-    setQueueLoading(false);
-  }, []);
+  const loadQueue = useCallback(
+    async (doctorId: string, dateStr: string) => {
+      if (!doctorId) return;
+      setQueueLoading(true);
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/queue", {
+          params: { query: { doctor: doctorId, date: dateStr } }
+        });
+        if (error) {
+          pushToast({
+            title: extractApiError(error, tCommon("errorGeneric")),
+            variant: "error"
+          });
+          return;
+        }
+        setQueueItems(data?.items ?? []);
+      } catch (err) {
+        pushToast({
+          title: extractApiError(err, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      } finally {
+        setQueueLoading(false);
+      }
+    },
+    [pushToast, tCommon]
+  );
 
-  const loadHistory = useCallback(async (patientId: string) => {
-    setHistoryLoading(true);
-    const { data } = await apiClient.GET("/api/v1/patients/{patient_id}/history", {
-      params: { path: { patient_id: patientId } }
-    });
-    setHistory(data ?? null);
-    setHistoryLoading(false);
-  }, []);
+  const loadHistory = useCallback(
+    async (patientId: string) => {
+      setHistoryLoading(true);
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/patients/{patient_id}/history", {
+          params: { path: { patient_id: patientId } }
+        });
+        if (error) {
+          pushToast({
+            title: extractApiError(error, tCommon("errorGeneric")),
+            variant: "error"
+          });
+          return;
+        }
+        setHistory(data ?? null);
+      } catch (err) {
+        pushToast({
+          title: extractApiError(err, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [pushToast, tCommon]
+  );
 
   useEffect(() => {
     void loadDoctors();
@@ -283,12 +382,22 @@ export function ReceptionConsole() {
       if (selectedDoctorId) {
         void loadQueue(selectedDoctorId, slotDate);
       }
+    },
+    onReconnect: () => {
+      if (selectedDoctorId) {
+        void loadQueue(selectedDoctorId, slotDate);
+      }
     }
   });
 
   useWebSocket("/ws/slots", {
     enabled: Boolean(selectedDoctorId),
     onMessage: () => {
+      if (selectedDoctorId) {
+        void loadSlots(selectedDoctorId, slotDate);
+      }
+    },
+    onReconnect: () => {
       if (selectedDoctorId) {
         void loadSlots(selectedDoctorId, slotDate);
       }
@@ -325,20 +434,32 @@ export function ReceptionConsole() {
     [t]
   );
 
-  const handleSearch = async (e?: FormEvent) => {
-    e?.preventDefault();
-    setSearching(true);
-    setSearchError(null);
-    const { data, error } = await apiClient.GET("/api/v1/patients", {
-      params: { query: searchQuery.trim() ? { q: searchQuery.trim() } : {} }
-    });
-    if (error) {
-      setSearchError(tCommon("errorGeneric"));
-    } else {
-      setPatients(data ?? []);
-    }
-    setSearching(false);
-  };
+  const handleSearch = useCallback(
+    async (e?: FormEvent) => {
+      e?.preventDefault();
+      setSearching(true);
+      setSearchError(null);
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/patients", {
+          params: { query: searchQuery.trim() ? { q: searchQuery.trim() } : {} }
+        });
+        if (error) {
+          const msg = extractApiError(error, tCommon("errorGeneric"));
+          setSearchError(msg);
+          pushToast({ title: msg, variant: "error" });
+        } else {
+          setPatients(data ?? []);
+        }
+      } catch (err) {
+        const msg = extractApiError(err, tCommon("errorGeneric"));
+        setSearchError(msg);
+        pushToast({ title: msg, variant: "error" });
+      } finally {
+        setSearching(false);
+      }
+    },
+    [pushToast, searchQuery, tCommon]
+  );
 
   useEffect(() => {
     void handleSearch();
@@ -347,82 +468,106 @@ export function ReceptionConsole() {
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
+    if (!canWritePatients) return;
     setRegistering(true);
-    const allergies = parseAllergiesInput(regAllergies);
-    const chronicConditions = regConditions
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const currentMedicines = parseMedicinesInput(regMedicines);
+    try {
+      const allergies = parseAllergiesInput(regAllergies);
+      const chronicConditions = regConditions
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const currentMedicines = parseMedicinesInput(regMedicines);
 
-    const { data, error } = await apiClient.POST("/api/v1/patients", {
-      body: {
-        phone: regPhone.trim(),
-        is_temporary: false,
-        full_name: regName.trim(),
-        age: regAge ? Number(regAge) : null,
-        gender: regGender,
-        address: regAddress.trim() || null,
-        blood_group: regBloodGroup.trim() || null,
-        allergies,
-        chronic_conditions: chronicConditions,
-        current_medicines: currentMedicines
+      const { data, error } = await apiClient.POST("/api/v1/patients", {
+        body: {
+          phone: regPhone.trim(),
+          is_temporary: false,
+          full_name: regName.trim(),
+          age: regAge ? Number(regAge) : null,
+          gender: regGender,
+          address: regAddress.trim() || null,
+          blood_group: regBloodGroup.trim() || null,
+          allergies,
+          chronic_conditions: chronicConditions,
+          current_medicines: currentMedicines
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    setRegistering(false);
-    if (error || !data) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({
+        title: t("patientRegistered"),
+        description: data.registration_number
+          ? `${data.patient_code} · ${data.registration_number}`
+          : data.patient_code,
+        variant: "success"
+      });
+      upsertPatientInList(data);
+      selectPatient(data);
+      setShowRegister(false);
+      setRegPhone("");
+      setRegName("");
+      setRegAge("");
+      setRegAddress("");
+      setRegBloodGroup("");
+      setRegAllergies("");
+      setRegConditions("");
+      setRegMedicines("");
+      void handleSearch();
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setRegistering(false);
     }
-    pushToast({
-      title: t("patientRegistered"),
-      description: data.registration_number
-        ? `${data.patient_code} · ${data.registration_number}`
-        : data.patient_code,
-      variant: "success"
-    });
-    upsertPatientInList(data);
-    selectPatient(data);
-    setShowRegister(false);
-    setRegPhone("");
-    setRegName("");
-    setRegAge("");
-    setRegAddress("");
-    setRegBloodGroup("");
-    setRegAllergies("");
-    setRegConditions("");
-    setRegMedicines("");
-    void handleSearch();
   };
 
   const handleCreateTemporary = async (e: FormEvent) => {
     e.preventDefault();
+    if (!canWritePatients) return;
     setCreatingTemp(true);
-    const notesText = tmpNotes.trim();
-    const { data, error } = await apiClient.POST("/api/v1/patients/temporary", {
-      body: {
-        full_name: "Unknown Emergency Patient",
-        age: tmpAge ? Number(tmpAge) : null,
-        gender: tmpGender || "other",
-        background_notes: notesText || null
+    try {
+      const notesText = tmpNotes.trim();
+      const { data, error } = await apiClient.POST("/api/v1/patients/temporary", {
+        body: {
+          full_name: "Unknown Emergency Patient",
+          age: tmpAge ? Number(tmpAge) : null,
+          gender: tmpGender || "other",
+          background_notes: notesText || null
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    setCreatingTemp(false);
-    if (error || !data) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      pushToast({
+        title: t("tempCreatedToast"),
+        description: data.patient_code,
+        variant: "success"
+      });
+      upsertPatientInList(data);
+      selectPatient(data);
+      setShowTempForm(false);
+      setTmpAge("");
+      setTmpGender("other");
+      setTmpNotes("");
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setCreatingTemp(false);
     }
-    pushToast({
-      title: t("tempCreatedToast"),
-      description: data.patient_code,
-      variant: "success"
-    });
-    upsertPatientInList(data);
-    selectPatient(data);
-    setShowTempForm(false);
-    setTmpAge("");
-    setTmpGender("other");
-    setTmpNotes("");
   };
 
   const openEditPanel = (mode: "renew" | "urgent", pt: PatientRead) => {
@@ -437,82 +582,120 @@ export function ReceptionConsole() {
 
   const handleSavePatientEdit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedPatient || editPanelMode === "none") return;
+    if (!selectedPatient || editPanelMode === "none" || !canWritePatients) return;
     setSavingEdit(true);
+    try {
+      const payload = {
+        phone: editPhone.trim(),
+        address: editAddress.trim() || null,
+        allergies: parseAllergiesInput(editAllergies, selectedPatient.allergies),
+        chronic_conditions: editConditions
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        current_medicines: parseMedicinesInput(
+          editMedicines,
+          selectedPatient.current_medicines
+        )
+      };
 
-    const payload = {
-      phone: editPhone.trim(),
-      address: editAddress.trim() || null,
-      allergies: parseAllergiesInput(editAllergies, selectedPatient.allergies),
-      chronic_conditions: editConditions
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      current_medicines: parseMedicinesInput(
-        editMedicines,
-        selectedPatient.current_medicines
-      )
-    };
-
-    const { data, error } =
-      editPanelMode === "renew"
-        ? await apiClient.POST("/api/v1/patients/{patient_id}/renew", {
-            params: { path: { patient_id: selectedPatient.id } },
-            body: payload
-          })
-        : await apiClient.PATCH("/api/v1/patients/{patient_id}", {
-            params: { path: { patient_id: selectedPatient.id } },
-            body: payload
-          });
-    setSavingEdit(false);
-    if (error || !data) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      const { data, error } =
+        editPanelMode === "renew"
+          ? await apiClient.POST("/api/v1/patients/{patient_id}/renew", {
+              params: { path: { patient_id: selectedPatient.id } },
+              body: payload
+            })
+          : await apiClient.PATCH("/api/v1/patients/{patient_id}", {
+              params: { path: { patient_id: selectedPatient.id } },
+              body: payload
+            });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      upsertPatientInList(data);
+      setEditPanelMode("none");
+      pushToast({
+        title:
+          editPanelMode === "renew" ? t("renewSuccessToast") : t("urgentSuccessToast"),
+        description: data.registration_number ?? data.patient_code,
+        variant: "success"
+      });
+      void loadHistory(data.id);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setSavingEdit(false);
     }
-    upsertPatientInList(data);
-    setEditPanelMode("none");
-    pushToast({
-      title:
-        editPanelMode === "renew" ? t("renewSuccessToast") : t("urgentSuccessToast"),
-      description: data.registration_number ?? data.patient_code,
-      variant: "success"
-    });
-    void loadHistory(data.id);
   };
 
   const handleAddAlias = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedPatient || !aliasInput.trim()) return;
+    if (!selectedPatient || !aliasInput.trim() || !canWritePatients) return;
     setAddingAlias(true);
-    const trimmed = aliasInput.trim();
-    const { data, error } = await apiClient.POST("/api/v1/patients/{patient_id}/aliases", {
-      params: { path: { patient_id: selectedPatient.id } },
-      body: { alias_code: trimmed, alias_type: "legacy_pat" }
-    });
-    setAddingAlias(false);
-    if (error || !data) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    try {
+      const trimmed = aliasInput.trim();
+      const { data, error } = await apiClient.POST("/api/v1/patients/{patient_id}/aliases", {
+        params: { path: { patient_id: selectedPatient.id } },
+        body: { alias_code: trimmed, alias_type: "legacy_pat" }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      upsertPatientInList(data);
+      setAliasInput("");
+      pushToast({ title: t("aliasAddedToast"), description: trimmed, variant: "success" });
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setAddingAlias(false);
     }
-    upsertPatientInList(data);
-    setAliasInput("");
-    pushToast({ title: t("aliasAddedToast"), description: trimmed, variant: "success" });
   };
 
   const loadMergeCandidates = useCallback(
     async (queryText: string) => {
-      const { data } = await apiClient.GET("/api/v1/patients", {
-        params: { query: queryText.trim() ? { q: queryText.trim() } : {} }
-      });
-      const list = (data ?? []).filter(
-        (p) => p.id !== selectedPatient?.id && !isTemporaryPatient(p)
-      );
-      setMergeCandidates(list);
-      setMergeTargetId((prev) =>
-        list.some((item) => item.id === prev) ? prev : (list[0]?.id ?? "")
-      );
+      setBusyKey("merge-search");
+      try {
+        const { data, error } = await apiClient.GET("/api/v1/patients", {
+          params: { query: queryText.trim() ? { q: queryText.trim() } : {} }
+        });
+        if (error) {
+          pushToast({
+            title: extractApiError(error, tCommon("errorGeneric")),
+            variant: "error"
+          });
+          return;
+        }
+        const list = (data ?? []).filter(
+          (p) => p.id !== selectedPatient?.id && !isTemporaryPatient(p)
+        );
+        setMergeCandidates(list);
+        setMergeTargetId((prev) =>
+          list.some((item) => item.id === prev) ? prev : (list[0]?.id ?? "")
+        );
+      } catch (err) {
+        pushToast({
+          title: extractApiError(err, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      } finally {
+        setBusyKey(null);
+      }
     },
-    [selectedPatient?.id]
+    [pushToast, selectedPatient?.id, tCommon]
   );
 
   const handleOpenMerge = () => {
@@ -528,105 +711,381 @@ export function ReceptionConsole() {
 
   const handleMergeSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedPatient || !mergeTargetId || !mergeReason.trim()) return;
+    if (!selectedPatient || !mergeTargetId || !mergeReason.trim() || !canMergePatients) return;
     setMerging(true);
-    const { data, error } = await apiClient.POST("/api/v1/patients/merge", {
-      body: {
-        source_patient_id: selectedPatient.id,
-        target_patient_id: mergeTargetId,
-        reason: mergeReason.trim()
+    try {
+      const { data, error } = await apiClient.POST("/api/v1/patients/merge", {
+        body: {
+          source_patient_id: selectedPatient.id,
+          target_patient_id: mergeTargetId,
+          reason: mergeReason.trim()
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    if (error || !data) {
+
+      let targetPatient: PatientRead | null = null;
+      const fetched = await apiClient.GET("/api/v1/patients/{patient_id}", {
+        params: { path: { patient_id: data.target_patient_id || mergeTargetId } }
+      });
+      if (fetched.error) {
+        pushToast({
+          title: extractApiError(fetched.error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+      } else if (fetched.data) {
+        targetPatient = fetched.data;
+      }
+
+      setShowMergePanel(false);
+      setMergeReason("");
+      pushToast({ title: t("mergeSuccessToast"), variant: "success" });
+      if (targetPatient) {
+        selectPatient(targetPatient);
+      }
+      void handleSearch();
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
       setMerging(false);
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
     }
-
-    let targetPatient: PatientRead | null = null;
-    const fetched = await apiClient.GET("/api/v1/patients/{patient_id}", {
-      params: { path: { patient_id: data.target_patient_id || mergeTargetId } }
-    });
-    if (fetched.data) {
-      targetPatient = fetched.data;
-    }
-
-    setMerging(false);
-    setShowMergePanel(false);
-    setMergeReason("");
-    pushToast({ title: t("mergeSuccessToast"), variant: "success" });
-    if (targetPatient) {
-      selectPatient(targetPatient);
-    }
-    void handleSearch();
   };
 
   const handleCheckIn = async (visitId: string) => {
-    const { error } = await apiClient.POST("/api/v1/visits/{visit_id}/check-in", {
-      params: { path: { visit_id: visitId } }
-    });
-    if (error) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+    if (!canWriteAppointments) return;
+    setBusyKey(`checkin-${visitId}`);
+    try {
+      const { error } = await apiClient.POST("/api/v1/visits/{visit_id}/check-in", {
+        params: { path: { visit_id: visitId } }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("checkedInToast"), variant: "success" });
+      if (selectedPatient) void loadHistory(selectedPatient.id);
+      if (selectedDoctorId) void loadQueue(selectedDoctorId, slotDate);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
     }
-    pushToast({ title: t("checkedInToast"), variant: "success" });
-    if (selectedPatient) void loadHistory(selectedPatient.id);
-    if (selectedDoctorId) void loadQueue(selectedDoctorId, slotDate);
+  };
+
+  const openCancelModal = (target: CancelTarget) => {
+    setCancelTarget(target);
+    setCancelReason("");
+  };
+
+  const handleConfirmCancelAppointment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget || !canWriteAppointments || cancelReason.trim().length < 2) return;
+    setBusyKey("cancel-appt");
+    try {
+      const { data, error } = await apiClient.POST(
+        "/api/v1/appointments/{appointment_id}/cancel",
+        {
+          params: { path: { appointment_id: cancelTarget.appointmentId } },
+          body: { reason: cancelReason.trim() }
+        }
+      );
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({
+        title: t("apptCancelledToast"),
+        description: cancelTarget.visitCode,
+        variant: "success"
+      });
+      if (lastBooking && lastBooking.appointment.id === data.id) {
+        setLastBooking((prev) =>
+          prev
+            ? {
+                ...prev,
+                appointment: data,
+                visit: { ...prev.visit, status: "cancelled" }
+              }
+            : null
+        );
+      }
+      setCancelTarget(null);
+      setCancelReason("");
+      if (selectedPatient) void loadHistory(selectedPatient.id);
+      if (selectedDoctorId) {
+        void loadSlots(selectedDoctorId, slotDate);
+        void loadQueue(selectedDoctorId, slotDate);
+      }
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const handleBook = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedPatient) return;
+    if (!selectedPatient || !canWriteAppointments) return;
     setBooking(true);
-    const { data, error } = await apiClient.POST("/api/v1/appointments", {
-      body: {
-        patient_id: selectedPatient.id,
-        doctor_id: selectedDoctorId || null,
-        slot_id: bookingMode === "online" && selectedSlotId ? selectedSlotId : null,
-        scheduled_date: slotDate,
-        booking_mode: bookingMode,
-        queue_type: bookingMode === "emergency" ? "emergency" : queueType,
-        urgency: bookingMode === "emergency" ? "critical" : urgency,
-        symptoms: selectedSymptoms,
-        chief_complaint: chiefComplaint.trim() || null
+    try {
+      const { data, error } = await apiClient.POST("/api/v1/appointments", {
+        body: {
+          patient_id: selectedPatient.id,
+          doctor_id: selectedDoctorId || null,
+          slot_id: bookingMode === "online" && selectedSlotId ? selectedSlotId : null,
+          scheduled_date: slotDate,
+          booking_mode: bookingMode,
+          queue_type: bookingMode === "emergency" ? "emergency" : queueType,
+          urgency: bookingMode === "emergency" ? "critical" : urgency,
+          symptoms: selectedSymptoms,
+          chief_complaint: chiefComplaint.trim() || null
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
       }
-    });
-    setBooking(false);
-    if (error || !data) {
-      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-      return;
+      setLastBooking(data);
+      setAppointmentIdByVisit((prev) => ({
+        ...prev,
+        [data.visit.id]: data.appointment.id
+      }));
+      pushToast({
+        title: t("bookingSuccess"),
+        description: data.visit.visit_code,
+        variant: "success"
+      });
+      if (selectedDoctorId) {
+        void loadSlots(selectedDoctorId, slotDate);
+        void loadQueue(selectedDoctorId, slotDate);
+      }
+      void loadHistory(selectedPatient.id);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBooking(false);
     }
-    setLastBooking(data);
-    pushToast({
-      title: t("bookingSuccess"),
-      description: data.visit.visit_code,
-      variant: "success"
-    });
-    if (selectedDoctorId) {
-      void loadSlots(selectedDoctorId, slotDate);
-      void loadQueue(selectedDoctorId, slotDate);
+  };
+
+  const handleRunAiTriage = async () => {
+    if (!selectedPatient) return;
+    setTriageBusy(true);
+    try {
+      const { data, error } = await apiClient.POST("/api/v1/ai/triage", {
+        body: {
+          patient_id: selectedPatient.id,
+          symptoms: selectedSymptoms,
+          free_text: chiefComplaint.trim() || null,
+          age: selectedPatient.age ?? null
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      setTriage(data);
+      setUrgency(data.suggested_urgency as "routine" | "urgent" | "critical");
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setTriageBusy(false);
     }
-    void loadHistory(selectedPatient.id);
+  };
+
+  const handleAiConfirm = async () => {
+    if (!triage || !canOverrideAi) return;
+    setBusyKey("ai-confirm");
+    try {
+      const { data, error } = await apiClient.PATCH("/api/v1/triage/{triage_id}/override", {
+        params: { path: { triage_id: triage.id } },
+        body: {
+          action: "confirm",
+          trigger_emergency: triage.suggested_urgency === "critical",
+          doctor_id: selectedDoctorId || null
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      setTriage(data);
+      if (data.final_urgency === "critical") {
+        setBookingMode("emergency");
+      }
+      pushToast({ title: t("aiConfirmedToast"), variant: "success" });
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAiOverride = async () => {
+    if (!triage || !canOverrideAi) return;
+    setBusyKey("ai-override");
+    try {
+      const { data, error } = await apiClient.PATCH("/api/v1/triage/{triage_id}/override", {
+        params: { path: { triage_id: triage.id } },
+        body: {
+          action: "override",
+          final_urgency: urgency,
+          reason: triageReason.trim(),
+          trigger_emergency: urgency === "critical",
+          doctor_id: selectedDoctorId || null
+        }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      setTriage(data);
+      pushToast({ title: t("aiOverriddenToast"), variant: "info" });
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleCounterPay = async () => {
+    if (!lastBooking || !canWriteBilling) return;
+    setBusyKey("counter-pay");
+    try {
+      const { error } = await apiClient.POST("/api/v1/payments/cash", {
+        body: {
+          visit_id: lastBooking.visit.id,
+          amount: "500.00",
+          payment_mode: "cash",
+          is_advance: false
+        }
+      });
+      if (error) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({ title: t("paymentCollected"), variant: "success" });
+      if (selectedPatient) void loadHistory(selectedPatient.id);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleCreateOnlineOrder = async () => {
+    if (!lastBooking || !canWriteBilling) return;
+    setBusyKey("online-order");
+    try {
+      const { data, error } = await apiClient.POST("/api/v1/payments/create-order", {
+        body: { visit_id: lastBooking.visit.id, payment_mode: "upi", is_advance: false }
+      });
+      if (error || !data) {
+        pushToast({
+          title: extractApiError(error, tCommon("errorGeneric")),
+          variant: "error"
+        });
+        return;
+      }
+      pushToast({
+        title: t("orderCreated"),
+        description: data.gateway_order_id,
+        variant: "info"
+      });
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const handleCallNext = async () => {
-    if (!selectedDoctorId) return;
-    const { data, error } = await apiClient.POST(
-      "/api/v1/doctors/{doctor_id}/next-patient",
-      {
-        params: { path: { doctor_id: selectedDoctorId }, query: { date: slotDate } }
+    if (!selectedDoctorId || !canManageQueue) return;
+    setBusyKey("call-next");
+    try {
+      const { data, error, response } = await apiClient.POST(
+        "/api/v1/doctors/{doctor_id}/next-patient",
+        {
+          params: { path: { doctor_id: selectedDoctorId }, query: { date: slotDate } }
+        }
+      );
+      if (error || !data) {
+        if (response.status === 404) {
+          pushToast({ title: t("noQueue"), variant: "info" });
+        } else {
+          pushToast({
+            title: extractApiError(error, t("noQueue")),
+            variant: "error"
+          });
+        }
+        return;
       }
-    );
-    if (error || !data) {
-      pushToast({ title: t("noQueue"), variant: "info" });
-      return;
+      pushToast({
+        title: t("calledNextToast"),
+        description: data.token_display,
+        variant: "success"
+      });
+      void loadQueue(selectedDoctorId, slotDate);
+    } catch (err) {
+      pushToast({
+        title: extractApiError(err, tCommon("errorGeneric")),
+        variant: "error"
+      });
+    } finally {
+      setBusyKey(null);
     }
-    pushToast({
-      title: t("calledNextToast"),
-      description: data.token_display,
-      variant: "success"
-    });
-    void loadQueue(selectedDoctorId, slotDate);
   };
 
   const queueCols: ColumnDef<QueueTokenRead>[] = [
@@ -666,7 +1125,7 @@ export function ReceptionConsole() {
         <div className="space-y-1">
           <StatusBadge label={tStatus(r.status)} tone={statusTone(r.status)} />
           {r.returned_reason && (
-            <p className="text-[11px] font-medium text-amber-800">
+            <p className="text-[11px] font-medium text-status-warning-fg">
               {t("returnedNotice")}: {r.returned_reason}
             </p>
           )}
@@ -705,114 +1164,108 @@ export function ReceptionConsole() {
       <WsStatusBanner status={wsStatus} />
 
       {/* 1. Patient Lookup & Registration */}
-      <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4 shadow-subtle sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{t("searchTitle")}</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setShowTempForm((v) => !v);
-                setShowRegister(false);
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100"
-            >
-              <Zap className="h-4 w-4" />
-              <span>{t("quickTempBtn")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowRegister((v) => !v);
-                setShowTempForm(false);
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>{t("newPatientBtn")}</span>
-            </button>
-          </div>
+          <h2 className="text-base font-semibold text-foreground">{t("searchTitle")}</h2>
+          {canWritePatients && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="warning"
+                leftIcon={<Zap className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => {
+                  setShowTempForm((v) => !v);
+                  setShowRegister(false);
+                }}
+              >
+                {t("quickTempBtn")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => {
+                  setShowRegister((v) => !v);
+                  setShowTempForm(false);
+                }}
+              >
+                {t("newPatientBtn")}
+              </Button>
+            </div>
+          )}
         </div>
 
-        {showTempForm && (
+        {canWritePatients && showTempForm && (
           <form
             onSubmit={handleCreateTemporary}
-            className="mt-4 grid gap-3 rounded-xl border border-amber-300 bg-amber-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-status-warning-border bg-status-warning-bg/50 p-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <h3 className="sm:col-span-2 lg:col-span-4 text-sm font-semibold text-amber-950">
+            <h3 className="text-sm font-semibold text-status-warning-fg sm:col-span-2 lg:col-span-4">
               {t("tempPanelTitle")}
             </h3>
-            <FormField id="tmpAge" label={t("ageLabel")}>
-              <input
+            <FormField id="tmpAge" label={t("ageLabel")} className="min-w-0">
+              <Input
                 id="tmpAge"
                 type="number"
                 min={0}
                 max={130}
                 value={tmpAge}
                 onChange={(e) => setTmpAge(e.target.value)}
-                className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="tmpGender" label={t("genderLabel")}>
-              <select
+            <FormField id="tmpGender" label={t("genderLabel")} className="min-w-0">
+              <Select
                 id="tmpGender"
                 value={tmpGender}
                 onChange={(e) => setTmpGender(e.target.value)}
-                className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               >
                 <option value="other">{t("genderOther")}</option>
                 <option value="male">{t("genderMale")}</option>
                 <option value="female">{t("genderFemale")}</option>
-              </select>
+              </Select>
             </FormField>
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <FormField id="tmpNotes" label={t("tempNotesLabel")}>
-                <input
+                <Input
                   id="tmpNotes"
                   value={tmpNotes}
                   onChange={(e) => setTmpNotes(e.target.value)}
                   placeholder={t("tempNotesPlaceholder")}
-                  className="min-h-[42px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                 />
               </FormField>
             </div>
-            <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
-              <button
-                type="submit"
-                disabled={creatingTemp}
-                className="min-h-[42px] rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-              >
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
+              <Button type="submit" variant="warning" loading={creatingTemp}>
                 {t("tempSubmitBtn")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setShowTempForm(false)}
-                className="min-h-[42px] rounded-lg border border-border bg-background px-4 text-sm font-medium"
               >
                 {tCommon("cancel")}
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
         <form onSubmit={handleSearch} className="mt-4 flex flex-wrap gap-2">
-          <div className="relative min-w-[240px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="min-h-[44px] w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm"
+              className="pl-9"
             />
           </div>
-          <button
-            type="submit"
-            disabled={searching}
-            className="min-h-[44px] rounded-lg border border-border bg-secondary px-4 text-sm font-medium hover:bg-secondary/80"
-          >
+          <Button type="submit" variant="secondary" loading={searching}>
             {t("searchBtn")}
-          </button>
+          </Button>
         </form>
 
         {searchError && (
@@ -822,25 +1275,27 @@ export function ReceptionConsole() {
         {searching ? (
           <p className="mt-4 text-sm text-muted-foreground">{tCommon("loading")}</p>
         ) : patients.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">{tCommon("noData")}</p>
+          <EmptyState title={tCommon("noData")} className="mt-4" />
         ) : (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {patients.map((pt) => {
               const selected = selectedPatient?.id === pt.id;
               const regStatus = getRegistrationStatus(pt);
               const aliases = extractAliasStrings(pt.aliases);
               return (
-                <button
+                <Button
                   key={pt.id}
                   type="button"
+                  variant="outline"
                   onClick={() => selectPatient(pt)}
-                  className={`rounded-xl border p-3 text-left transition ${
+                  className={cn(
+                    "h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 p-3 text-left font-normal",
                     selected
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-                      : "border-border hover:bg-muted/40"
-                  }`}
+                      : "border-border hover:bg-surface-subtle"
+                  )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-primary">
                       {pt.patient_code}
                     </span>
@@ -849,42 +1304,39 @@ export function ReceptionConsole() {
                       tone={registrationStatusTone(regStatus)}
                     />
                   </div>
-                  <p className="mt-1 font-semibold text-foreground">{pt.full_name}</p>
-                  <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                  <p className="truncate font-semibold text-foreground">{pt.full_name}</p>
+                  <div className="flex w-full flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
                     <span>{pt.phone}</span>
                     <span>
                       {pt.age ?? "-"} / {genderLabel(pt.gender)}
                     </span>
                   </div>
                   {pt.registration_number && (
-                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                    <p className="truncate font-mono text-[11px] text-muted-foreground">
                       {t("registrationNumber")}: {pt.registration_number}
                     </p>
                   )}
                   {aliases.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1 pt-0.5">
                       {aliases.map((alias) => (
-                        <span
-                          key={alias}
-                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                        >
+                        <Badge key={alias} tone="neutral" className="font-mono text-[10px]">
                           {alias}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
                   )}
-                </button>
+                </Button>
               );
             })}
           </div>
         )}
 
-        {showRegister && (
+        {canWritePatients && showRegister && (
           <form
             onSubmit={handleRegister}
-            className="mt-5 grid gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="mt-5 grid grid-cols-1 gap-4 rounded-lg border border-border bg-surface-subtle p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            <h3 className="sm:col-span-2 lg:col-span-3 text-sm font-semibold">
+            <h3 className="text-sm font-semibold text-foreground sm:col-span-2 lg:col-span-3">
               {t("registerTitle")}
             </h3>
             <FormField
@@ -892,102 +1344,90 @@ export function ReceptionConsole() {
               label={t("phoneLabel")}
               hint={t("phoneSharedHint")}
               required
+              className="min-w-0"
             >
-              <input
+              <Input
                 id="regPhone"
                 required
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regName" label={t("fullNameLabel")} required>
-              <input
+            <FormField id="regName" label={t("fullNameLabel")} required className="min-w-0">
+              <Input
                 id="regName"
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regAge" label={t("ageLabel")}>
-              <input
+            <FormField id="regAge" label={t("ageLabel")} className="min-w-0">
+              <Input
                 id="regAge"
                 type="number"
                 min={0}
                 max={130}
                 value={regAge}
                 onChange={(e) => setRegAge(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regGender" label={t("genderLabel")}>
-              <select
+            <FormField id="regGender" label={t("genderLabel")} className="min-w-0">
+              <Select
                 id="regGender"
                 value={regGender}
                 onChange={(e) => setRegGender(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               >
                 <option value="male">{t("genderMale")}</option>
                 <option value="female">{t("genderFemale")}</option>
                 <option value="other">{t("genderOther")}</option>
-              </select>
+              </Select>
             </FormField>
-            <FormField id="regBloodGroup" label={t("bloodGroupLabel")}>
-              <input
+            <FormField id="regBloodGroup" label={t("bloodGroupLabel")} className="min-w-0">
+              <Input
                 id="regBloodGroup"
                 value={regBloodGroup}
                 onChange={(e) => setRegBloodGroup(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regAddress" label={t("addressLabel")}>
-              <input
+            <FormField id="regAddress" label={t("addressLabel")} className="min-w-0">
+              <Input
                 id="regAddress"
                 value={regAddress}
                 onChange={(e) => setRegAddress(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regAllergies" label={t("allergiesLabel")}>
-              <input
+            <FormField id="regAllergies" label={t("allergiesLabel")} className="min-w-0">
+              <Input
                 id="regAllergies"
                 value={regAllergies}
                 onChange={(e) => setRegAllergies(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regConditions" label={t("conditionsLabel")}>
-              <input
+            <FormField id="regConditions" label={t("conditionsLabel")} className="min-w-0">
+              <Input
                 id="regConditions"
                 value={regConditions}
                 onChange={(e) => setRegConditions(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <FormField id="regMedicines" label={t("medicinesLabel")}>
-              <input
+            <FormField id="regMedicines" label={t("medicinesLabel")} className="min-w-0">
+              <Input
                 id="regMedicines"
                 value={regMedicines}
                 onChange={(e) => setRegMedicines(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
               />
             </FormField>
-            <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-              <button
-                type="submit"
-                disabled={registering}
-                className="min-h-[44px] rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
+              <Button type="submit" variant="primary" loading={registering}>
                 {t("registerSubmit")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setShowRegister(false)}
-                className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-medium"
               >
                 {tCommon("cancel")}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -995,9 +1435,9 @@ export function ReceptionConsole() {
 
       {/* Selected Patient History & Check-In + Booking */}
       {selectedPatient && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* History, Identity Actions & Check-In */}
-          <section className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+          <section className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 shadow-subtle sm:p-5">
             {(() => {
               const regStatus = getRegistrationStatus(selectedPatient);
               const aliases = extractAliasStrings(selectedPatient.aliases);
@@ -1007,8 +1447,8 @@ export function ReceptionConsole() {
               return (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-foreground">
                         {t("selectedPatient")}: {selectedPatient.full_name}
                       </h2>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -1039,18 +1479,21 @@ export function ReceptionConsole() {
                   </div>
 
                   {isExpired && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-xs text-status-danger-fg">
                       <span className="inline-flex items-center gap-1.5 font-medium">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {t("registrationExpiredBanner")}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => openEditPanel("renew", selectedPatient)}
-                        className="rounded-md bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
-                      >
-                        {t("renewBtn")}
-                      </button>
+                      {canWritePatients && (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => openEditPanel("renew", selectedPatient)}
+                        >
+                          {t("renewBtn")}
+                        </Button>
+                      )}
                     </div>
                   )}
 
@@ -1068,156 +1511,154 @@ export function ReceptionConsole() {
                   </div>
 
                   {/* Quick Identity & Profile Action Buttons */}
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        editPanelMode === "renew"
-                          ? setEditPanelMode("none")
-                          : openEditPanel("renew", selectedPatient)
-                      }
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
-                        isExpired
-                          ? "bg-amber-600 text-white hover:bg-amber-700"
-                          : "border border-border bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                      }`}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{t("renewBtn")}</span>
-                    </button>
+                  {(canWritePatients || (isTemp && canMergePatients)) && (
+                    <div className="flex flex-wrap gap-2">
+                      {canWritePatients && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={isExpired ? "warning" : "secondary"}
+                            leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                            onClick={() =>
+                              editPanelMode === "renew"
+                                ? setEditPanelMode("none")
+                                : openEditPanel("renew", selectedPatient)
+                            }
+                          >
+                            {t("renewBtn")}
+                          </Button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        editPanelMode === "urgent"
-                          ? setEditPanelMode("none")
-                          : openEditPanel("urgent", selectedPatient)
-                      }
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:bg-muted"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>{t("urgentUpdateBtn")}</span>
-                    </button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                            onClick={() =>
+                              editPanelMode === "urgent"
+                                ? setEditPanelMode("none")
+                                : openEditPanel("urgent", selectedPatient)
+                            }
+                          >
+                            {t("urgentUpdateBtn")}
+                          </Button>
+                        </>
+                      )}
 
-                    {isTemp && (
-                      <button
-                        type="button"
-                        onClick={handleOpenMerge}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-                      >
-                        <GitMerge className="h-3.5 w-3.5" />
-                        <span>{t("mergeBtn")}</span>
-                      </button>
-                    )}
-                  </div>
+                      {isTemp && canMergePatients && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="warning"
+                          leftIcon={<GitMerge className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={handleOpenMerge}
+                        >
+                          {t("mergeBtn")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Inline Renew / Urgent Update Form */}
-                  {editPanelMode !== "none" && (
+                  {canWritePatients && editPanelMode !== "none" && (
                     <form
                       onSubmit={handleSavePatientEdit}
-                      className="grid gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-2"
+                      className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-2"
                     >
-                      <h3 className="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:col-span-2">
                         {editPanelMode === "renew"
                           ? t("renewPanelTitle")
                           : t("urgentPanelTitle")}
                       </h3>
-                      <FormField id="editPhone" label={t("phoneLabel")} required>
-                        <input
+                      <FormField id="editPhone" label={t("phoneLabel")} required className="min-w-0">
+                        <Input
                           id="editPhone"
                           required
                           value={editPhone}
                           onChange={(e) => setEditPhone(e.target.value)}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         />
                       </FormField>
-                      <FormField id="editAddress" label={t("addressLabel")}>
-                        <input
+                      <FormField id="editAddress" label={t("addressLabel")} className="min-w-0">
+                        <Input
                           id="editAddress"
                           value={editAddress}
                           onChange={(e) => setEditAddress(e.target.value)}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         />
                       </FormField>
-                      <FormField id="editAllergies" label={t("allergiesLabel")}>
-                        <input
+                      <FormField id="editAllergies" label={t("allergiesLabel")} className="min-w-0">
+                        <Input
                           id="editAllergies"
                           value={editAllergies}
                           onChange={(e) => setEditAllergies(e.target.value)}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         />
                       </FormField>
-                      <FormField id="editConditions" label={t("conditionsLabel")}>
-                        <input
+                      <FormField id="editConditions" label={t("conditionsLabel")} className="min-w-0">
+                        <Input
                           id="editConditions"
                           value={editConditions}
                           onChange={(e) => setEditConditions(e.target.value)}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         />
                       </FormField>
-                      <div className="sm:col-span-2">
+                      <div className="min-w-0 sm:col-span-2">
                         <FormField id="editMedicines" label={t("medicinesLabel")}>
-                          <input
+                          <Input
                             id="editMedicines"
                             value={editMedicines}
                             onChange={(e) => setEditMedicines(e.target.value)}
-                            className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                           />
                         </FormField>
                       </div>
-                      <div className="flex items-center gap-2 sm:col-span-2">
-                        <button
-                          type="submit"
-                          disabled={savingEdit}
-                          className="min-h-[38px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                        >
+                      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                        <Button type="submit" size="sm" variant="primary" loading={savingEdit}>
                           {editPanelMode === "renew"
                             ? t("renewSubmitBtn")
                             : t("urgentSubmitBtn")}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="outline"
                           onClick={() => setEditPanelMode("none")}
-                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
                         >
                           {tCommon("cancel")}
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}
 
                   {/* Inline Merge Temporary Patient Panel */}
-                  {isTemp && showMergePanel && (
+                  {isTemp && canMergePatients && showMergePanel && (
                     <form
                       onSubmit={handleMergeSubmit}
-                      className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/50 p-3"
+                      className="space-y-3 rounded-lg border border-status-warning-border bg-status-warning-bg/50 p-3"
                     >
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-950">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-status-warning-fg">
                         {t("mergePanelTitle")}
                       </h3>
-                      <div className="flex gap-2">
-                        <input
+                      <div className="flex flex-wrap gap-2">
+                        <Input
                           type="search"
                           value={mergeSearch}
                           onChange={(e) => setMergeSearch(e.target.value)}
                           placeholder={t("mergeSearchPlaceholder")}
-                          className="min-h-[38px] flex-1 rounded-lg border border-input bg-background px-3 text-xs"
+                          className="min-w-[160px] flex-1"
                         />
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="outline"
+                          loading={busyKey === "merge-search"}
                           onClick={() => void loadMergeCandidates(mergeSearch)}
-                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
                         >
                           {t("searchBtn")}
-                        </button>
+                        </Button>
                       </div>
                       <FormField id="mergeTarget" label={t("mergeTargetLabel")} required>
-                        <select
+                        <Select
                           id="mergeTarget"
                           required
                           value={mergeTargetId}
                           onChange={(e) => setMergeTargetId(e.target.value)}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         >
                           {mergeCandidates.length === 0 ? (
                             <option value="">{t("noPermanentPatients")}</option>
@@ -1228,42 +1669,44 @@ export function ReceptionConsole() {
                               </option>
                             ))
                           )}
-                        </select>
+                        </Select>
                       </FormField>
                       <FormField id="mergeReason" label={t("mergeReasonLabel")} required>
-                        <input
+                        <Input
                           id="mergeReason"
                           required
                           value={mergeReason}
                           onChange={(e) => setMergeReason(e.target.value)}
                           placeholder={t("mergeReasonPlaceholder")}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-background px-3 text-xs"
                         />
                       </FormField>
-                      <div className="flex items-center gap-2">
-                        <button
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
                           type="submit"
-                          disabled={merging || !mergeTargetId}
-                          className="min-h-[38px] rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                          size="sm"
+                          variant="warning"
+                          loading={merging}
+                          disabled={!mergeTargetId}
                         >
                           {t("mergeSubmitBtn")}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="outline"
                           onClick={() => setShowMergePanel(false)}
-                          className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
                         >
                           {tCommon("cancel")}
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}
 
                   {/* Old IDs / Aliases */}
-                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                  <div className="rounded-md border border-border bg-surface-subtle p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                        <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Link2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                         {t("aliasesLabel")}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -1273,68 +1716,106 @@ export function ReceptionConsole() {
                           </span>
                         ) : (
                           aliases.map((alias) => (
-                            <span
-                              key={alias}
-                              className="rounded border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
-                            >
+                            <Badge key={alias} tone="neutral" className="font-mono text-[11px]">
                               {alias}
-                            </span>
+                            </Badge>
                           ))
                         )}
                       </div>
                     </div>
-                    <form onSubmit={handleAddAlias} className="mt-2.5 flex gap-2">
-                      <input
-                        value={aliasInput}
-                        onChange={(e) => setAliasInput(e.target.value)}
-                        placeholder={t("addAliasPlaceholder")}
-                        className="min-h-[38px] flex-1 rounded-lg border border-input bg-background px-3 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={addingAlias || !aliasInput.trim()}
-                        className="min-h-[38px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold hover:bg-secondary/80 disabled:opacity-50"
-                      >
-                        {t("addAliasBtn")}
-                      </button>
-                    </form>
+                    {canWritePatients && (
+                      <form onSubmit={handleAddAlias} className="mt-2.5 flex flex-wrap gap-2">
+                        <Input
+                          value={aliasInput}
+                          onChange={(e) => setAliasInput(e.target.value)}
+                          placeholder={t("addAliasPlaceholder")}
+                          className="min-w-[160px] flex-1"
+                        />
+                        <Button
+                          type="submit"
+                          size="sm"
+                          variant="secondary"
+                          loading={addingAlias}
+                          disabled={!aliasInput.trim()}
+                        >
+                          {t("addAliasBtn")}
+                        </Button>
+                      </form>
+                    )}
                   </div>
                 </>
               );
             })()}
 
             <div>
-              <h3 className="text-sm font-semibold">{t("historyTitle")}</h3>
+              <h3 className="text-sm font-semibold text-foreground">{t("historyTitle")}</h3>
               {historyLoading ? (
                 <p className="mt-2 text-xs text-muted-foreground">{tCommon("loading")}</p>
               ) : !history || (history.visits ?? []).length === 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">{t("noVisits")}</p>
+                <EmptyState title={t("noVisits")} className="mt-2" />
               ) : (
                 <div className="mt-2 space-y-2">
                   {(history.visits ?? []).map((v, idx) => {
                     const vid = String(v.id ?? "");
                     const vcode = String(v.visit_code ?? "");
                     const vstatus = String(v.status ?? "");
+                    const apptIdFromVisit =
+                      typeof v.appointment_id === "string" ? v.appointment_id : "";
+                    const resolvedApptId =
+                      apptIdFromVisit || appointmentIdByVisit[vid] || vid;
+                    const canCheckInRow = vstatus === "hold" || vstatus === "confirmed";
+                    const canCancelRow =
+                      vstatus === "hold" ||
+                      vstatus === "confirmed" ||
+                      vstatus === "checked_in";
+
                     return (
                       <div
                         key={vid || idx}
-                        className="flex items-center justify-between rounded-lg border border-border p-3 text-sm"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle p-3 text-sm"
                       >
-                        <div>
-                          <p className="font-mono font-semibold">{vcode}</p>
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-mono font-semibold text-foreground">{vcode}</p>
                           <StatusBadge
                             label={tStatus(vstatus)}
                             tone={statusTone(vstatus)}
                           />
                         </div>
-                        {(vstatus === "hold" || vstatus === "confirmed") && (
-                          <button
-                            type="button"
-                            onClick={() => void handleCheckIn(vid)}
-                            className="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
-                          >
-                            {t("checkInBtn")}
-                          </button>
+                        {canWriteAppointments && (canCheckInRow || canCancelRow) && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canCheckInRow && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                loading={busyKey === `checkin-${vid}`}
+                                onClick={() => void handleCheckIn(vid)}
+                              >
+                                {t("checkInBtn")}
+                              </Button>
+                            )}
+                            {canCancelRow && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="danger"
+                                leftIcon={<XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                                loading={
+                                  busyKey === "cancel-appt" &&
+                                  cancelTarget?.visitId === vid
+                                }
+                                onClick={() =>
+                                  openCancelModal({
+                                    appointmentId: resolvedApptId,
+                                    visitId: vid,
+                                    visitCode: vcode
+                                  })
+                                }
+                              >
+                                {t("cancelApptBtn")}
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     );
@@ -1345,18 +1826,23 @@ export function ReceptionConsole() {
           </section>
 
           {/* Booking Flow */}
-          <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold">{t("bookingTitle")}</h2>
+          <section className="min-w-0 rounded-lg border border-border bg-card p-4 shadow-subtle sm:p-5">
+            <h2 className="text-base font-semibold text-foreground">{t("bookingTitle")}</h2>
             <form onSubmit={handleBook} className="mt-4 space-y-4">
               <div>
-                <p className="mb-2 text-sm font-medium">{t("symptomsChecklist")}</p>
+                <p className="mb-2 text-sm font-medium text-foreground">
+                  {t("symptomsChecklist")}
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {SYMPTOM_KEYS.map((key) => {
                     const active = selectedSymptoms.includes(key);
                     return (
-                      <button
+                      <Button
                         key={key}
                         type="button"
+                        size="sm"
+                        variant={active ? "primary" : "outline"}
+                        className="rounded-full"
                         onClick={() =>
                           setSelectedSymptoms((prev) =>
                             prev.includes(key)
@@ -1364,236 +1850,177 @@ export function ReceptionConsole() {
                               : [...prev, key]
                           )
                         }
-                        className={`min-h-[38px] rounded-full border px-3 text-xs font-medium transition ${
-                          active
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background hover:bg-muted"
-                        }`}
                       >
                         {t(`symptoms.${key}`)}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
               </div>
 
               <FormField id="chiefComplaint" label={t("chiefComplaint")}>
-                <input
+                <Input
                   id="chiefComplaint"
                   value={chiefComplaint}
                   onChange={(e) => setChiefComplaint(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                 />
               </FormField>
 
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
-                <button
+              <div className="space-y-3 rounded-lg border border-border bg-surface-subtle p-3">
+                <Button
                   type="button"
-                  disabled={triageBusy}
-                  onClick={async () => {
-                    setTriageBusy(true);
-                    const { data, error } = await apiClient.POST("/api/v1/ai/triage", {
-                      body: {
-                        patient_id: selectedPatient.id,
-                        symptoms: selectedSymptoms,
-                        free_text: chiefComplaint.trim() || null,
-                        age: selectedPatient.age ?? null
-                      }
-                    });
-                    setTriageBusy(false);
-                    if (error || !data) {
-                      pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-                      return;
-                    }
-                    setTriage(data);
-                    setUrgency(data.suggested_urgency as "routine" | "urgent" | "critical");
-                  }}
-                  className="min-h-[40px] rounded-lg border border-primary/40 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/5"
+                  size="sm"
+                  variant="outline"
+                  loading={triageBusy}
+                  onClick={() => void handleRunAiTriage()}
+                  className="border-primary/40 text-primary hover:bg-primary/5"
                 >
                   {t("runAiTriage")}
-                </button>
+                </Button>
 
                 {triage && (
-                  <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-xs">
+                  <div className="space-y-2 rounded-md border border-border bg-card p-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">{t("aiSuggestionTitle")}</span>
+                      <span className="font-semibold text-foreground">
+                        {t("aiSuggestionTitle")}
+                      </span>
                       <StatusBadge
                         label={tStatus(triage.final_urgency)}
                         tone={statusTone(triage.final_urgency)}
                       />
                     </div>
-                    <p>
-                      {t("aiSpecialty")}: <strong>{triage.final_specialty}</strong> · {t("aiModel")}:{" "}
-                      <code>{triage.model_version}</code>
+                    <p className="text-foreground">
+                      {t("aiSpecialty")}: <strong>{triage.final_specialty}</strong> ·{" "}
+                      {t("aiModel")}: <code>{triage.model_version}</code>
                     </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const { data, error } = await apiClient.PATCH(
-                            "/api/v1/triage/{triage_id}/override",
-                            {
-                              params: { path: { triage_id: triage.id } },
-                              body: {
-                                action: "confirm",
-                                trigger_emergency: triage.suggested_urgency === "critical",
-                                doctor_id: selectedDoctorId || null
-                              }
-                            }
-                          );
-                          if (error || !data) {
-                            pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-                            return;
-                          }
-                          setTriage(data);
-                          if (data.final_urgency === "critical") {
-                            setBookingMode("emergency");
-                          }
-                          pushToast({ title: t("aiConfirmedToast"), variant: "success" });
-                        }}
-                        className="min-h-[36px] rounded-lg bg-primary px-3 font-semibold text-primary-foreground"
-                      >
-                        {t("aiConfirm")}
-                      </button>
-                      <input
-                        value={triageReason}
-                        onChange={(e) => setTriageReason(e.target.value)}
-                        placeholder={t("aiOverrideReason")}
-                        className="min-h-[36px] flex-1 rounded-lg border border-input bg-background px-2"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const { data, error } = await apiClient.PATCH(
-                            "/api/v1/triage/{triage_id}/override",
-                            {
-                              params: { path: { triage_id: triage.id } },
-                              body: {
-                                action: "override",
-                                final_urgency: urgency,
-                                reason: triageReason.trim(),
-                                trigger_emergency: urgency === "critical",
-                                doctor_id: selectedDoctorId || null
-                              }
-                            }
-                          );
-                          if (error || !data) {
-                            pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-                            return;
-                          }
-                          setTriage(data);
-                          pushToast({ title: t("aiOverriddenToast"), variant: "info" });
-                        }}
-                        className="min-h-[36px] rounded-lg border border-border bg-secondary px-3 font-semibold"
-                      >
-                        {t("aiOverride")}
-                      </button>
-                    </div>
+                    {canOverrideAi && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          loading={busyKey === "ai-confirm"}
+                          onClick={() => void handleAiConfirm()}
+                        >
+                          {t("aiConfirm")}
+                        </Button>
+                        <Input
+                          value={triageReason}
+                          onChange={(e) => setTriageReason(e.target.value)}
+                          placeholder={t("aiOverrideReason")}
+                          className="min-w-[160px] flex-1"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          loading={busyKey === "ai-override"}
+                          onClick={() => void handleAiOverride()}
+                        >
+                          {t("aiOverride")}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <FormField id="bookingMode" label={t("bookingMode")}>
-                  <select
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <FormField id="bookingMode" label={t("bookingMode")} className="min-w-0">
+                  <Select
                     id="bookingMode"
                     value={bookingMode}
                     onChange={(e) =>
                       setBookingMode(e.target.value as "online" | "walk_in" | "emergency")
                     }
-                    className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     <option value="online">{t("modeOnline")}</option>
                     <option value="walk_in">{t("modeWalkIn")}</option>
                     <option value="emergency">{t("modeEmergency")}</option>
-                  </select>
+                  </Select>
                 </FormField>
 
-                <FormField id="queueType" label={t("queueType")}>
-                  <select
+                <FormField id="queueType" label={t("queueType")} className="min-w-0">
+                  <Select
                     id="queueType"
                     value={queueType}
                     onChange={(e) =>
                       setQueueType(e.target.value as "fresh" | "report_review")
                     }
-                    className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     <option value="fresh">{t("queueFresh")}</option>
                     <option value="report_review">{t("queueReview")}</option>
-                  </select>
+                  </Select>
                 </FormField>
 
-                <FormField id="urgency" label={t("urgencyLabel")}>
-                  <select
+                <FormField id="urgency" label={t("urgencyLabel")} className="min-w-0">
+                  <Select
                     id="urgency"
                     value={urgency}
                     onChange={(e) =>
                       setUrgency(e.target.value as "routine" | "urgent" | "critical")
                     }
-                    className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     <option value="routine">{tStatus("routine")}</option>
                     <option value="urgent">{tStatus("urgent")}</option>
                     <option value="critical">{tStatus("critical")}</option>
-                  </select>
+                  </Select>
                 </FormField>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField id="doctorSelect" label={t("doctorLabel")}>
-                  <select
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField id="doctorSelect" label={t("doctorLabel")} className="min-w-0">
+                  <Select
                     id="doctorSelect"
                     value={selectedDoctorId}
                     onChange={(e) => setSelectedDoctorId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     {doctors.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.full_name} ({d.specialization ?? d.department})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </FormField>
 
-                <FormField id="slotDate" label={t("dateLabel")}>
-                  <input
+                <FormField id="slotDate" label={t("dateLabel")} className="min-w-0">
+                  <Input
                     id="slotDate"
                     type="date"
                     value={slotDate}
                     onChange={(e) => setSlotDate(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   />
                 </FormField>
               </div>
 
               {bookingMode === "online" && (
                 <div>
-                  <p className="mb-2 text-sm font-medium">{t("slotsTitle")}</p>
+                  <p className="mb-2 text-sm font-medium text-foreground">
+                    {t("slotsTitle")}
+                  </p>
                   {slotsLoading ? (
                     <p className="text-xs text-muted-foreground">{tCommon("loading")}</p>
                   ) : slots.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{t("noSlots")}</p>
+                    <EmptyState title={t("noSlots")} />
                   ) : (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {slots.map((slot) => {
                         const isFree = slot.state === "free";
                         const isPicked = selectedSlotId === slot.id;
                         return (
-                          <button
+                          <Button
                             key={slot.id}
                             type="button"
+                            size="sm"
+                            variant={isPicked ? "primary" : "outline"}
                             disabled={!isFree}
                             onClick={() => setSelectedSlotId(slot.id)}
-                            className={`min-h-[42px] rounded-lg border px-2 text-xs font-medium ${
-                              isPicked
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : isFree
-                                  ? "border-border bg-background hover:bg-muted"
-                                  : "cursor-not-allowed border-border bg-muted/60 text-muted-foreground opacity-60"
-                            }`}
+                            className="min-w-0 px-2 text-xs"
                           >
-                            {slot.start_time.slice(0, 5)} ({tStatus(slot.state)})
-                          </button>
+                            <span className="truncate">
+                              {slot.start_time.slice(0, 5)} ({tStatus(slot.state)})
+                            </span>
+                          </Button>
                         );
                       })}
                     </div>
@@ -1601,18 +2028,21 @@ export function ReceptionConsole() {
                 </div>
               )}
 
-              <div className="rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <div className="rounded-md border border-dashed border-border bg-surface-subtle p-3 text-xs text-muted-foreground">
                 <p className="font-semibold text-foreground">{t("paymentStepTitle")}</p>
                 <p className="mt-1">{t("paymentStepNote")}</p>
               </div>
 
-              <button
-                type="submit"
-                disabled={booking}
-                className="min-h-[44px] w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
-                {t("bookSubmit")}
-              </button>
+              {canWriteAppointments && (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  loading={booking}
+                >
+                  {t("bookSubmit")}
+                </Button>
+              )}
             </form>
           </section>
         </div>
@@ -1620,83 +2050,89 @@ export function ReceptionConsole() {
 
       {/* Token Confirmation & Payment Step */}
       {lastBooking && (
-        <section className="rounded-xl border-2 border-primary/30 bg-card p-5 shadow-sm print:border-black">
+        <section className="rounded-lg border-2 border-primary/30 bg-card p-4 shadow-subtle sm:p-5 print:border-foreground">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-primary">{t("tokenPrintTitle")}</h2>
             <div className="flex flex-wrap gap-2 print:hidden">
-              <button
-                type="button"
-                onClick={async () => {
-                  const { error } = await apiClient.POST("/api/v1/payments/cash", {
-                    body: {
-                      visit_id: lastBooking.visit.id,
-                      amount: "500.00",
-                      payment_mode: "cash",
-                      is_advance: false
+              {canWriteBilling && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    loading={busyKey === "counter-pay"}
+                    onClick={() => void handleCounterPay()}
+                  >
+                    {t("collectCounterPay")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={busyKey === "online-order"}
+                    onClick={() => void handleCreateOnlineOrder()}
+                  >
+                    {t("createOnlineOrder")}
+                  </Button>
+                </>
+              )}
+              {canWriteAppointments &&
+                lastBooking.appointment.status !== "cancelled" &&
+                lastBooking.appointment.status !== "completed" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    leftIcon={<XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                    loading={
+                      busyKey === "cancel-appt" &&
+                      cancelTarget?.appointmentId === lastBooking.appointment.id
                     }
-                  });
-                  if (error) {
-                    pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-                    return;
-                  }
-                  pushToast({ title: t("paymentCollected"), variant: "success" });
-                  if (selectedPatient) void loadHistory(selectedPatient.id);
-                }}
-                className="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
-              >
-                {t("collectCounterPay")}
-              </button>
-              <button
+                    onClick={() =>
+                      openCancelModal({
+                        appointmentId: lastBooking.appointment.id,
+                        visitId: lastBooking.visit.id,
+                        visitCode: lastBooking.visit.visit_code
+                      })
+                    }
+                  >
+                    {t("cancelApptBtn")}
+                  </Button>
+                )}
+              <Button
                 type="button"
-                onClick={async () => {
-                  const { data, error } = await apiClient.POST("/api/v1/payments/create-order", {
-                    body: { visit_id: lastBooking.visit.id, payment_mode: "upi", is_advance: false }
-                  });
-                  if (error || !data) {
-                    pushToast({ title: tCommon("errorGeneric"), variant: "error" });
-                    return;
-                  }
-                  pushToast({
-                    title: t("orderCreated"),
-                    description: data.gateway_order_id,
-                    variant: "info"
-                  });
-                }}
-                className="min-h-[40px] rounded-lg border border-border bg-secondary px-3 text-xs font-semibold"
-              >
-                {t("createOnlineOrder")}
-              </button>
-              <button
-                type="button"
+                size="sm"
+                variant="outline"
+                leftIcon={<Printer className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => window.print()}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold"
               >
-                <Printer className="h-4 w-4" />
-                <span>{t("printToken")}</span>
-              </button>
+                {t("printToken")}
+              </Button>
             </div>
           </div>
-          <div className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
-            <div>
+          <div className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("visitCode")}</p>
-              <p className="font-mono font-bold">{lastBooking.visit.visit_code}</p>
+              <p className="font-mono font-bold text-foreground">
+                {lastBooking.visit.visit_code}
+              </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("tokenNumber")}</p>
-              <p className="font-mono text-lg font-bold">
+              <p className="font-mono text-lg font-bold text-foreground">
                 {lastBooking.token?.token_display ?? "-"}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("urgencyLabel")}</p>
               <StatusBadge
                 label={tStatus(lastBooking.visit.urgency)}
                 tone={statusTone(lastBooking.visit.urgency)}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("holdUntil")}</p>
-              <p className="text-xs">
+              <p className="text-xs text-foreground">
                 {lastBooking.appointment.hold_expires_at
                   ? new Date(lastBooking.appointment.hold_expires_at).toLocaleTimeString()
                   : tStatus(lastBooking.appointment.status)}
@@ -1709,23 +2145,29 @@ export function ReceptionConsole() {
       {/* Live Doctor Queue Board */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t("queueBoardTitle")}</h2>
+          <h2 className="text-base font-semibold text-foreground">{t("queueBoardTitle")}</h2>
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
+              loading={queueLoading}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
               onClick={() => void loadQueue(selectedDoctorId, slotDate)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{tCommon("refresh")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCallNext()}
-              className="min-h-[40px] rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              {t("callNext")}
-            </button>
+              {tCommon("refresh")}
+            </Button>
+            {canManageQueue && (
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                loading={busyKey === "call-next"}
+                onClick={() => void handleCallNext()}
+              >
+                {t("callNext")}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -1739,6 +2181,54 @@ export function ReceptionConsole() {
           />
         )}
       </section>
+
+      {/* Cancel Appointment Modal */}
+      <Modal
+        open={Boolean(cancelTarget)}
+        onClose={() => {
+          if (busyKey !== "cancel-appt") {
+            setCancelTarget(null);
+            setCancelReason("");
+          }
+        }}
+        closeOnBackdrop={busyKey !== "cancel-appt"}
+        title={t("cancelApptBtn")}
+        description={cancelTarget?.visitCode}
+        size="sm"
+      >
+        <form onSubmit={handleConfirmCancelAppointment} className="space-y-4">
+          <FormField id="cancelApptReason" label={t("cancelReasonPrompt")} required>
+            <Input
+              id="cancelApptReason"
+              required
+              minLength={2}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </FormField>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busyKey === "cancel-appt"}
+              onClick={() => {
+                setCancelTarget(null);
+                setCancelReason("");
+              }}
+            >
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              loading={busyKey === "cancel-appt"}
+              disabled={cancelReason.trim().length < 2}
+            >
+              {t("cancelApptBtn")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -14,6 +14,7 @@ from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.modules.admin.models import HospitalSetting, PatientFeedback, ScheduledReport
 from app.modules.admin.schemas import (
+    CancellationPolicyConfig,
     FeedbackCreate,
     FeedbackResolveRequest,
     IcuTimingConfig,
@@ -491,17 +492,62 @@ async def get_icu_timing_config(db: AsyncSession) -> dict[str, int]:
     }
 
 
+async def get_cancellation_policy_config(db: AsyncSession) -> dict[str, int]:
+    """Return configured appointment cancellation policy (REQUIRES HOSPITAL DECISION)."""
+    defaults = {
+        "refund_cutoff_hours": 24,
+        "refund_percent_before_cutoff": 100,
+        "refund_percent_after_cutoff": 50,
+    }
+    val = await get_setting_value(db, "cancellation_policy", defaults)
+    return {
+        "refund_cutoff_hours": max(
+            0,
+            int(
+                val["refund_cutoff_hours"]
+                if val.get("refund_cutoff_hours") is not None
+                else defaults["refund_cutoff_hours"]
+            ),
+        ),
+        "refund_percent_before_cutoff": min(
+            100,
+            max(
+                0,
+                int(
+                    val["refund_percent_before_cutoff"]
+                    if val.get("refund_percent_before_cutoff") is not None
+                    else defaults["refund_percent_before_cutoff"]
+                ),
+            ),
+        ),
+        "refund_percent_after_cutoff": min(
+            100,
+            max(
+                0,
+                int(
+                    val["refund_percent_after_cutoff"]
+                    if val.get("refund_percent_after_cutoff") is not None
+                    else defaults["refund_percent_after_cutoff"]
+                ),
+            ),
+        ),
+    }
+
+
 async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
     """Return consolidated hospital operational and clinical-timing configuration."""
     reg_months = await get_registration_validity_months(db)
     slot_hold = await get_slot_hold_minutes(db)
     queue_aging = await get_queue_aging_config(db)
     icu_timing = await get_icu_timing_config(db)
+    cancel_policy = await get_cancellation_policy_config(db)
 
     clinical_rows = (
         await db.execute(
             select(HospitalSetting).where(
-                HospitalSetting.key.in_(["queue_aging_config", "icu_timing_config"]),
+                HospitalSetting.key.in_(
+                    ["queue_aging_config", "icu_timing_config", "cancellation_policy"]
+                ),
                 HospitalSetting.is_deleted.is_(False),
             )
         )
@@ -513,11 +559,15 @@ async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
         slot_hold_minutes=slot_hold,
         queue_aging_config=QueueAgingConfig(**queue_aging),
         icu_timing_config=IcuTimingConfig(**icu_timing),
+        cancellation_policy=CancellationPolicyConfig(**cancel_policy),
         queue_aging_threshold_status=status_by_key.get(
             "queue_aging_config", "REQUIRES CLINICAL SIGN-OFF"
         ),
         icu_timing_threshold_status=status_by_key.get(
             "icu_timing_config", "REQUIRES CLINICAL SIGN-OFF"
+        ),
+        cancellation_policy_status=status_by_key.get(
+            "cancellation_policy", "REQUIRES HOSPITAL DECISION"
         ),
     )
 
@@ -585,6 +635,24 @@ async def update_operational_limits(
             category="clinical",
             value_json=merged_icu,
             threshold_status=clinical_threshold_status,
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if payload.cancellation_policy is not None:
+        current_policy = await get_cancellation_policy_config(db)
+        merged_policy = current_policy | payload.cancellation_policy.model_dump(exclude_unset=True)
+        await _upsert_setting_row(
+            db,
+            key="cancellation_policy",
+            category="operational",
+            value_json=merged_policy,
+            threshold_status=(
+                payload.threshold_status.strip()
+                if payload.threshold_status and payload.threshold_status.strip()
+                else "REQUIRES HOSPITAL DECISION"
+            ),
             actor=actor,
             ip_address=ip_address,
         )

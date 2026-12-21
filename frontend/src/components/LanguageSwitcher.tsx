@@ -15,8 +15,11 @@ export function LanguageSwitcher() {
   const t = useTranslations("app.languages");
 
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
-      <Languages className="h-4 w-4 text-muted-foreground" />
+    <div className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-white px-2.5 font-sans text-foreground shadow-subtle">
+      <Languages
+        className="h-4 w-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
       <select
         aria-label={t(locale)}
         value={locale}
@@ -24,7 +27,7 @@ export function LanguageSwitcher() {
           const nextLocale = e.target.value as Locale;
           router.replace(pathname, { locale: nextLocale });
         }}
-        className="min-h-[34px] bg-transparent text-xs font-medium text-foreground focus:outline-none"
+        className="min-h-[44px] rounded-md bg-transparent pr-2 font-sans text-xs font-medium text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {LOCALES.map((loc) => (
           <option key={loc} value={loc}>

@@ -703,9 +703,29 @@ export interface paths {
         put?: never;
         /**
          * Cancel Appointment
-         * @description Cancel an appointment, release slot, and flag refund eligibility.
+         * @description Cancel an appointment, soft-delete cancelled records, release slot, and audit.
          */
         post: operations["cancel_appointment_api_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visit_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Visit
+         * @description Cancel a visit's active appointment, soft-delete cancelled records, release slot, and audit.
+         */
+        post: operations["cancel_visit_api_v1_visits__visit_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7225,6 +7245,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Appointment Id */
+            appointment_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Scheduled Time */
+            scheduled_time?: string | null;
+            /** Hold Expires At */
+            hold_expires_at?: string | null;
         };
         /**
          * VisitSummaryResponse
@@ -8828,6 +8856,41 @@ export interface operations {
             header?: never;
             path: {
                 appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_visit_api_v1_visits__visit_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
             };
             cookie?: never;
         };
