@@ -260,8 +260,21 @@ async def test_same_slot_cannot_be_booked_twice_and_db_unique(
     assert r2.status_code == 409
 
     # DB partial unique index guard
+    from app.modules.appointments.models import Visit
+
+    dup_visit = Visit(
+        visit_code=f"VIS-DUP-{uuid.uuid4().hex[:6].upper()}",
+        patient_id=uuid.UUID(p2["id"]),
+        doctor_id=uuid.UUID(doc_id),
+        visit_type="OPD",
+        booking_mode="online",
+        status="hold",
+    )
+    db_session.add(dup_visit)
+    await db_session.flush()
+
     dup_appt = Appointment(
-        visit_id=uuid.uuid4(),
+        visit_id=dup_visit.id,
         patient_id=uuid.UUID(p2["id"]),
         doctor_id=uuid.UUID(doc_id),
         slot_id=uuid.UUID(slot_id),

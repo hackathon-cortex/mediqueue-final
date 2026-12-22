@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Numeric, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Numeric, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -16,7 +16,7 @@ class TariffItem(Base, BaseModelMixin):
 
     __tablename__ = "tariff_items"
 
-    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     item_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -42,10 +42,29 @@ class Bill(Base, BaseModelMixin):
     """Unified hospital bill per visit collecting charges from all modules."""
 
     __tablename__ = "bills"
+    __table_args__ = (
+        Index(
+            "ix_bills_active_patient_status",
+            "patient_id",
+            "status",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+    )
 
-    bill_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), unique=True, nullable=False, index=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    bill_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    visit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_bills_visit_id", ondelete="RESTRICT"),
+        unique=True,
+        nullable=False,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_bills_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="open", index=True)
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     tax_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
@@ -62,9 +81,24 @@ class BillItem(Base, BaseModelMixin):
 
     __tablename__ = "bill_items"
 
-    bill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bills.id", name="fk_bill_items_bill_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_bill_items_visit_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_bill_items_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     source: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     reference_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     description: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -82,9 +116,24 @@ class DiscountRequest(Base, BaseModelMixin):
 
     __tablename__ = "discount_requests"
 
-    bill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bills.id", name="fk_discount_requests_bill_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_discount_requests_visit_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_discount_requests_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     requested_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     requested_role: Mapped[str] = mapped_column(String(64), nullable=False)
     discount_type: Mapped[str] = mapped_column(String(24), nullable=False, default="amount")
@@ -103,12 +152,31 @@ class Invoice(Base, BaseModelMixin):
 
     __tablename__ = "invoices"
 
-    invoice_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
-    bill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bills.id", name="fk_invoices_bill_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_invoices_visit_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_invoices_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     invoice_type: Mapped[str] = mapped_column(String(32), nullable=False, default="OPD")
-    parent_invoice_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    parent_invoice_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("invoices.id", name="fk_invoices_parent_invoice_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     tax_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     discount_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -124,9 +192,24 @@ class PaymentTransaction(Base, BaseModelMixin):
 
     __tablename__ = "payment_transactions"
 
-    bill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bills.id", name="fk_payment_transactions_bill_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_payment_transactions_visit_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_payment_transactions_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     channel: Mapped[str] = mapped_column(String(24), nullable=False, default="counter")
     payment_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="cash")
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -137,7 +220,12 @@ class PaymentTransaction(Base, BaseModelMixin):
     gateway_payment_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     reference_number: Mapped[str | None] = mapped_column(String(128), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
-    shift_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+    shift_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("cashier_shifts.id", name="fk_payment_transactions_shift_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
     collected_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     late_payment_action: Mapped[str | None] = mapped_column(String(32), nullable=True)
     refund_flagged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -148,8 +236,19 @@ class RefundRequest(Base, BaseModelMixin):
 
     __tablename__ = "refund_requests"
 
-    bill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    payment_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bills.id", name="fk_refund_requests_bill_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "payment_transactions.id", name="fk_refund_requests_payment_id", ondelete="RESTRICT"
+        ),
+        nullable=True,
+    )
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="processed")
@@ -163,7 +262,12 @@ class CashierShift(Base, BaseModelMixin):
 
     __tablename__ = "cashier_shifts"
 
-    cashier_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    cashier_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("user_accounts.id", name="fk_cashier_shifts_cashier_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", index=True)

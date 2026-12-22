@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Numeric, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Numeric, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -16,7 +16,7 @@ class LabTestCatalog(Base, BaseModelMixin):
 
     __tablename__ = "lab_test_catalog"
 
-    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     sample_type: Mapped[str] = mapped_column(String(64), nullable=False, default="blood")
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("300.00"))
@@ -34,7 +34,7 @@ class LabOrder(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "lab_orders"
 
-    order_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    order_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     patient_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     priority: Mapped[str] = mapped_column(String(24), nullable=False, default="routine", index=True)
@@ -42,7 +42,7 @@ class LabOrder(Base, BaseModelMixin, ClinicalRecordMixin):
     clinical_notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="ordered", index=True)
-    sample_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True, index=True)
+    sample_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     sample_collected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sample_collected_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
 
@@ -53,7 +53,10 @@ class LabResult(Base, BaseModelMixin, ClinicalRecordMixin):
     __tablename__ = "lab_results"
 
     lab_order_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), unique=True, nullable=False, index=True
+        Uuid(as_uuid=True),
+        ForeignKey("lab_orders.id", name="fk_lab_results_lab_order_id", ondelete="RESTRICT"),
+        unique=True,
+        nullable=False,
     )
 
     raw_values: Mapped[dict[str, float]] = mapped_column(JSON, nullable=False, default=dict)

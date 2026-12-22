@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -15,8 +15,18 @@ class TriageAssessment(Base, BaseModelMixin):
 
     __tablename__ = "triage_assessments"
 
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_triage_assessments_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_triage_assessments_visit_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
 
     inputs_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     model_version: Mapped[str] = mapped_column(String(64), nullable=False)

@@ -5,9 +5,9 @@ from collections.abc import AsyncGenerator
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Boolean, DateTime, Uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Uuid
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
 
 from app.core.config import settings
 
@@ -62,7 +62,7 @@ class TimestampMixin:
 class SoftDeleteMixin:
     """Soft-delete mixin. Hard deletes are prohibited across all domain models."""
 
-    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
 
@@ -74,8 +74,31 @@ class BaseModelMixin(UUIDMixin, TimestampMixin, SoftDeleteMixin):
 class ClinicalRecordMixin:
     """Mixin ensuring every clinical entity carries patient_id and visit_id."""
 
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    @declared_attr
+    def patient_id(cls) -> Mapped[uuid.UUID]:
+        return mapped_column(
+            Uuid(as_uuid=True),
+            ForeignKey(
+                "patients.id",
+                name=f"fk_{cls.__tablename__}_patient_id",
+                ondelete="RESTRICT",
+            ),
+            nullable=False,
+            index=True,
+        )
+
+    @declared_attr
+    def visit_id(cls) -> Mapped[uuid.UUID]:
+        return mapped_column(
+            Uuid(as_uuid=True),
+            ForeignKey(
+                "visits.id",
+                name=f"fk_{cls.__tablename__}_visit_id",
+                ondelete="RESTRICT",
+            ),
+            nullable=False,
+            index=True,
+        )
 
 
 _engine_kwargs: dict[str, object] = {

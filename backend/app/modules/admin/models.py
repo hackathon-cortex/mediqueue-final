@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -15,7 +15,7 @@ class HospitalSetting(Base, BaseModelMixin):
 
     __tablename__ = "hospital_settings"
 
-    key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     category: Mapped[str] = mapped_column(String(48), nullable=False, default="clinical")
     value_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     threshold_status: Mapped[str] = mapped_column(
@@ -44,8 +44,17 @@ class PatientFeedback(Base, BaseModelMixin):
 
     __tablename__ = "patient_feedback"
 
-    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_patient_feedback_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_patient_feedback_visit_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     category: Mapped[str] = mapped_column(String(24), nullable=False, default="feedback")
     rating: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     department: Mapped[str] = mapped_column(String(80), nullable=False, default="General")

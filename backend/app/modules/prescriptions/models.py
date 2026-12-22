@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -15,10 +15,16 @@ class Prescription(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "prescriptions"
 
-    prescription_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    prescription_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     patient_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    parent_prescription_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    parent_prescription_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "prescriptions.id", name="fk_prescriptions_parent_prescription_id", ondelete="RESTRICT"
+        ),
+        nullable=True,
+    )
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending", index=True)
     notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
@@ -35,8 +41,18 @@ class PrescriptionItem(Base, BaseModelMixin):
 
     __tablename__ = "prescription_items"
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    medicine_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("prescriptions.id", name="fk_prescription_items_prescription_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    medicine_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("medicines.id", name="fk_prescription_items_medicine_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
     medicine_name: Mapped[str] = mapped_column(String(200), nullable=False)
     generic_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     dose: Mapped[str] = mapped_column(String(80), nullable=False)

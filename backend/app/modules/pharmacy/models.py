@@ -5,7 +5,18 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, Integer, Numeric, String, Uuid
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -16,7 +27,7 @@ class MedicineMaster(Base, BaseModelMixin):
 
     __tablename__ = "medicines"
 
-    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     generic_name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     category: Mapped[str] = mapped_column(String(32), nullable=False, default="tablet")
@@ -47,7 +58,12 @@ class StockBatch(Base, BaseModelMixin):
         CheckConstraint("quantity_available >= 0", name="ck_stock_batches_non_negative"),
     )
 
-    medicine_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    medicine_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("medicines.id", name="fk_stock_batches_medicine_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     batch_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     expiry_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     quantity_available: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -60,7 +76,7 @@ class PurchaseOrder(Base, BaseModelMixin):
 
     __tablename__ = "purchase_orders"
 
-    po_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    po_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     supplier_name: Mapped[str] = mapped_column(String(160), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="ordered", index=True)
     items_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
@@ -73,14 +89,36 @@ class StockMovement(Base, BaseModelMixin):
 
     __tablename__ = "stock_movements"
 
-    medicine_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    batch_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    medicine_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("medicines.id", name="fk_stock_movements_medicine_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_batches.id", name="fk_stock_movements_batch_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     movement_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     quantity_delta: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    prescription_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
-    visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
-    patient_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    prescription_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("prescriptions.id", name="fk_stock_movements_prescription_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    visit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_stock_movements_visit_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    patient_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_stock_movements_patient_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     performed_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
 
 
@@ -89,8 +127,18 @@ class WardMedicationOrder(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "ward_medication_orders"
 
-    bed_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
-    medicine_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    bed_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("beds.id", name="fk_ward_medication_orders_bed_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    medicine_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("medicines.id", name="fk_ward_medication_orders_medicine_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     medicine_name: Mapped[str] = mapped_column(String(200), nullable=False)
     dose: Mapped[str] = mapped_column(String(80), nullable=False)
     frequency: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -103,8 +151,21 @@ class WardDoseLog(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "ward_dose_logs"
 
-    ward_order_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    medicine_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    ward_order_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "ward_medication_orders.id",
+            name="fk_ward_dose_logs_ward_order_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+        index=True,
+    )
+    medicine_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("medicines.id", name="fk_ward_dose_logs_medicine_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     administered_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     administered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

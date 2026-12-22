@@ -4,7 +4,18 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -30,10 +41,37 @@ class NotificationMessage(Base, BaseModelMixin):
     """Notification delivery record (in-app, email, WhatsApp) with retry & read tracking."""
 
     __tablename__ = "notification_messages"
+    __table_args__ = (
+        Index(
+            "ix_notification_messages_active_user_read",
+            "recipient_user_id",
+            "is_read",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+    )
 
-    recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+    recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "user_accounts.id",
+            name="fk_notification_messages_recipient_user_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+        index=True,
+    )
     recipient_role: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    recipient_patient_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
+    recipient_patient_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "patients.id",
+            name="fk_notification_messages_recipient_patient_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+        index=True,
+    )
     recipient_contact: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     event_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)

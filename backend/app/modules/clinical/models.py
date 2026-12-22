@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -57,7 +57,12 @@ class Consultation(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "consultations"
 
-    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("staff.id", name="fk_consultations_doctor_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     diagnosis: Mapped[str] = mapped_column(String(500), nullable=False)
     clinical_notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     orders_summary: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
@@ -70,15 +75,28 @@ class ReportReview(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "report_reviews"
 
-    report_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), unique=True, nullable=False, index=True)
+    report_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), unique=True, nullable=False)
     report_type: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
     order_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
-    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    original_doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("staff.id", name="fk_report_reviews_doctor_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    original_doctor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("staff.id", name="fk_report_reviews_original_doctor_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     routing_outcome: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
     is_critical: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     critical_flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    follow_up_visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    follow_up_visit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("visits.id", name="fk_report_reviews_follow_up_visit_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     follow_up_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", index=True)
     review_notes: Mapped[str | None] = mapped_column(String(500), nullable=True)

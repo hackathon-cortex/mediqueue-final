@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin, ClinicalRecordMixin
@@ -16,7 +16,7 @@ class RadiologyModality(Base, BaseModelMixin):
 
     __tablename__ = "radiology_modalities"
 
-    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     room_name: Mapped[str] = mapped_column(String(80), nullable=False, default="Imaging Suite 1")
     slot_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
@@ -30,7 +30,7 @@ class RadiologyOrder(Base, BaseModelMixin, ClinicalRecordMixin):
 
     __tablename__ = "radiology_orders"
 
-    order_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    order_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     patient_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     modality_code: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
@@ -41,7 +41,7 @@ class RadiologyOrder(Base, BaseModelMixin, ClinicalRecordMixin):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="ordered", index=True)
     scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     slot_time: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    accession_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True, index=True)
+    accession_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
 
     arrival_checks: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -56,7 +56,14 @@ class RadiologyReport(Base, BaseModelMixin, ClinicalRecordMixin):
     __tablename__ = "radiology_reports"
 
     radiology_order_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), unique=True, nullable=False, index=True
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "radiology_orders.id",
+            name="fk_radiology_reports_radiology_order_id",
+            ondelete="RESTRICT",
+        ),
+        unique=True,
+        nullable=False,
     )
     draft_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     drafted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
