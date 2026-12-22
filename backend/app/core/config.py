@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables."""
 
+import ipaddress
 from functools import lru_cache
 
 from pydantic import model_validator
@@ -46,6 +47,8 @@ class Settings(BaseSettings):
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
 
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    TRUSTED_PROXY_CIDRS: str = "127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    WS_TICKET_TTL_SECONDS: int = 30
 
     STORAGE_BACKEND: str = "local"
     FEATURE_RADIOLOGY_IMAGE_UPLOAD: bool = True
@@ -85,6 +88,18 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def trusted_proxy_networks(
+        self,
+    ) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        """Parse TRUSTED_PROXY_CIDRS into ip_network objects."""
+        nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+        for raw in self.TRUSTED_PROXY_CIDRS.split(","):
+            cidr = raw.strip()
+            if cidr:
+                nets.append(ipaddress.ip_network(cidr, strict=False))
+        return nets
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

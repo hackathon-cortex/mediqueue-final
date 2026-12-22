@@ -191,15 +191,10 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
     icu_nurse = await auth_headers_for("icu_nurse")
     housekeeping = await auth_headers_for("housekeeping")
 
-    hk_token = housekeeping["Authorization"].split()[1]
-    icu_token = icu_nurse["Authorization"].split()[1]
-    fd_token = front_desk["Authorization"].split()[1]
-    doc_token = doctor["Authorization"].split()[1]
-
     # 1. Role rejection (4403): housekeeping cannot connect to /ws/alarms or /ws/admin
     for path in ("/ws/alarms", "/ws/admin"):
         with pytest.raises(WebSocketDisconnect) as denied:
-            async with asgi_ws_connect(app, f"{path}?token={hk_token}"):
+            async with asgi_ws_connect(app, path, headers=housekeeping):
                 pass
         assert denied.value.code == 4403
 
@@ -211,7 +206,7 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
     alarm_id = str(created[0].id)
 
     async def _connect_and_get_snapshot() -> list[str]:
-        async with asgi_ws_connect(app, f"/ws/alarms?token={icu_token}") as ws:
+        async with asgi_ws_connect(app, "/ws/alarms", headers=icu_nurse) as ws:
             snap = await ws.receive_json()
             assert snap["event"] == "icu_alarm_stream"
             await ws.send_text("ping")
@@ -239,7 +234,7 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
         )
     ).json()
 
-    async with asgi_ws_connect(app, f"/ws/slots?token={fd_token}") as ws_slots:
+    async with asgi_ws_connect(app, "/ws/slots", headers=front_desk) as ws_slots:
         await asyncio.sleep(0.05)
         booked = await client.post(
             "/api/v1/appointments",
@@ -289,8 +284,12 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
     ).json()
 
     async with (
-        asgi_ws_connect(app, f"/ws/queue?token={doc_token}") as ws_doc,
-        asgi_ws_connect(app, f"/ws/queue?token={pat_token}") as ws_pat,
+        asgi_ws_connect(app, "/ws/queue", headers=doctor) as ws_doc,
+        asgi_ws_connect(
+            app,
+            "/ws/queue",
+            headers={"Authorization": f"Bearer {pat_token}"},
+        ) as ws_pat,
     ):
         # Broadcast for OTHER doctor: doctor 1 should NOT receive it; patient receives only own item
         await LocalWebSocketHub.broadcast(

@@ -178,8 +178,8 @@ async def test_icu_readings_ews_escalation_timing_nursing_and_rbac(
 @pytest.mark.asyncio
 async def test_ws_alarms_endpoint(client: AsyncClient, auth_headers_for) -> None:
     """Verify /ws/alarms connects with a valid ICU nurse token and receives initial alarm snapshot."""
-    token = (await auth_headers_for("icu_nurse"))["Authorization"].split()[1]
+    headers = await auth_headers_for("icu_nurse")
 
-    async with asgi_ws_connect(app, f"/ws/alarms?token={token}") as ws:
+    async with asgi_ws_connect(app, "/ws/alarms", headers=headers) as ws:
         msg = await ws.receive_json()
         assert msg["event"] == "icu_alarm_stream"

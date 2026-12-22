@@ -199,6 +199,87 @@
         }
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth & RBAC"
+        ],
+        "summary": "Logout",
+        "description": "Revoke refresh token family and clear active WebSocket cache.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ws/ticket": {
+      "post": {
+        "tags": [
+          "Auth & RBAC"
+        ],
+        "summary": "Create Ws Ticket",
+        "description": "Mint a short-lived single-use WebSocket connection ticket.",
+        "operationId": "create_ws_ticket_api_v1_ws_ticket_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WsTicketResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/change-password": {
       "post": {
         "tags": [
@@ -13975,6 +14056,41 @@
         "title": "LoginRequest",
         "description": "Login request supporting password, patient OTP, or biometric token."
       },
+      "LogoutRequest": {
+        "properties": {
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          }
+        },
+        "type": "object",
+        "title": "LogoutRequest",
+        "description": "Logout request revoking the presented refresh token and its token family."
+      },
+      "LogoutResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "logged_out"
+          },
+          "revoked_tokens": {
+            "type": "integer",
+            "title": "Revoked Tokens",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "LogoutResponse",
+        "description": "Logout confirmation response."
+      },
       "MedicineCreate": {
         "properties": {
           "code": {
@@ -20714,6 +20830,25 @@
         ],
         "title": "WhatsAppNotifyRequest",
         "description": "Send a WhatsApp template notification."
+      },
+      "WsTicketResponse": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "title": "Ticket"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_in"
+        ],
+        "title": "WsTicketResponse",
+        "description": "Single-use WebSocket connection ticket."
       }
     },
     "securitySchemes": {

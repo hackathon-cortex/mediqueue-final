@@ -31,10 +31,12 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/audit-logs` | List Audit Logs | Bearer JWT |
 | `POST` | `/api/v1/auth/change-password` | Change Password | Bearer JWT |
 | `POST` | `/api/v1/auth/login` | Login | Public / Signature / Device Key |
+| `POST` | `/api/v1/auth/logout` | Logout & Revoke Token Family | Bearer JWT or Refresh Token |
 | `GET` | `/api/v1/auth/me` | Me | Bearer JWT |
 | `POST` | `/api/v1/auth/otp` | Otp Action | Public / Signature / Device Key |
 | `POST` | `/api/v1/auth/refresh` | Refresh | Public / Signature / Device Key |
 | `POST` | `/api/v1/auth/signup` | Signup Patient | Public / Signature / Device Key |
+| `POST` | `/api/v1/ws/ticket` | Create Single-Use WS Ticket | Bearer JWT |
 | `GET` | `/api/v1/beds` | List Beds | Bearer JWT |
 | `POST` | `/api/v1/beds` | Create Bed | Bearer JWT |
 | `GET` | `/api/v1/beds/metrics` | Get Metrics | Bearer JWT |

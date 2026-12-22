@@ -233,16 +233,16 @@ async def test_beds_admission_transfer_cleaning_discharge_and_rbac(
 @pytest.mark.asyncio
 async def test_ws_beds_endpoint(client: AsyncClient, auth_headers_for) -> None:
     """Verify /ws/beds connects with a valid token and refuses unauthorized/unauthenticated clients."""
-    token = (await auth_headers_for("bed_manager"))["Authorization"].split()[1]
-    patient_token = (await auth_headers_for("patient"))["Authorization"].split()[1]
+    bed_mgr_headers = await auth_headers_for("bed_manager")
+    patient_headers = await auth_headers_for("patient")
 
-    async with asgi_ws_connect(app, f"/ws/beds?token={token}") as ws:
+    async with asgi_ws_connect(app, "/ws/beds", headers=bed_mgr_headers) as ws:
         await ws.send_text("ping")
         pong = await ws.receive_json()
         assert pong == {"event": "heartbeat", "type": "pong"}
 
     with pytest.raises(WebSocketDisconnect) as denied_exc:
-        async with asgi_ws_connect(app, f"/ws/beds?token={patient_token}"):
+        async with asgi_ws_connect(app, "/ws/beds", headers=patient_headers):
             pass
     assert denied_exc.value.code == 4403
 

@@ -1,9 +1,7 @@
 """Auth and RBAC business logic."""
 
 import logging
-import time
 import uuid
-from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -14,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import write_audit
 from app.core.config import settings
 from app.core.deps import CurrentUser
+from app.core.ratelimit import enforce_rate_limit, invalidate_ws_user_cache
 from app.core.security import (
     create_access_token,
     create_phone_verification_token,
@@ -43,21 +42,6 @@ from app.modules.auth.schemas import (
 )
 
 logger = logging.getLogger("hms.auth")
-_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
-
-
-def _enforce_rate_limit(bucket_key: str, *, max_hits: int, window_seconds: int) -> None:
-    now_ts = time.monotonic()
-    q = _RATE_BUCKETS[bucket_key]
-    cutoff = now_ts - window_seconds
-    while q and q[0] < cutoff:
-        q.popleft()
-    if len(q) >= max_hits:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Rate limit exceeded; please retry later",
-        )
-    q.append(now_ts)
 
 
 def _ensure_aware_utc(dt: datetime | None) -> datetime | None:
@@ -307,6 +291,7 @@ async def _issue_tokens(
     user: UserAccount,
     role_name: str,
     permissions: list[str],
+    family_id: uuid.UUID | None = None,
 ) -> TokenResponse:
     access_token = create_access_token(
         user_id=user.id,
@@ -314,7 +299,14 @@ async def _issue_tokens(
         admin_level=user.admin_level,
     )
     refresh_token, jti, expires_at = create_refresh_token(user_id=user.id)
-    db.add(RefreshToken(user_id=user.id, token_jti=jti, expires_at=expires_at))
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            family_id=family_id or uuid.uuid4(),
+            token_jti=jti,
+            expires_at=expires_at,
+        )
+    )
     user.last_login_at = datetime.now(timezone.utc)
     user.failed_login_attempts = 0
     user.locked_until = None
@@ -402,6 +394,7 @@ async def change_password(
         user_agent=user_agent,
     )
     await db.commit()
+    await invalidate_ws_user_cache(user.id)
     return tokens
 
 
@@ -413,10 +406,11 @@ async def send_otp(
 ) -> OtpResponse:
     """Generate and persist a short-lived OTP challenge with sliding-window rate limiting."""
     norm_phone = _normalize_auth_phone(phone)
-    _enforce_rate_limit(
+    await enforce_rate_limit(
         f"otp:{norm_phone}",
         max_hits=settings.OTP_RATE_LIMIT_MAX,
         window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
+        fail_closed=True,
     )
     otp = generate_otp(6)
     challenge = OtpChallenge(
@@ -539,10 +533,11 @@ async def signup_patient(
     """Register a new patient user account after verifying phone OTP, then issue JWT tokens."""
     from app.modules.patients.service import register_patient_for_signup
 
-    _enforce_rate_limit(
+    await enforce_rate_limit(
         f"signup:{ip_address}",
         max_hits=settings.OTP_RATE_LIMIT_MAX,
         window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
+        fail_closed=True,
     )
     email_norm = payload.email.strip().lower()
     norm_phone = await verify_phone_token(
@@ -619,10 +614,11 @@ async def authenticate_user(
 ) -> TokenResponse:
     """Authenticate via password, OTP, or biometric token with rate limiting and failed-attempt lockout."""
     rate_subject = payload.phone or payload.username or "anon"
-    _enforce_rate_limit(
+    await enforce_rate_limit(
         f"login:{ip_address}:{rate_subject}",
         max_hits=settings.LOGIN_RATE_LIMIT_MAX,
         window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+        fail_closed=True,
     )
     now = datetime.now(timezone.utc)
 
@@ -749,7 +745,7 @@ async def refresh_access_token(
     refresh_token_str: str,
     ip_address: str,
 ) -> TokenResponse:
-    """Validate and rotate a refresh token."""
+    """Validate and rotate a refresh token with token-family reuse detection."""
     try:
         payload = decode_token(refresh_token_str)
     except jwt.PyJWTError as exc:
@@ -771,8 +767,38 @@ async def refresh_access_token(
         )
     ).scalar_one_or_none()
     now = datetime.now(timezone.utc)
-    if stored is None or stored.revoked_at is not None:
+    if stored is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token revoked")
+
+    if stored.revoked_at is not None:
+        # Refresh token reuse detected -> revoke entire token family immediately!
+        family_tokens = (
+            await db.execute(
+                select(RefreshToken).where(
+                    RefreshToken.family_id == stored.family_id,
+                    RefreshToken.revoked_at.is_(None),
+                    RefreshToken.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        for ft in family_tokens:
+            ft.revoked_at = now
+        await write_audit(
+            db,
+            user_id=stored.user_id,
+            user_role=None,
+            action="refresh_token_reuse_detected",
+            entity_type="user_account",
+            entity_id=stored.user_id,
+            after={"family_id": str(stored.family_id), "revoked_count": len(family_tokens)},
+            ip_address=ip_address,
+        )
+        await db.commit()
+        await invalidate_ws_user_cache(stored.user_id)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected; session revoked",
+        )
 
     expires_at = _ensure_aware_utc(stored.expires_at)
     if expires_at is not None and expires_at < now:
@@ -793,9 +819,17 @@ async def refresh_access_token(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive")
 
     user, role_name = user_row
-    stored.revoked_at = now
     perms = await get_role_permissions_map(db, user.role_id)
-    tokens = await _issue_tokens(db, user=user, role_name=role_name, permissions=perms)
+    tokens = await _issue_tokens(
+        db,
+        user=user,
+        role_name=role_name,
+        permissions=perms,
+        family_id=stored.family_id,
+    )
+    new_payload = decode_token(tokens.refresh_token)
+    stored.revoked_at = now
+    stored.replaced_by_jti = str(new_payload.get("jti") or "")
     await write_audit(
         db,
         user_id=user.id,
@@ -807,6 +841,93 @@ async def refresh_access_token(
     )
     await db.commit()
     return tokens
+
+
+async def logout_user(
+    db: AsyncSession,
+    *,
+    refresh_token_str: str | None,
+    actor: CurrentUser | None,
+    ip_address: str,
+) -> int:
+    """Revoke refresh token family (or all active tokens for actor) and invalidate WS cache."""
+    now = datetime.now(timezone.utc)
+    revoked_count = 0
+    audit_user_id: uuid.UUID | None = actor.id if actor else None
+    audit_role: str | None = actor.role if actor else None
+
+    if refresh_token_str:
+        try:
+            payload = decode_token(refresh_token_str)
+        except jwt.PyJWTError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid refresh token",
+            ) from exc
+        if payload.get("type") != "refresh" or not payload.get("jti"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid refresh token",
+            )
+        stored = (
+            await db.execute(
+                select(RefreshToken).where(
+                    RefreshToken.token_jti == payload["jti"],
+                    RefreshToken.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if stored is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh token not found",
+            )
+        audit_user_id = stored.user_id
+        family_tokens = (
+            await db.execute(
+                select(RefreshToken).where(
+                    RefreshToken.family_id == stored.family_id,
+                    RefreshToken.revoked_at.is_(None),
+                    RefreshToken.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        for ft in family_tokens:
+            ft.revoked_at = now
+            revoked_count += 1
+    elif actor is not None:
+        user_tokens = (
+            await db.execute(
+                select(RefreshToken).where(
+                    RefreshToken.user_id == actor.id,
+                    RefreshToken.revoked_at.is_(None),
+                    RefreshToken.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        for ut in user_tokens:
+            ut.revoked_at = now
+            revoked_count += 1
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication or refresh_token required",
+        )
+
+    if audit_user_id is not None:
+        await write_audit(
+            db,
+            user_id=audit_user_id,
+            user_role=audit_role,
+            action="logout",
+            entity_type="user_account",
+            entity_id=audit_user_id,
+            after={"revoked_tokens": revoked_count},
+            ip_address=ip_address,
+        )
+        await invalidate_ws_user_cache(audit_user_id)
+    await db.commit()
+    return revoked_count
 
 
 async def list_roles_with_permissions(db: AsyncSession) -> list[RoleRead]:

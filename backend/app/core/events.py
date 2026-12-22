@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
@@ -203,9 +204,20 @@ async def stream_channel_to_websocket(
                 await client.aclose()
 
     async def _heartbeat_loop() -> None:
+        from app.core.deps import is_ws_user_still_valid
+
         interval = max(1, int(settings.WS_HEARTBEAT_SECONDS))
         while True:
             await asyncio.sleep(interval)
+            if user is not None:
+                if user.ws_token_exp is not None and int(time.time()) >= user.ws_token_exp:
+                    with suppress(Exception):
+                        await websocket.close(code=4401)
+                    break
+                if not await is_ws_user_still_valid(user.id):
+                    with suppress(Exception):
+                        await websocket.close(code=4401)
+                    break
             await websocket.send_text(
                 json.dumps(
                     {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  apiClient,
   getStoredTokens,
   notifyAuthExpired,
   refreshAccessToken,
@@ -43,12 +44,26 @@ export function useWebSocket<T = unknown>(
     const wsBase =
       process.env.NEXT_PUBLIC_WS_BASE_URL ?? "ws://localhost:8000";
 
-    const buildUrl = () => {
-      const rawUrl = `${wsBase.replace(/\/$/, "")}${channelPath}`;
+    const fetchTicketUrl = async (): Promise<string | null> => {
       const tokens = getStoredTokens();
-      if (!tokens?.accessToken) return rawUrl;
-      const separator = rawUrl.includes("?") ? "&" : "?";
-      return `${rawUrl}${separator}token=${encodeURIComponent(tokens.accessToken)}`;
+      if (!tokens?.accessToken) {
+        return null;
+      }
+      try {
+        const { data, response } = await apiClient.POST("/api/v1/ws/ticket");
+        if (!data || !response.ok) {
+          if (response.status === 401) {
+            setStoredTokens(null);
+            notifyAuthExpired();
+          }
+          return null;
+        }
+        const rawUrl = `${wsBase.replace(/\/$/, "")}${channelPath}`;
+        const separator = rawUrl.includes("?") ? "&" : "?";
+        return `${rawUrl}${separator}ticket=${encodeURIComponent(data.ticket)}`;
+      } catch {
+        return null;
+      }
     };
 
     let socket: WebSocket | null = null;
@@ -77,10 +92,24 @@ export function useWebSocket<T = unknown>(
       }, HEARTBEAT_TIMEOUT_MS);
     };
 
-    const connect = () => {
+    const connect = async () => {
       if (unmounted) return;
       setStatus("connecting");
-      socket = new WebSocket(buildUrl());
+      const targetUrl = await fetchTicketUrl();
+      if (unmounted) return;
+      if (!targetUrl) {
+        setStatus("closed");
+        const tokens = getStoredTokens();
+        if (tokens?.accessToken) {
+          const delayMs = Math.min(1000 * 2 ** attempt, 15000);
+          attempt += 1;
+          reconnectTimer = setTimeout(() => {
+            void connect();
+          }, delayMs);
+        }
+        return;
+      }
+      socket = new WebSocket(targetUrl);
 
       socket.onopen = () => {
         const isReconnect = hadConnectedRef.current || attempt > 0;
@@ -137,7 +166,7 @@ export function useWebSocket<T = unknown>(
             const newToken = await refreshAccessToken();
             if (unmounted) return;
             if (newToken) {
-              connect();
+              void connect();
               return;
             }
           }
@@ -148,7 +177,9 @@ export function useWebSocket<T = unknown>(
 
         const delayMs = Math.min(1000 * 2 ** attempt, 15000);
         attempt += 1;
-        reconnectTimer = setTimeout(connect, delayMs);
+        reconnectTimer = setTimeout(() => {
+          void connect();
+        }, delayMs);
       };
 
       socket.onerror = () => {
@@ -156,7 +187,7 @@ export function useWebSocket<T = unknown>(
       };
     };
 
-    connect();
+    void connect();
 
     return () => {
       unmounted = true;

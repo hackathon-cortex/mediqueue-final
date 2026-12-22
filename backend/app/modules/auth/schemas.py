@@ -61,6 +61,26 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class LogoutRequest(BaseModel):
+    """Logout request revoking the presented refresh token and its token family."""
+
+    refresh_token: str | None = None
+
+
+class LogoutResponse(BaseModel):
+    """Logout confirmation response."""
+
+    status: str = "logged_out"
+    revoked_tokens: int = 0
+
+
+class WsTicketResponse(BaseModel):
+    """Single-use WebSocket connection ticket."""
+
+    ticket: str
+    expires_in: int
+
+
 class OtpRequest(BaseModel):
     """Send or verify patient OTP."""
 

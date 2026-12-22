@@ -144,7 +144,11 @@ class RefreshToken(Base, BaseModelMixin):
         nullable=False,
         index=True,
     )
+    family_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), nullable=False, default=uuid.uuid4, index=True
+    )
     token_jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

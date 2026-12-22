@@ -208,6 +208,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    const tokens = getStoredTokens();
+    if (tokens?.accessToken || tokens?.refreshToken) {
+      void apiClient
+        .POST("/api/v1/auth/logout", {
+          body: { refresh_token: tokens?.refreshToken ?? null }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          setStoredTokens(null);
+          setUser(null);
+        });
+      return;
+    }
     setStoredTokens(null);
     setUser(null);
   }, []);

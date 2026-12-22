@@ -264,9 +264,9 @@ async def test_slot_hold_timeout_expiration_releases_slot(
 @pytest.mark.asyncio
 async def test_ws_queue_receives_broadcast(client: AsyncClient, auth_headers_for) -> None:
     """Verify /ws/queue accepts an authenticated connection and receives queue broadcasts."""
-    token = (await auth_headers_for("doctor"))["Authorization"].split()[1]
+    headers = await auth_headers_for("doctor")
 
-    async with asgi_ws_connect(app, f"/ws/queue?token={token}") as ws:
+    async with asgi_ws_connect(app, "/ws/queue", headers=headers) as ws:
         await LocalWebSocketHub.broadcast(
             "ws:queue",
             {"event": "queue_updated", "data": {"items": []}},

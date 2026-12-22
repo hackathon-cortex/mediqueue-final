@@ -1,16 +1,29 @@
 """Auth and RBAC API endpoints."""
 
+import time
 import uuid
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Body, Depends, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.db import get_db
-from app.core.deps import CurrentUser, get_client_ip, get_current_user, require_permission
+from app.core.deps import (
+    CurrentUser,
+    bearer_scheme,
+    get_client_ip,
+    get_current_user,
+    require_permission,
+)
+from app.core.ratelimit import issue_ws_ticket
+from app.core.security import decode_token
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
+    LogoutResponse,
     OtpRequest,
     OtpResponse,
     PatientSignupRequest,
@@ -19,6 +32,7 @@ from app.modules.auth.schemas import (
     RoleRead,
     TokenResponse,
     UserMeResponse,
+    WsTicketResponse,
 )
 
 router = APIRouter(tags=["Auth & RBAC"])
@@ -83,6 +97,46 @@ async def refresh(
         db,
         refresh_token_str=payload.refresh_token,
         ip_address=get_client_ip(request),
+    )
+
+
+@router.post("/auth/logout", response_model=LogoutResponse)
+async def logout(
+    request: Request,
+    payload: LogoutRequest | None = Body(default=None),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> LogoutResponse:
+    """Revoke refresh token family and clear active WebSocket cache."""
+    actor: CurrentUser | None = None
+    if credentials and credentials.credentials:
+        try:
+            token_payload = decode_token(credentials.credentials)
+            if token_payload.get("type") == "access" and token_payload.get("sub"):
+                actor = await service.get_active_user_context(
+                    db, uuid.UUID(str(token_payload["sub"]))
+                )
+        except Exception:
+            actor = None
+    revoked = await service.logout_user(
+        db,
+        refresh_token_str=payload.refresh_token if payload else None,
+        actor=actor,
+        ip_address=get_client_ip(request),
+    )
+    return LogoutResponse(status="logged_out", revoked_tokens=revoked)
+
+
+@router.post("/ws/ticket", response_model=WsTicketResponse)
+async def create_ws_ticket(
+    current_user: CurrentUser = Depends(get_current_user),
+) -> WsTicketResponse:
+    """Mint a short-lived single-use WebSocket connection ticket."""
+    exp = current_user.ws_token_exp or (int(time.time()) + 1800)
+    ticket = await issue_ws_ticket(user_id=current_user.id, token_exp=exp)
+    return WsTicketResponse(
+        ticket=ticket,
+        expires_in=max(5, int(settings.WS_TICKET_TTL_SECONDS)),
     )
 
 

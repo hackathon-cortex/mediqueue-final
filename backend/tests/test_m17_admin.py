@@ -150,9 +150,9 @@ async def test_admin_overview_dashboards_exports_levels_settings_and_feedback(
 @pytest.mark.asyncio
 async def test_ws_admin_endpoint(client: AsyncClient, auth_headers_for) -> None:
     """Verify /ws/admin live overview connects with an admin token."""
-    token = (await auth_headers_for("admin"))["Authorization"].split()[1]
+    headers = await auth_headers_for("admin")
 
-    async with asgi_ws_connect(app, f"/ws/admin?token={token}") as ws:
+    async with asgi_ws_connect(app, "/ws/admin", headers=headers) as ws:
         await ws.send_text("ping")
         pong = await ws.receive_json()
         assert pong == {"event": "heartbeat", "type": "pong"}
