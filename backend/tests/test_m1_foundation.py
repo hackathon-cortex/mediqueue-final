@@ -269,6 +269,7 @@ async def test_staff_crud_and_soft_delete_with_audit(
 async def test_patient_self_signup_happy_and_security(
     client: AsyncClient,
     auth_headers_for,
+    verify_phone_otp,
 ) -> None:
     """Verify patient self-signup creates a PAT- record, issues patient tokens, and blocks role escalation."""
     escalation = await client.post(
@@ -283,6 +284,7 @@ async def test_patient_self_signup_happy_and_security(
     )
     assert escalation.status_code == 422
 
+    v_meera = await verify_phone_otp("9876500002")
     res = await client.post(
         "/api/v1/auth/signup",
         json={
@@ -290,6 +292,7 @@ async def test_patient_self_signup_happy_and_security(
             "phone": "9876500002",
             "email": "Meera.Patel@example.com",
             "password": "StrongPassword123",
+            "verification_token": v_meera,
             "age": 29,
             "gender": "female",
         },
@@ -328,6 +331,7 @@ async def test_patient_self_signup_happy_and_security(
     assert relogin.status_code == 200
     assert relogin.json()["patient_id"] == tokens["patient_id"]
 
+    v_dup = await verify_phone_otp("9876500003")
     dup = await client.post(
         "/api/v1/auth/signup",
         json={
@@ -335,6 +339,7 @@ async def test_patient_self_signup_happy_and_security(
             "phone": "9876500003",
             "email": "meera.patel@example.com",
             "password": "StrongPassword123",
+            "verification_token": v_dup,
         },
     )
     assert dup.status_code == 409
@@ -348,6 +353,7 @@ async def test_patient_self_signup_happy_and_security(
     assert any(entry["action"] == "signup" for entry in audit_res.json())
 
     for idx in range(settings.OTP_RATE_LIMIT_MAX):
+        v_rate = await verify_phone_otp(f"987650010{idx}")
         r = await client.post(
             "/api/v1/auth/signup",
             json={
@@ -355,12 +361,14 @@ async def test_patient_self_signup_happy_and_security(
                 "phone": f"987650010{idx}",
                 "email": f"rate{idx}@example.com",
                 "password": "StrongPassword123",
+                "verification_token": v_rate,
             },
         )
         if idx < settings.OTP_RATE_LIMIT_MAX - 2:
             assert r.status_code == 201
         else:
             assert r.status_code in (201, 429)
+    v_over = await verify_phone_otp("9876500999")
     over_limit = await client.post(
         "/api/v1/auth/signup",
         json={
@@ -368,6 +376,7 @@ async def test_patient_self_signup_happy_and_security(
             "phone": "9876500999",
             "email": "overlimit@example.com",
             "password": "StrongPassword123",
+            "verification_token": v_over,
         },
     )
     assert over_limit.status_code == 429

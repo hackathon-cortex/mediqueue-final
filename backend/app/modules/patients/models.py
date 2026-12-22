@@ -71,6 +71,7 @@ class Patient(Base, BaseModelMixin):
     address: Mapped[str | None] = mapped_column(String(500), nullable=True)
     blood_group: Mapped[str | None] = mapped_column(String(12), nullable=True)
     emergency_contact: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    preferred_language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
 
     allergies: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     chronic_conditions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
@@ -156,3 +157,31 @@ class PatientMerge(Base, BaseModelMixin):
     merged_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     merged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     relinked_counts: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False, default=dict)
+
+
+class PatientReportedUpdate(Base, BaseModelMixin):
+    """Patient-submitted clinical updates staged until reviewed and accepted by a clinician."""
+
+    __tablename__ = "patient_reported_updates"
+
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", name="fk_patient_reported_updates_patient_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    submitted_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "user_accounts.id",
+            name="fk_patient_reported_updates_submitted_by",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+        index=True,
+    )
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", index=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(String(500), nullable=True)

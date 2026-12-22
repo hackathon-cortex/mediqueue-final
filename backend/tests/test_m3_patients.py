@@ -83,6 +83,7 @@ async def test_patient_registration_family_suffix_and_search(
 async def test_patient_self_only_access_patch_and_history_audit(
     client: AsyncClient,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify patients read only own data, staff can update, and history reads write audit logs."""
     front_desk = await auth_headers_for("front_desk")
@@ -107,6 +108,7 @@ async def test_patient_self_only_access_patch_and_history_audit(
     other_id = other_res.json()["id"]
 
     patient_headers = await auth_headers_for("patient")
+    await claim_patient_for(patient_headers, own_res.json()["patient_code"], "+919800000014")
 
     search_own = await client.get("/api/v1/patients", headers=patient_headers)
     assert search_own.status_code == 200

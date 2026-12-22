@@ -149,3 +149,51 @@ def auth_headers_for(
         return headers
 
     return _get_headers
+
+
+@pytest.fixture
+def verify_phone_otp(
+    client: AsyncClient,
+    caplog: pytest.LogCaptureFixture,
+) -> Callable[[str], Coroutine[Any, Any, str]]:
+    """Helper fixture that completes /auth/otp send+verify and returns a verification_token."""
+    import logging
+    import re
+
+    async def _verify(phone: str) -> str:
+        caplog.clear()
+        caplog.set_level(logging.WARNING, logger="hms.auth")
+        send_res = await client.post("/api/v1/auth/otp", json={"action": "send", "phone": phone})
+        assert send_res.status_code == 200, send_res.text
+        matches = re.findall(r"otp=(\d{6})", caplog.text)
+        assert matches, "Expected [DEV OTP] log output"
+        otp_code = matches[-1]
+        verify_res = await client.post(
+            "/api/v1/auth/otp",
+            json={"action": "verify", "phone": phone, "otp": otp_code},
+        )
+        assert verify_res.status_code == 200, verify_res.text
+        token = verify_res.json().get("verification_token")
+        assert token
+        return token
+
+    return _verify
+
+
+@pytest.fixture
+def claim_patient_for(
+    client: AsyncClient,
+    verify_phone_otp: Callable[[str], Coroutine[Any, Any, str]],
+) -> Callable[[dict[str, str], str, str], Coroutine[Any, Any, None]]:
+    """Helper fixture that claims an existing PAT- record for a patient account via verified OTP."""
+
+    async def _claim(patient_headers: dict[str, str], patient_code: str, phone: str) -> None:
+        v_token = await verify_phone_otp(phone)
+        res = await client.post(
+            "/api/v1/patients/claim",
+            headers=patient_headers,
+            json={"patient_code": patient_code, "verification_token": v_token},
+        )
+        assert res.status_code == 200, res.text
+
+    return _claim

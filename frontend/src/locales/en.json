@@ -86,7 +86,9 @@
     "passwordMismatchError": "New passwords do not match.",
     "passwordSameError": "New password must be different from your current password.",
     "passwordChangedSuccess": "Password updated successfully.",
-    "changePasswordFailed": "Could not update password. Please verify your current password."
+    "changePasswordFailed": "Could not update password. Please verify your current password.",
+    "verifyOtpBtn": "Verify Phone",
+    "phoneVerifiedBadge": "Phone verified"
   },
   "nav": {
     "reception": "Reception & Tokens",
@@ -844,7 +846,33 @@
     "paymentMockHint": "Complete payment via the configured gateway. Status updates automatically once verified.",
     "paymentRefreshBtn": "Refresh status",
     "apptCancelledToast": "Appointment cancelled",
-    "noPatientProfileHint": "No linked patient profile found for this account. Please register at reception or verify your mobile number."
+    "noPatientProfileHint": "No linked patient profile found for this account. Please register at reception or verify your mobile number.",
+    "selfServiceTitle": "Self-Service Profile & Phone",
+    "addressLabel": "Address",
+    "emergencyContactLabel": "Emergency Contact",
+    "bloodGroupLabel": "Blood Group",
+    "preferredLanguageLabel": "Preferred Language",
+    "saveProfileBtn": "Save Profile",
+    "profileSavedToast": "Profile updated",
+    "phoneChangeTitle": "Change Registered Phone (OTP Required)",
+    "newPhoneLabel": "New Mobile Number",
+    "requestPhoneOtpBtn": "Send OTP to New Number",
+    "confirmPhoneBtn": "Confirm New Phone",
+    "phoneChangedToast": "Phone number updated",
+    "reportedUpdatesTitle": "Patient-Reported Clinical Updates",
+    "reportedUpdatesHint": "Submitted allergies, chronic conditions, and medications await clinician review before updating verified clinical records.",
+    "reportedAllergySubstance": "Allergy Substance",
+    "reportedConditionsLabel": "Chronic Conditions (comma-separated)",
+    "reportedMedName": "Current Medicine",
+    "submitClinicalReportBtn": "Submit for Clinician Review",
+    "clinicalReportSubmittedToast": "Update submitted for clinician review",
+    "acceptUpdateBtn": "Accept",
+    "rejectUpdateBtn": "Reject",
+    "reviewNotesPlaceholder": "Optional clinician review notes",
+    "updateDecidedToast": "Reported update decision saved",
+    "statusAccepted": "Accepted",
+    "statusRejected": "Rejected",
+    "statusPending": "Pending Review"
   },
   "modules": {
     "reception": {

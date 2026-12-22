@@ -519,7 +519,9 @@ async def mark_notification_read(
     ).scalar_one_or_none()
     if msg is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
-    if actor.role == "patient" and msg.recipient_patient_id != actor.patient_id:
+    if actor.role == "patient" and (
+        actor.patient_id is None or msg.recipient_patient_id != actor.patient_id
+    ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     msg.is_read = True
     msg.read_at = datetime.now(timezone.utc)

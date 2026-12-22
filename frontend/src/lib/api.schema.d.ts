@@ -428,6 +428,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patients/reported-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reported Updates
+         * @description List staged patient-reported clinical updates (allergies, chronic conditions, medicines).
+         */
+        get: operations["list_reported_updates_api_v1_patients_reported_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/reported-updates/{update_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Reported Update
+         * @description Clinician accepts or rejects a patient-reported clinical update.
+         */
+        post: operations["decide_reported_update_api_v1_patients_reported_updates__update_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim Patient Record
+         * @description Link an existing PAT- record to the authenticated patient account after verified OTP claim.
+         */
+        post: operations["claim_patient_record_api_v1_patients_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patients/{patient_id}": {
         parameters: {
             query?: never;
@@ -506,6 +566,46 @@ export interface paths {
          * @description Attach an alternate/legacy/merged code alias to a patient without moving medical history.
          */
         post: operations["add_patient_alias_api_v1_patients__patient_id__aliases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/phone-change/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Phone Change
+         * @description Step 1 of two-step phone change: send OTP to the new phone number.
+         */
+        post: operations["request_phone_change_api_v1_patients__patient_id__phone_change_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/phone-change/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Phone Change
+         * @description Step 2 of two-step phone change: verify OTP and update Patient + UserAccount phone atomically.
+         */
+        post: operations["confirm_phone_change_api_v1_patients__patient_id__phone_change_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5508,6 +5608,8 @@ export interface components {
              * @default false
              */
             verified: boolean;
+            /** Verification Token */
+            verification_token?: string | null;
             tokens?: components["schemas"]["TokenResponse"] | null;
         };
         /**
@@ -5524,6 +5626,16 @@ export interface components {
             alias_type: string;
             /** Notes */
             notes?: string | null;
+        };
+        /**
+         * PatientClaimRequest
+         * @description Verified claim linking an authenticated patient user account to an existing PAT- record.
+         */
+        PatientClaimRequest: {
+            /** Patient Code */
+            patient_code: string;
+            /** Verification Token */
+            verification_token: string;
         };
         /**
          * PatientCreate
@@ -5685,6 +5797,11 @@ export interface components {
             blood_group: string | null;
             /** Emergency Contact */
             emergency_contact: string | null;
+            /**
+             * Preferred Language
+             * @default en
+             */
+            preferred_language: string;
             /** Allergies */
             allergies: {
                 [key: string]: unknown;
@@ -5749,6 +5866,62 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * PatientReportedUpdateDecisionRequest
+         * @description Clinician accept/reject decision for a patient-reported clinical update.
+         */
+        PatientReportedUpdateDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "rejected";
+            /** Review Notes */
+            review_notes?: string | null;
+        };
+        /**
+         * PatientReportedUpdateRead
+         * @description Patient-submitted clinical update awaiting or after clinician review.
+         */
+        PatientReportedUpdateRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /**
+             * Submitted By
+             * Format: uuid
+             */
+            submitted_by: string;
+            /** Payload Json */
+            payload_json: {
+                [key: string]: unknown;
+            };
+            /** Status */
+            status: string;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Review Notes */
+            review_notes?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * PatientSignupRequest
          * @description Self-service patient registration payload; role is always fixed to 'patient'.
          */
@@ -5761,6 +5934,8 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Verification Token */
+            verification_token: string;
             /** Age */
             age?: number | null;
             /**
@@ -5814,6 +5989,8 @@ export interface components {
             blood_group?: string | null;
             /** Emergency Contact */
             emergency_contact?: string | null;
+            /** Preferred Language */
+            preferred_language?: string | null;
             /** Allergies */
             allergies?: components["schemas"]["AllergyItem"][] | null;
             /** Chronic Conditions */
@@ -5924,6 +6101,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * PhoneChangeConfirmRequest
+         * @description Step 2 of two-step phone change: verify OTP and update phone atomically.
+         */
+        PhoneChangeConfirmRequest: {
+            /** New Phone */
+            new_phone: string;
+            /** Otp */
+            otp: string;
+        };
+        /**
+         * PhoneChangeRequest
+         * @description Step 1 of two-step phone change: send OTP to new phone number.
+         */
+        PhoneChangeRequest: {
+            /** New Phone */
+            new_phone: string;
         };
         /**
          * PrescriptionCreate
@@ -8595,6 +8790,106 @@ export interface operations {
             };
         };
     };
+    list_reported_updates_api_v1_patients_reported_updates_get: {
+        parameters: {
+            query?: {
+                patient_id?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientReportedUpdateRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_reported_update_api_v1_patients_reported_updates__update_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                update_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientReportedUpdateDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientReportedUpdateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_patient_record_api_v1_patients_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_patient_api_v1_patients__patient_id__get: {
         parameters: {
             query?: never;
@@ -8744,6 +9039,76 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_phone_change_api_v1_patients__patient_id__phone_change_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtpResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_phone_change_api_v1_patients__patient_id__phone_change_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

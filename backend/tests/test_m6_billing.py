@@ -26,6 +26,7 @@ async def test_online_payment_webhook_confirms_and_failure_releases_slot(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify signed idempotent webhook confirms booking on capture and releases slot on failure."""
     front_desk = await auth_headers_for("front_desk")
@@ -41,6 +42,7 @@ async def test_online_payment_webhook_confirms_and_failure_releases_slot(
             json={"phone": "+919800000014", "full_name": "Pay Patient", "gender": "male"},
         )
     ).json()
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
 
     day = date.today() + timedelta(days=3)
     slots = (

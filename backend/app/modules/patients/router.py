@@ -12,17 +12,23 @@ from app.core.deps import (
     require_any_permission,
     require_permission,
 )
+from app.modules.auth.schemas import OtpResponse
 from app.modules.patients import service
 from app.modules.patients.schemas import (
     PatientAliasCreate,
+    PatientClaimRequest,
     PatientCreate,
     PatientHistoryResponse,
     PatientMergeRead,
     PatientMergeRequest,
     PatientRead,
     PatientRenewalRequest,
+    PatientReportedUpdateDecisionRequest,
+    PatientReportedUpdateRead,
     PatientTempCreateRequest,
     PatientUpdate,
+    PhoneChangeConfirmRequest,
+    PhoneChangeRequest,
 )
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
@@ -98,6 +104,61 @@ async def search_patients(
         actor=current_user,
     )
     return await service.to_patient_read_list(db, rows)
+
+
+@router.get("/reported-updates", response_model=list[PatientReportedUpdateRead])
+async def list_reported_updates(
+    patient_id: uuid.UUID | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    current_user: CurrentUser = Depends(
+        require_any_permission("patients:read", "clinical:read", "patients:read_own")
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> list[PatientReportedUpdateRead]:
+    """List staged patient-reported clinical updates (allergies, chronic conditions, medicines)."""
+    rows = await service.list_reported_updates(
+        db,
+        actor=current_user,
+        patient_id=patient_id,
+        status_filter=status_filter,
+    )
+    return [PatientReportedUpdateRead.model_validate(r) for r in rows]
+
+
+@router.post("/reported-updates/{update_id}/decision", response_model=PatientReportedUpdateRead)
+async def decide_reported_update(
+    update_id: uuid.UUID,
+    payload: PatientReportedUpdateDecisionRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("clinical:write")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientReportedUpdateRead:
+    """Clinician accepts or rejects a patient-reported clinical update."""
+    row = await service.decide_reported_update(
+        db,
+        update_id=update_id,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return PatientReportedUpdateRead.model_validate(row)
+
+
+@router.post("/claim", response_model=PatientRead)
+async def claim_patient_record(
+    payload: PatientClaimRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("patients:read_own")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientRead:
+    """Link an existing PAT- record to the authenticated patient account after verified OTP claim."""
+    patient = await service.claim_patient_record(
+        db,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return await service.to_patient_read(db, patient)
 
 
 @router.get("/{patient_id}", response_model=PatientRead)
@@ -188,3 +249,41 @@ async def add_patient_alias(
         ip_address=get_client_ip(request),
     )
     return await service.get_patient_dto(db, patient_id)
+
+
+@router.post("/{patient_id}/phone-change/request", response_model=OtpResponse)
+async def request_phone_change(
+    patient_id: uuid.UUID,
+    payload: PhoneChangeRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_any_permission("patients:write", "patients:write_own")),
+    db: AsyncSession = Depends(get_db),
+) -> OtpResponse:
+    """Step 1 of two-step phone change: send OTP to the new phone number."""
+    return await service.request_phone_change(
+        db,
+        patient_id=patient_id,
+        new_phone=payload.new_phone,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+
+
+@router.post("/{patient_id}/phone-change/confirm", response_model=PatientRead)
+async def confirm_phone_change(
+    patient_id: uuid.UUID,
+    payload: PhoneChangeConfirmRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_any_permission("patients:write", "patients:write_own")),
+    db: AsyncSession = Depends(get_db),
+) -> PatientRead:
+    """Step 2 of two-step phone change: verify OTP and update Patient + UserAccount phone atomically."""
+    patient = await service.confirm_phone_change(
+        db,
+        patient_id=patient_id,
+        new_phone=payload.new_phone,
+        otp=payload.otp,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return await service.to_patient_read(db, patient)

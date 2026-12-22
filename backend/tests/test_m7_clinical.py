@@ -10,6 +10,7 @@ from httpx import AsyncClient
 async def test_vitals_critical_queue_bump_and_consultation(
     client: AsyncClient,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify nurse-only vitals, critical queue promotion, doctor-only consult, billing, and summary."""
     front_desk = await auth_headers_for("front_desk")
@@ -28,6 +29,7 @@ async def test_vitals_critical_queue_bump_and_consultation(
             json={"phone": "+919800000014", "full_name": "Normal Vitals Patient", "gender": "male"},
         )
     ).json()
+    await claim_patient_for(patient_headers, p1["patient_code"], "+919800000014")
     p2 = (
         await client.post(
             "/api/v1/patients",

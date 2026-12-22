@@ -86,7 +86,9 @@
     "passwordMismatchError": "નવા પાસવર્ડ મેળ ખાતા નથી.",
     "passwordSameError": "નવો પાસવર્ડ વર્તમાન પાસવર્ડથી અલગ હોવો જોઈએ.",
     "passwordChangedSuccess": "પાસવર્ડ સફળતાપૂર્વક અપડેટ થયો.",
-    "changePasswordFailed": "પાસવર્ડ અપડેટ થઈ શક્યો નથી. કૃપા કરીને તમારો વર્તમાન પાસવર્ડ તપાસો."
+    "changePasswordFailed": "પાસવર્ડ અપડેટ થઈ શક્યો નથી. કૃપા કરીને તમારો વર્તમાન પાસવર્ડ તપાસો.",
+    "verifyOtpBtn": "ફોન ચકાસો",
+    "phoneVerifiedBadge": "ફોન ચકાસાયેલ"
   },
   "nav": {
     "reception": "રિસેપ્શન અને ટોકન",
@@ -844,7 +846,33 @@
     "paymentMockHint": "નિર્ધારિત ગેટવે દ્વારા ચૂકવણી પૂર્ણ કરો. ચકાસણી પછી સ્થિતિ આપમેળે અપડેટ થશે.",
     "paymentRefreshBtn": "સ્થિતિ રિફ્રેશ કરો",
     "apptCancelledToast": "એપોઇન્ટમેન્ટ રદ થઈ",
-    "noPatientProfileHint": "આ ખાતા સાથે કોઈ લિંક કરેલ દર્દી પ્રોફાઇલ મળ્યું નથી. કૃપા કરીને રિસેપ્શન પર નોંધણી કરાવો અથવા તમારો મોબાઇલ નંબર ચકાસો."
+    "noPatientProfileHint": "આ ખાતા સાથે કોઈ લિંક કરેલ દર્દી પ્રોફાઇલ મળ્યું નથી. કૃપા કરીને રિસેપ્શન પર નોંધણી કરાવો અથવા તમારો મોબાઇલ નંબર ચકાસો.",
+    "selfServiceTitle": "સ્વ-સેવા પ્રોફાઇલ અને ફોન",
+    "addressLabel": "સરનામું",
+    "emergencyContactLabel": "તાત્કાલિક સંપર્ક",
+    "bloodGroupLabel": "બ્લડ ગ્રુપ",
+    "preferredLanguageLabel": "પસંદગીની ભાષા",
+    "saveProfileBtn": "પ્રોફાઇલ સાચવો",
+    "profileSavedToast": "પ્રોફાઇલ અપડેટ થઈ",
+    "phoneChangeTitle": "નોંધાયેલ ફોન બદલો (OTP જરૂરી)",
+    "newPhoneLabel": "નવો મોબાઇલ નંબર",
+    "requestPhoneOtpBtn": "નવા નંબર પર OTP મોકલો",
+    "confirmPhoneBtn": "નવો ફોન પુષ્ટિ કરો",
+    "phoneChangedToast": "ફોન નંબર અપડેટ થયો",
+    "reportedUpdatesTitle": "દર્દી દ્વારા જણાવેલ ક્લિનિકલ અપડેટ્સ",
+    "reportedUpdatesHint": "દર્દીએ ઉમેરેલી એલર્જી, જૂની બીમારીઓ અને દવાઓ ચકાસાયેલ રેકોર્ડમાં ઉમેરાતા પહેલાં ડૉક્ટરની સમીક્ષાની રાહ જુએ છે.",
+    "reportedAllergySubstance": "એલર્જી પદાર્થ",
+    "reportedConditionsLabel": "જૂની બીમારીઓ (અલ્પવિરામથી અલગ)",
+    "reportedMedName": "હાલની દવા",
+    "submitClinicalReportBtn": "ડૉક્ટરની સમીક્ષા માટે મોકલો",
+    "clinicalReportSubmittedToast": "અપડેટ ડૉક્ટરની સમીક્ષા માટે મોકલાયું",
+    "acceptUpdateBtn": "સ્વીકારો",
+    "rejectUpdateBtn": "નકારો",
+    "reviewNotesPlaceholder": "વૈકલ્પિક ડૉક્ટર નોંધ",
+    "updateDecidedToast": "અપડેટ નિર્ણય સાચવાયો",
+    "statusAccepted": "સ્વીકૃત",
+    "statusRejected": "નકારાયેલ",
+    "statusPending": "સમીક્ષા બાકી"
   },
   "modules": {
     "reception": {

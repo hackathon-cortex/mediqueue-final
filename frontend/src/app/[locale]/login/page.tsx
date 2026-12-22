@@ -13,13 +13,30 @@ import { extractApiError } from "@/lib/api";
 import { ROLE_HOME_ROUTES, useAuth } from "@/lib/auth";
 import { Link, useRouter } from "@/lib/i18n";
 
-type BusyAction = "staff" | "sendOtp" | "patient" | "signup" | "changePassword" | null;
+type BusyAction =
+  | "staff"
+  | "sendOtp"
+  | "patient"
+  | "signupSendOtp"
+  | "signupVerifyOtp"
+  | "signup"
+  | "changePassword"
+  | null;
 
 export default function LoginPage() {
   const t = useTranslations("auth");
   const tApp = useTranslations("app");
   const tCommon = useTranslations("common");
-  const { user, loginPassword, signupPatient, sendOtp, loginOtp, changePassword, logout } = useAuth();
+  const {
+    user,
+    loginPassword,
+    signupPatient,
+    sendOtp,
+    verifySignupOtp,
+    loginOtp,
+    changePassword,
+    logout
+  } = useAuth();
   const { pushToast } = useToast();
   const router = useRouter();
 
@@ -34,6 +51,9 @@ export default function LoginPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [signupName, setSignupName] = useState("");
   const [signupPhone, setSignupPhone] = useState("");
+  const [signupOtp, setSignupOtp] = useState("");
+  const [signupOtpSent, setSignupOtpSent] = useState(false);
+  const [signupVerificationToken, setSignupVerificationToken] = useState<string | null>(null);
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupAge, setSignupAge] = useState("");
@@ -119,8 +139,41 @@ export default function LoginPage() {
     }
   };
 
+  const handleSendSignupOtp = async () => {
+    setErrorMsg(null);
+    setBusyAction("signupSendOtp");
+    try {
+      await sendOtp(signupPhone.trim());
+      setSignupOtpSent(true);
+      setSignupVerificationToken(null);
+      pushToast({ title: t("otpSentMessage"), variant: "info" });
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "OTP_SEND_FAILED", t("otpSendFailed")));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleVerifySignupOtp = async () => {
+    setErrorMsg(null);
+    setBusyAction("signupVerifyOtp");
+    try {
+      const token = await verifySignupOtp(signupPhone.trim(), signupOtp.trim());
+      setSignupVerificationToken(token);
+      pushToast({ title: t("phoneVerifiedBadge"), variant: "success" });
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "INVALID_OTP", t("invalidOtp")));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleSignupSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!signupVerificationToken) {
+      setErrorMsg(t("invalidOtp"));
+      return;
+    }
     setErrorMsg(null);
     setBusyAction("signup");
     try {
@@ -130,6 +183,7 @@ export default function LoginPage() {
         phone: signupPhone.trim(),
         email: signupEmail.trim().toLowerCase(),
         password: signupPassword,
+        verification_token: signupVerificationToken,
         age: Number.isFinite(parsedAge) ? parsedAge : null,
         gender: signupGender
       });
@@ -365,18 +419,63 @@ export default function LoginPage() {
               />
             </FormField>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField id="signup-phone" label={t("phone")} required className="min-w-0">
-                <Input
-                  id="signup-phone"
-                  type="tel"
-                  required
-                  minLength={6}
-                  value={signupPhone}
-                  onChange={(e) => setSignupPhone(e.target.value)}
-                  placeholder={t("phonePlaceholder")}
-                />
+              <FormField id="signup-phone" label={t("phone")} required className="min-w-0 sm:col-span-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="signup-phone"
+                    type="tel"
+                    required
+                    minLength={6}
+                    value={signupPhone}
+                    onChange={(e) => {
+                      setSignupPhone(e.target.value);
+                      setSignupVerificationToken(null);
+                    }}
+                    placeholder={t("phonePlaceholder")}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={busyAction === "signupSendOtp"}
+                    disabled={submitting || signupPhone.trim().length < 6}
+                    onClick={() => void handleSendSignupOtp()}
+                    className="shrink-0"
+                  >
+                    {t("sendOtp")}
+                  </Button>
+                </div>
               </FormField>
-              <FormField id="signup-email" label={t("email")} required className="min-w-0">
+              {signupOtpSent && !signupVerificationToken && (
+                <FormField id="signup-otp" label={t("otp")} required className="min-w-0 sm:col-span-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="signup-otp"
+                      type="text"
+                      value={signupOtp}
+                      onChange={(e) => setSignupOtp(e.target.value)}
+                      placeholder={t("otpPlaceholder")}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      loading={busyAction === "signupVerifyOtp"}
+                      disabled={submitting || signupOtp.trim().length < 4}
+                      onClick={() => void handleVerifySignupOtp()}
+                      className="shrink-0"
+                    >
+                      {t("verifyOtpBtn")}
+                    </Button>
+                  </div>
+                </FormField>
+              )}
+              {signupVerificationToken && (
+                <p className="sm:col-span-2 rounded-md border border-status-success-border bg-status-success-bg px-3 py-1.5 text-xs font-medium text-status-success-fg">
+                  {t("phoneVerifiedBadge")}
+                </p>
+              )}
+              <FormField id="signup-email" label={t("email")} required className="min-w-0 sm:col-span-2">
                 <Input
                   id="signup-email"
                   type="email"
@@ -425,7 +524,7 @@ export default function LoginPage() {
               type="submit"
               fullWidth
               loading={busyAction === "signup"}
-              disabled={submitting}
+              disabled={submitting || !signupVerificationToken}
             >
               {t("createAccountBtn")}
             </Button>

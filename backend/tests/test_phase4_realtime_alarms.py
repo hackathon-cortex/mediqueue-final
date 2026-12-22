@@ -182,7 +182,7 @@ async def test_websockets_reject_missing_token(path: str) -> None:
 
 @pytest.mark.asyncio
 async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
-    client: AsyncClient, db_session: AsyncSession, auth_headers_for
+    client: AsyncClient, db_session: AsyncSession, auth_headers_for, verify_phone_otp
 ) -> None:
     """Verify WS role checks, /ws/slots events, /ws/queue doctor/patient scoping, and ICU reconnect reload."""
     admin = await auth_headers_for("admin")
@@ -260,6 +260,7 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
         assert ev2["event"] == "slot_released"
 
     # 4. /ws/queue per-doctor & per-patient scoping
+    v_token = await verify_phone_otp("+919877000088")
     signup_res = await client.post(
         "/api/v1/auth/signup",
         json={
@@ -267,6 +268,7 @@ async def test_websockets_role_check_reconnect_reload_slots_and_queue_scoping(
             "password": "StrongPassword!123",
             "full_name": "WS Scope Patient",
             "phone": "+919877000088",
+            "verification_token": v_token,
             "age": 31,
             "gender": "female",
         },

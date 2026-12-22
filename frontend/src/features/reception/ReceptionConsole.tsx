@@ -28,6 +28,7 @@ import { Select } from "@/components/Select";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { WsStatusBanner } from "@/components/WsStatusBanner";
+import { ReportedUpdatesPanel } from "@/features/patients/ReportedUpdatesPanel";
 import { apiClient, extractApiError } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
 import { useAuth } from "@/lib/auth";
@@ -2143,6 +2144,10 @@ export function ReceptionConsole() {
             </div>
           </div>
         </section>
+      )}
+
+      {selectedPatient && (
+        <ReportedUpdatesPanel canDecide={false} patientId={selectedPatient.id} />
       )}
 
       {/* Live Doctor Queue Board */}

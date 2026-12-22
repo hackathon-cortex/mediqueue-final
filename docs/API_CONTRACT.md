@@ -105,12 +105,17 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `GET` | `/api/v1/nursing/reports` | List Nursing Reports | Bearer JWT |
 | `POST` | `/api/v1/patients` | Create Patient | Bearer JWT |
 | `GET` | `/api/v1/patients` | Search Patients | Bearer JWT |
+| `POST` | `/api/v1/patients/claim` | Claim Patient Record | Bearer JWT |
 | `POST` | `/api/v1/patients/merge` | Merge Temporary Patient | Bearer JWT |
+| `GET` | `/api/v1/patients/reported-updates` | List Reported Updates | Bearer JWT |
+| `POST` | `/api/v1/patients/reported-updates/{update_id}/decision` | Decide Reported Update | Bearer JWT |
 | `POST` | `/api/v1/patients/temporary` | Create Temporary Patient | Bearer JWT |
 | `GET` | `/api/v1/patients/{patient_id}` | Get Patient | Bearer JWT |
 | `PATCH` | `/api/v1/patients/{patient_id}` | Update Patient | Bearer JWT |
 | `POST` | `/api/v1/patients/{patient_id}/aliases` | Add Patient Alias | Bearer JWT |
 | `GET` | `/api/v1/patients/{patient_id}/history` | Get Patient History | Bearer JWT |
+| `POST` | `/api/v1/patients/{patient_id}/phone-change/confirm` | Confirm Phone Change | Bearer JWT |
+| `POST` | `/api/v1/patients/{patient_id}/phone-change/request` | Request Phone Change | Bearer JWT |
 | `POST` | `/api/v1/patients/{patient_id}/renew` | Renew Patient Registration | Bearer JWT |
 | `POST` | `/api/v1/payments/cash` | Record Counter Payment | Bearer JWT |
 | `POST` | `/api/v1/payments/create-order` | Create Payment Order | Bearer JWT |

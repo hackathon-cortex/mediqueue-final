@@ -21,6 +21,7 @@ async def test_appointment_hold_cancel_check_in_and_priority_queue(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify booking, permission checks, priority queue sorting, check-in, and next-patient."""
     front_desk = await auth_headers_for("front_desk")
@@ -31,7 +32,7 @@ async def test_appointment_hold_cancel_check_in_and_priority_queue(
     # Fetch doctor ID
     doc_id = (await client.get("/api/v1/staff?role=doctor", headers=doctor)).json()[0]["id"]
 
-    # Register 3 patients (one linked to seeded patient user)
+    # Register 3 patients (one linked to seeded patient user via verified claim)
     p_own = (
         await client.post(
             "/api/v1/patients",
@@ -39,6 +40,7 @@ async def test_appointment_hold_cancel_check_in_and_priority_queue(
             json={"phone": "+919800000014", "full_name": "Fresh Patient", "gender": "male"},
         )
     ).json()
+    await claim_patient_for(patient_headers, p_own["patient_code"], "+919800000014")
     p_review = (
         await client.post(
             "/api/v1/patients",
@@ -278,6 +280,7 @@ async def test_cancel_visit_soft_deletes_and_hides_from_list(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """POST /visits/{visit_id}/cancel soft-deletes visit/appointment, frees slot, and validates errors."""
     front_desk = await auth_headers_for("front_desk")
@@ -292,6 +295,7 @@ async def test_cancel_visit_soft_deletes_and_hides_from_list(
             json={"phone": "+919800000014", "full_name": "Cancel Test Patient", "gender": "male"},
         )
     ).json()
+    await claim_patient_for(patient_headers, p_own["patient_code"], "+919800000014")
 
     today = date.today()
     slots = (

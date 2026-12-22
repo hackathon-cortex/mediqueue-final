@@ -8,6 +8,7 @@ from httpx import AsyncClient
 async def test_ai_triage_multilingual_override_and_emergency(
     client: AsyncClient,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify en/hi/gu triage suggestions, RBAC, mandatory override reason, and emergency trigger."""
     front_desk = await auth_headers_for("front_desk")
@@ -22,6 +23,7 @@ async def test_ai_triage_multilingual_override_and_emergency(
             json={"phone": "+919800000014", "full_name": "Triage Patient", "age": 55, "gender": "male"},
         )
     ).json()
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
 
     # Permission denied
     assert (

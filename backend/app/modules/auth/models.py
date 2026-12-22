@@ -3,7 +3,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -78,6 +88,15 @@ class UserAccount(Base, BaseModelMixin):
     """Login account linked to either a staff member or a patient."""
 
     __tablename__ = "user_accounts"
+    __table_args__ = (
+        Index(
+            "uq_user_accounts_active_phone",
+            "phone",
+            unique=True,
+            sqlite_where=text("is_deleted = 0 AND phone IS NOT NULL"),
+            postgresql_where=text("is_deleted = false AND phone IS NOT NULL"),
+        ),
+    )
 
     username: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)

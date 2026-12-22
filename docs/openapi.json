@@ -1353,6 +1353,188 @@
         ]
       }
     },
+    "/api/v1/patients/reported-updates": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "List Reported Updates",
+        "description": "List staged patient-reported clinical updates (allergies, chronic conditions, medicines).",
+        "operationId": "list_reported_updates_api_v1_patients_reported_updates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PatientReportedUpdateRead"
+                  },
+                  "title": "Response List Reported Updates Api V1 Patients Reported Updates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/reported-updates/{update_id}/decision": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Decide Reported Update",
+        "description": "Clinician accepts or rejects a patient-reported clinical update.",
+        "operationId": "decide_reported_update_api_v1_patients_reported_updates__update_id__decision_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "update_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Update Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientReportedUpdateDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientReportedUpdateRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/claim": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Claim Patient Record",
+        "description": "Link an existing PAT- record to the authenticated patient account after verified OTP claim.",
+        "operationId": "claim_patient_record_api_v1_patients_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/patients/{patient_id}": {
       "get": {
         "tags": [
@@ -1604,6 +1786,124 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/{patient_id}/phone-change/request": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Request Phone Change",
+        "description": "Step 1 of two-step phone change: send OTP to the new phone number.",
+        "operationId": "request_phone_change_api_v1_patients__patient_id__phone_change_request_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/{patient_id}/phone-change/confirm": {
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Confirm Phone Change",
+        "description": "Step 2 of two-step phone change: verify OTP and update Patient + UserAccount phone atomically.",
+        "operationId": "confirm_phone_change_api_v1_patients__patient_id__phone_change_confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneChangeConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -14579,6 +14879,17 @@
             "title": "Verified",
             "default": false
           },
+          "verification_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Token"
+          },
           "tokens": {
             "anyOf": [
               {
@@ -14630,6 +14941,29 @@
         ],
         "title": "PatientAliasCreate",
         "description": "Link an alternate/legacy/merged code to a patient record without moving clinical history."
+      },
+      "PatientClaimRequest": {
+        "properties": {
+          "patient_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Patient Code"
+          },
+          "verification_token": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Verification Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_code",
+          "verification_token"
+        ],
+        "title": "PatientClaimRequest",
+        "description": "Verified claim linking an authenticated patient user account to an existing PAT- record."
       },
       "PatientCreate": {
         "properties": {
@@ -15040,6 +15374,11 @@
             ],
             "title": "Emergency Contact"
           },
+          "preferred_language": {
+            "type": "string",
+            "title": "Preferred Language",
+            "default": "en"
+          },
           "allergies": {
             "items": {
               "additionalProperties": true,
@@ -15243,6 +15582,121 @@
         "title": "PatientRenewalRequest",
         "description": "Renew patient registration by reconfirming phone, address, and clinical background."
       },
+      "PatientReportedUpdateDecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "PatientReportedUpdateDecisionRequest",
+        "description": "Clinician accept/reject decision for a patient-reported clinical update."
+      },
+      "PatientReportedUpdateRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Patient Id"
+          },
+          "submitted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submitted By"
+          },
+          "payload_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload Json"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "submitted_by",
+          "payload_json",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PatientReportedUpdateRead",
+        "description": "Patient-submitted clinical update awaiting or after clinician review."
+      },
       "PatientSignupRequest": {
         "properties": {
           "full_name": {
@@ -15270,6 +15724,12 @@
             "minLength": 8,
             "title": "Password"
           },
+          "verification_token": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Verification Token"
+          },
           "age": {
             "anyOf": [
               {
@@ -15296,7 +15756,8 @@
           "full_name",
           "phone",
           "email",
-          "password"
+          "password",
+          "verification_token"
         ],
         "title": "PatientSignupRequest",
         "description": "Self-service patient registration payload; role is always fixed to 'patient'."
@@ -15467,6 +15928,18 @@
               }
             ],
             "title": "Emergency Contact"
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(en|hi|gu)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language"
           },
           "allergies": {
             "anyOf": [
@@ -15741,6 +16214,45 @@
         ],
         "title": "PaymentTransactionRead",
         "description": "Payment transaction record (no card numbers stored)."
+      },
+      "PhoneChangeConfirmRequest": {
+        "properties": {
+          "new_phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "New Phone"
+          },
+          "otp": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_phone",
+          "otp"
+        ],
+        "title": "PhoneChangeConfirmRequest",
+        "description": "Step 2 of two-step phone change: verify OTP and update phone atomically."
+      },
+      "PhoneChangeRequest": {
+        "properties": {
+          "new_phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "New Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_phone"
+        ],
+        "title": "PhoneChangeRequest",
+        "description": "Step 1 of two-step phone change: send OTP to new phone number."
       },
       "PrescriptionCreate": {
         "properties": {

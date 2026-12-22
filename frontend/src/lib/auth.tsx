@@ -47,6 +47,7 @@ interface AuthContextValue {
   loginPassword: (username: string, password: string) => Promise<AuthUser>;
   signupPatient: (payload: PatientSignupInput) => Promise<AuthUser>;
   sendOtp: (phone: string) => Promise<void>;
+  verifySignupOtp: (phone: string, otp: string) => Promise<string>;
   loginOtp: (phone: string, otp: string) => Promise<AuthUser>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthUser>;
   logout: () => void;
@@ -119,6 +120,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       throw new Error("OTP_SEND_FAILED");
     }
+  }, []);
+
+  const verifySignupOtp = useCallback(async (phone: string, otp: string) => {
+    const { data, error } = await apiClient.POST("/api/v1/auth/otp", {
+      body: { action: "verify", phone, otp }
+    });
+    if (error || !data?.verified || !data.verification_token) {
+      throw new Error("INVALID_OTP");
+    }
+    return data.verification_token;
   }, []);
 
   const loginOtp = useCallback(async (phone: string, otp: string) => {
@@ -217,13 +228,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginPassword,
       signupPatient,
       sendOtp,
+      verifySignupOtp,
       loginOtp,
       changePassword,
       logout,
       hasPermission,
       refreshMe
     }),
-    [user, isLoading, loginPassword, signupPatient, sendOtp, loginOtp, changePassword, logout, hasPermission, refreshMe]
+    [
+      user,
+      isLoading,
+      loginPassword,
+      signupPatient,
+      sendOtp,
+      verifySignupOtp,
+      loginOtp,
+      changePassword,
+      logout,
+      hasPermission,
+      refreshMe
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

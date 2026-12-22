@@ -113,6 +113,7 @@ async def test_bug002_postgres_migrated_patient_flows(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    verify_phone_otp,
 ) -> None:
     """Verify BUG-002 identity flows and idempotent demo seeding on Alembic-migrated PostgreSQL."""
     front_desk = await auth_headers_for("front_desk")
@@ -139,6 +140,7 @@ async def test_bug002_postgres_migrated_patient_flows(
     )
     assert alias_res.status_code == 201
 
+    v_token = await verify_phone_otp("9898054321")
     signup_res = await client.post(
         "/api/v1/auth/signup",
         json={
@@ -146,6 +148,7 @@ async def test_bug002_postgres_migrated_patient_flows(
             "phone": "9898054321",
             "email": "pg.signup@example.com",
             "password": "Password@123",
+            "verification_token": v_token,
             "age": 29,
             "gender": "female",
         },

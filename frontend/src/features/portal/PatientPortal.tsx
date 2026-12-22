@@ -33,12 +33,14 @@ type PrescriptionRead = components["schemas"]["PrescriptionRead"];
 type BillRead = components["schemas"]["BillRead"];
 type BillDetailResponse = components["schemas"]["BillDetailResponse"];
 type QueueTokenRead = components["schemas"]["QueueTokenRead"];
+type PatientReportedUpdateRead = components["schemas"]["PatientReportedUpdateRead"];
 
 type PatientExtended = PatientRead & {
   registration_number?: string | null;
   registration_expires_at?: string | null;
   registration_status?: string | null;
   is_temporary?: boolean;
+  preferred_language?: string | null;
 };
 
 type VisitExtended = VisitRead & {
@@ -105,6 +107,7 @@ function visitStatusTone(status: string): StatusTone {
 
 export function PatientPortal() {
   const t = useTranslations("portal");
+  const tAuth = useTranslations("auth");
   const tMod = useTranslations("modules.portal");
   const tCommon = useTranslations("common");
   const tStatus = useTranslations("status");
@@ -131,6 +134,17 @@ export function PatientPortal() {
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editEmergencyContact, setEditEmergencyContact] = useState("");
+  const [editBloodGroup, setEditBloodGroup] = useState("");
+  const [editLanguage, setEditLanguage] = useState<"en" | "hi" | "gu">("en");
+  const [newPhoneInput, setNewPhoneInput] = useState("");
+  const [phoneChangeOtp, setPhoneChangeOtp] = useState("");
+  const [phoneChangeOtpSent, setPhoneChangeOtpSent] = useState(false);
+  const [reportedAllergy, setReportedAllergy] = useState("");
+  const [reportedConditions, setReportedConditions] = useState("");
+  const [reportedMedName, setReportedMedName] = useState("");
+  const [reportedUpdates, setReportedUpdates] = useState<PatientReportedUpdateRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<VisitExtended | null>(null);
@@ -207,7 +221,21 @@ export function PatientPortal() {
       }
 
       if (ptRes.data) {
-        setPatientProfile(ptRes.data as PatientExtended);
+        const pt = ptRes.data as PatientExtended;
+        setPatientProfile(pt);
+        setEditAddress(pt.address ?? "");
+        setEditEmergencyContact(pt.emergency_contact ?? "");
+        setEditBloodGroup(pt.blood_group ?? "");
+        const lang = pt.preferred_language;
+        setEditLanguage(lang === "hi" || lang === "gu" ? lang : "en");
+      }
+      if (user?.patient_id) {
+        const updRes = await apiClient.GET("/api/v1/patients/reported-updates", {
+          params: { query: { patient_id: user.patient_id } }
+        });
+        if (!updRes.error && updRes.data) {
+          setReportedUpdates(updRes.data);
+        }
       }
       const docList = dRes.data ?? [];
       setDoctors(docList);
@@ -540,6 +568,124 @@ export function PatientPortal() {
     }
   };
 
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!patientProfile) return;
+    setBusyKey("save-profile");
+    try {
+      const { data, error } = await apiClient.PATCH("/api/v1/patients/{patient_id}", {
+        params: { path: { patient_id: patientProfile.id } },
+        body: {
+          address: editAddress.trim() || null,
+          emergency_contact: editEmergencyContact.trim() || null,
+          blood_group: editBloodGroup.trim() || null,
+          preferred_language: editLanguage
+        }
+      });
+      if (error || !data) {
+        pushToast({ title: extractApiError(error, tCommon("errorGeneric")), variant: "error" });
+        return;
+      }
+      setPatientProfile(data as PatientExtended);
+      pushToast({ title: t("profileSavedToast"), variant: "success" });
+    } catch (err) {
+      pushToast({ title: extractApiError(err, tCommon("errorGeneric")), variant: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRequestPhoneChangeOtp = async () => {
+    if (!patientProfile || !newPhoneInput.trim()) return;
+    setBusyKey("req-phone-otp");
+    try {
+      const { error } = await apiClient.POST("/api/v1/patients/{patient_id}/phone-change/request", {
+        params: { path: { patient_id: patientProfile.id } },
+        body: { new_phone: newPhoneInput.trim() }
+      });
+      if (error) {
+        pushToast({ title: extractApiError(error, tCommon("errorGeneric")), variant: "error" });
+        return;
+      }
+      setPhoneChangeOtpSent(true);
+      pushToast({ title: tAuth("otpSentMessage"), variant: "info" });
+    } catch (err) {
+      pushToast({ title: extractApiError(err, tCommon("errorGeneric")), variant: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleConfirmPhoneChange = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!patientProfile || !newPhoneInput.trim() || !phoneChangeOtp.trim()) return;
+    setBusyKey("confirm-phone");
+    try {
+      const { data, error } = await apiClient.POST("/api/v1/patients/{patient_id}/phone-change/confirm", {
+        params: { path: { patient_id: patientProfile.id } },
+        body: { new_phone: newPhoneInput.trim(), otp: phoneChangeOtp.trim() }
+      });
+      if (error || !data) {
+        pushToast({ title: extractApiError(error, tCommon("errorGeneric")), variant: "error" });
+        return;
+      }
+      setPatientProfile(data as PatientExtended);
+      setNewPhoneInput("");
+      setPhoneChangeOtp("");
+      setPhoneChangeOtpSent(false);
+      pushToast({ title: t("phoneChangedToast"), variant: "success" });
+    } catch (err) {
+      pushToast({ title: extractApiError(err, tCommon("errorGeneric")), variant: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSubmitClinicalReport = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!patientProfile) return;
+    const body: components["schemas"]["PatientUpdate"] = {};
+    if (reportedAllergy.trim()) {
+      body.allergies = [{ substance: reportedAllergy.trim(), severity: "moderate" }];
+    }
+    if (reportedConditions.trim()) {
+      body.chronic_conditions = reportedConditions
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    if (reportedMedName.trim()) {
+      body.current_medicines = [{ name: reportedMedName.trim() }];
+    }
+    if (
+      body.allergies === undefined &&
+      body.chronic_conditions === undefined &&
+      body.current_medicines === undefined
+    ) {
+      return;
+    }
+    setBusyKey("clinical-report");
+    try {
+      const { error } = await apiClient.PATCH("/api/v1/patients/{patient_id}", {
+        params: { path: { patient_id: patientProfile.id } },
+        body
+      });
+      if (error) {
+        pushToast({ title: extractApiError(error, tCommon("errorGeneric")), variant: "error" });
+        return;
+      }
+      setReportedAllergy("");
+      setReportedConditions("");
+      setReportedMedName("");
+      pushToast({ title: t("clinicalReportSubmittedToast"), variant: "success" });
+      await loadAll();
+    } catch (err) {
+      pushToast({ title: extractApiError(err, tCommon("errorGeneric")), variant: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const myVisitIds = new Set(visits.map((v) => v.id));
   const myTokens = queueItems.filter((q) => myVisitIds.has(q.visit_id));
   const hasPatientProfile = Boolean(user?.patient_id);
@@ -632,6 +778,153 @@ export function PatientPortal() {
             );
           })()}
         </Card>
+      )}
+
+      {patientProfile && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card className="space-y-4 p-5">
+            <CardTitle className="text-base">{t("selfServiceTitle")}</CardTitle>
+            <form onSubmit={(e) => void handleSaveProfile(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField id="pt-addr" label={t("addressLabel")} className="sm:col-span-2">
+                <Input
+                  id="pt-addr"
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                />
+              </FormField>
+              <FormField id="pt-emerg" label={t("emergencyContactLabel")}>
+                <Input
+                  id="pt-emerg"
+                  value={editEmergencyContact}
+                  onChange={(e) => setEditEmergencyContact(e.target.value)}
+                />
+              </FormField>
+              <FormField id="pt-bg" label={t("bloodGroupLabel")}>
+                <Input
+                  id="pt-bg"
+                  value={editBloodGroup}
+                  onChange={(e) => setEditBloodGroup(e.target.value)}
+                />
+              </FormField>
+              <FormField id="pt-lang" label={t("preferredLanguageLabel")}>
+                <Select
+                  id="pt-lang"
+                  value={editLanguage}
+                  onChange={(e) => setEditLanguage(e.target.value as "en" | "hi" | "gu")}
+                >
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी</option>
+                  <option value="gu">ગુજરાતી</option>
+                </Select>
+              </FormField>
+              <div className="flex items-end">
+                <Button type="submit" fullWidth loading={busyKey === "save-profile"}>
+                  {t("saveProfileBtn")}
+                </Button>
+              </div>
+            </form>
+
+            <form
+              onSubmit={(e) => void handleConfirmPhoneChange(e)}
+              className="space-y-2 border-t border-border pt-3"
+            >
+              <p className="text-xs font-semibold text-foreground">{t("phoneChangeTitle")}</p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={newPhoneInput}
+                  onChange={(e) => setNewPhoneInput(e.target.value)}
+                  placeholder={t("newPhoneLabel")}
+                  className="min-w-0 flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={busyKey === "req-phone-otp"}
+                  disabled={!newPhoneInput.trim()}
+                  onClick={() => void handleRequestPhoneChangeOtp()}
+                >
+                  {t("requestPhoneOtpBtn")}
+                </Button>
+              </div>
+              {phoneChangeOtpSent && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={phoneChangeOtp}
+                    onChange={(e) => setPhoneChangeOtp(e.target.value)}
+                    placeholder="OTP"
+                    className="min-w-0 flex-1"
+                  />
+                  <Button type="submit" loading={busyKey === "confirm-phone"}>
+                    {t("confirmPhoneBtn")}
+                  </Button>
+                </div>
+              )}
+            </form>
+          </Card>
+
+          <Card className="space-y-4 p-5">
+            <div>
+              <CardTitle className="text-base">{t("reportedUpdatesTitle")}</CardTitle>
+              <p className="text-xs text-muted-foreground">{t("reportedUpdatesHint")}</p>
+            </div>
+            <form onSubmit={(e) => void handleSubmitClinicalReport(e)} className="space-y-3">
+              <FormField id="pt-rep-allergy" label={t("reportedAllergySubstance")}>
+                <Input
+                  id="pt-rep-allergy"
+                  value={reportedAllergy}
+                  onChange={(e) => setReportedAllergy(e.target.value)}
+                />
+              </FormField>
+              <FormField id="pt-rep-cond" label={t("reportedConditionsLabel")}>
+                <Input
+                  id="pt-rep-cond"
+                  value={reportedConditions}
+                  onChange={(e) => setReportedConditions(e.target.value)}
+                />
+              </FormField>
+              <FormField id="pt-rep-med" label={t("reportedMedName")}>
+                <Input
+                  id="pt-rep-med"
+                  value={reportedMedName}
+                  onChange={(e) => setReportedMedName(e.target.value)}
+                />
+              </FormField>
+              <Button type="submit" variant="secondary" loading={busyKey === "clinical-report"}>
+                {t("submitClinicalReportBtn")}
+              </Button>
+            </form>
+            {reportedUpdates.length > 0 && (
+              <div className="space-y-1.5 border-t border-border pt-2">
+                {reportedUpdates.slice(0, 4).map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-surface-subtle px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="truncate font-mono text-[11px] text-foreground">
+                      {JSON.stringify(u.payload_json)}
+                    </span>
+                    <StatusBadge
+                      label={
+                        u.status === "accepted"
+                          ? t("statusAccepted")
+                          : u.status === "rejected"
+                            ? t("statusRejected")
+                            : t("statusPending")
+                      }
+                      tone={
+                        u.status === "accepted"
+                          ? "success"
+                          : u.status === "rejected"
+                            ? "danger"
+                            : "warning"
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

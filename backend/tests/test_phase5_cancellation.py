@@ -57,6 +57,7 @@ async def test_unpaid_cancel_voids_bill_and_isolates_other_visit(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Unpaid cancel voids only the cancelled visit's bill/discount and leaves a second visit untouched."""
     front_desk = await auth_headers_for("front_desk")
@@ -64,6 +65,7 @@ async def test_unpaid_cancel_voids_bill_and_isolates_other_visit(
     patient_headers = await auth_headers_for("patient")
 
     patient, doc_id = await _setup_patient_and_doctor(client, front_desk, doctor, "+919800000014")
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
     future_date = date.today() + timedelta(days=3)
 
     b1, slot_1 = await _book_visit(client, front_desk, patient["id"], doc_id, future_date, slot_idx=0)
@@ -156,6 +158,7 @@ async def test_paid_online_before_and_after_cutoff_and_invoice_credit_note(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Paid online before cutoff gets 100% refund request; after cutoff uses policy %; invoice gets credit note."""
     front_desk = await auth_headers_for("front_desk")
@@ -163,6 +166,7 @@ async def test_paid_online_before_and_after_cutoff_and_invoice_credit_note(
     patient_headers = await auth_headers_for("patient")
 
     patient, doc_id = await _setup_patient_and_doctor(client, front_desk, doctor, "+919800000014")
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
 
     # 1. Before cutoff (+5 days -> default 100%)
     far_date = date.today() + timedelta(days=5)
@@ -272,6 +276,7 @@ async def test_lab_orders_cancel_unstarted_keep_collected(
     client: AsyncClient,
     db_session: AsyncSession,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Unstarted lab order is cancelled; collected-sample lab order stays and is reported."""
     front_desk = await auth_headers_for("front_desk")
@@ -279,6 +284,7 @@ async def test_lab_orders_cancel_unstarted_keep_collected(
     patient_headers = await auth_headers_for("patient")
 
     patient, doc_id = await _setup_patient_and_doctor(client, front_desk, doctor, "+919800000014")
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
     b1, _ = await _book_visit(client, front_desk, patient["id"], doc_id, date.today() + timedelta(days=2), slot_idx=0)
     vid = uuid.UUID(b1["visit"]["id"])
 

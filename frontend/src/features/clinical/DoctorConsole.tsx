@@ -14,6 +14,7 @@ import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { WsStatusBanner } from "@/components/WsStatusBanner";
 import { ReviewQueuePanel } from "@/features/clinical/ReviewQueuePanel";
+import { ReportedUpdatesPanel } from "@/features/patients/ReportedUpdatesPanel";
 import { PrescriptionBuilder } from "@/features/pharmacy/PrescriptionBuilder";
 import { apiClient, extractApiError } from "@/lib/api";
 import type { components } from "@/lib/api.schema";
@@ -1120,6 +1121,13 @@ export function DoctorConsole() {
           </div>
         </form>
       </Modal>
+
+      <ReportedUpdatesPanel
+        canDecide={canWriteClinical}
+        onDecided={() => {
+          if (selectedVisitId) void loadSummary(selectedVisitId);
+        }}
+      />
 
       <ReviewQueuePanel doctorId={doctorId} />
     </div>

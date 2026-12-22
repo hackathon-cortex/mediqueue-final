@@ -14,20 +14,30 @@ from app.core.audit import serialize_model, write_audit
 from app.core.db import IST, utc_now
 from app.core.deps import CurrentUser
 from app.core.ids import next_daily_business_id
-from app.modules.auth.service import link_user_patient_id
+from app.modules.auth.service import (
+    check_phone_available,
+    link_user_patient_id,
+    send_otp,
+    update_user_phone,
+    verify_otp_challenge,
+    verify_phone_token,
+)
 from app.modules.patients.models import (
     Patient,
     PatientAlias,
     PatientMerge,
     PatientRegistration,
+    PatientReportedUpdate,
 )
 from app.modules.patients.schemas import (
     PatientAliasCreate,
+    PatientClaimRequest,
     PatientCreate,
     PatientHistoryResponse,
     PatientMergeRequest,
     PatientRead,
     PatientRenewalRequest,
+    PatientReportedUpdateDecisionRequest,
     PatientTempCreateRequest,
     PatientUpdate,
 )
@@ -270,12 +280,6 @@ async def register_patient(
 ) -> Patient:
     """Register a patient with daily PAT- ID and REG- validity certificate."""
     patient = await _create_patient_record(db, payload=payload, actor_id=actor.id)
-
-    if patient.phone:
-        linked_user_id = await link_user_patient_id(db, patient.phone, patient.id)
-        if linked_user_id is not None:
-            patient.user_id = linked_user_id
-            await db.flush()
 
     await write_audit(
         db,
@@ -790,6 +794,10 @@ async def get_patient_dto(db: AsyncSession, patient_id: uuid.UUID) -> PatientRea
     return await to_patient_read(db, patient)
 
 
+_PATIENT_DIRECT_FIELDS = {"address", "emergency_contact", "blood_group", "preferred_language"}
+_PATIENT_CLINICAL_REPORT_FIELDS = {"allergies", "chronic_conditions", "current_medicines"}
+
+
 async def update_patient(
     db: AsyncSession,
     *,
@@ -798,7 +806,7 @@ async def update_patient(
     actor: CurrentUser,
     ip_address: str,
 ) -> Patient:
-    """Update patient demographics, phone, allergies, chronic conditions, or medicines."""
+    """Update patient demographics/clinical fields (patients stage clinical edits for clinician approval)."""
     patient = await get_patient_by_id(
         db,
         patient_id=patient_id,
@@ -807,8 +815,62 @@ async def update_patient(
         audit_read=False,
     )
     before = serialize_model(patient)
-
     updates = payload.model_dump(exclude_unset=True)
+
+    if actor.role == "patient":
+        disallowed = sorted(
+            set(updates.keys()) - _PATIENT_DIRECT_FIELDS - _PATIENT_CLINICAL_REPORT_FIELDS
+        )
+        if disallowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Patients cannot directly modify {', '.join(disallowed)}. "
+                    "Use the verified phone-change endpoint for phone updates."
+                ),
+            )
+        clinical_staged = {
+            k: updates.pop(k) for k in list(updates.keys()) if k in _PATIENT_CLINICAL_REPORT_FIELDS
+        }
+        if clinical_staged:
+            staged = PatientReportedUpdate(
+                patient_id=patient.id,
+                submitted_by=actor.id,
+                payload_json=clinical_staged,
+                status="pending",
+            )
+            db.add(staged)
+            await db.flush()
+            await write_audit(
+                db,
+                user_id=actor.id,
+                user_role=actor.role,
+                action="patient_reported_update_submitted",
+                entity_type="patient_reported_update",
+                entity_id=staged.id,
+                after={"patient_id": str(patient.id), "fields": sorted(clinical_staged.keys())},
+                ip_address=ip_address,
+            )
+
+        if updates:
+            for field, value in updates.items():
+                setattr(patient, field, value)
+            await db.flush()
+            await write_audit(
+                db,
+                user_id=actor.id,
+                user_role=actor.role,
+                action="update",
+                entity_type="patient",
+                entity_id=patient.id,
+                before=before,
+                after=serialize_model(patient),
+                ip_address=ip_address,
+            )
+        await db.commit()
+        await db.refresh(patient)
+        return patient
+
     if "phone" in updates and updates["phone"] is not None:
         updates["phone"] = normalize_phone(updates["phone"])
     for field, value in updates.items():
@@ -824,6 +886,246 @@ async def update_patient(
         entity_id=patient.id,
         before=before,
         after=serialize_model(patient),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(patient)
+    return patient
+
+
+async def list_reported_updates(
+    db: AsyncSession,
+    *,
+    actor: CurrentUser,
+    patient_id: uuid.UUID | None = None,
+    status_filter: str | None = None,
+) -> list[PatientReportedUpdate]:
+    """List patient-reported clinical updates (patients see only their own)."""
+    stmt = select(PatientReportedUpdate).where(PatientReportedUpdate.is_deleted.is_(False))
+    if actor.role == "patient":
+        if patient_id is not None and patient_id != actor.patient_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Patients may only view their own reported updates",
+            )
+        if actor.patient_id is None:
+            return []
+        stmt = stmt.where(PatientReportedUpdate.patient_id == actor.patient_id)
+    elif patient_id is not None:
+        stmt = stmt.where(PatientReportedUpdate.patient_id == patient_id)
+
+    if status_filter:
+        stmt = stmt.where(PatientReportedUpdate.status == status_filter)
+    stmt = stmt.order_by(PatientReportedUpdate.created_at.desc())
+    return list((await db.execute(stmt)).scalars().all())
+
+
+async def decide_reported_update(
+    db: AsyncSession,
+    *,
+    update_id: uuid.UUID,
+    payload: PatientReportedUpdateDecisionRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> PatientReportedUpdate:
+    """Clinician accept or reject a staged patient-reported clinical update."""
+    update_row = (
+        await db.execute(
+            select(PatientReportedUpdate).where(
+                PatientReportedUpdate.id == update_id,
+                PatientReportedUpdate.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if update_row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reported update not found")
+    if update_row.status != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Reported update already {update_row.status}",
+        )
+
+    patient = (
+        await db.execute(
+            select(Patient).where(
+                Patient.id == update_row.patient_id,
+                Patient.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if patient is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found")
+
+    now_utc = utc_now()
+    if payload.decision == "accepted":
+        pat_before = serialize_model(patient)
+        for field in _PATIENT_CLINICAL_REPORT_FIELDS:
+            if field in update_row.payload_json:
+                setattr(patient, field, update_row.payload_json[field])
+        await db.flush()
+        await write_audit(
+            db,
+            user_id=actor.id,
+            user_role=actor.role,
+            action="update",
+            entity_type="patient",
+            entity_id=patient.id,
+            before=pat_before,
+            after=serialize_model(patient),
+            ip_address=ip_address,
+        )
+
+    update_row.status = payload.decision
+    update_row.reviewed_by = actor.id
+    update_row.reviewed_at = now_utc
+    update_row.review_notes = payload.review_notes
+    await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action=f"patient_reported_update_{payload.decision}",
+        entity_type="patient_reported_update",
+        entity_id=update_row.id,
+        after={
+            "patient_id": str(patient.id),
+            "status": update_row.status,
+            "review_notes": payload.review_notes,
+        },
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(update_row)
+    return update_row
+
+
+async def request_phone_change(
+    db: AsyncSession,
+    *,
+    patient_id: uuid.UUID,
+    new_phone: str,
+    actor: CurrentUser,
+    ip_address: str,
+):
+    """Step 1 of two-step phone change: check uniqueness and send OTP to the new number."""
+    patient = await get_patient_by_id(
+        db,
+        patient_id=patient_id,
+        actor=actor,
+        ip_address=ip_address,
+        audit_read=False,
+    )
+    norm_new = await check_phone_available(
+        db,
+        phone=new_phone,
+        exclude_user_id=patient.user_id,
+    )
+    return await send_otp(db, phone=norm_new, ip_address=ip_address)
+
+
+async def confirm_phone_change(
+    db: AsyncSession,
+    *,
+    patient_id: uuid.UUID,
+    new_phone: str,
+    otp: str,
+    actor: CurrentUser,
+    ip_address: str,
+) -> Patient:
+    """Step 2 of two-step phone change: verify OTP on new number and update Patient + UserAccount atomically."""
+    patient = await get_patient_by_id(
+        db,
+        patient_id=patient_id,
+        actor=actor,
+        ip_address=ip_address,
+        audit_read=False,
+    )
+    norm_new = normalize_phone(new_phone)
+    await check_phone_available(db, phone=norm_new, exclude_user_id=patient.user_id)
+    await verify_otp_challenge(
+        db,
+        phone=norm_new,
+        otp=otp,
+        ip_address=ip_address,
+        issue_tokens_if_user_exists=False,
+    )
+
+    before = serialize_model(patient)
+    patient.phone = norm_new
+    if patient.user_id is not None:
+        await update_user_phone(db, user_id=patient.user_id, new_phone=norm_new)
+
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="phone_changed",
+        entity_type="patient",
+        entity_id=patient.id,
+        before={"phone": before.get("phone")},
+        after={"phone": norm_new},
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(patient)
+    return patient
+
+
+async def claim_patient_record(
+    db: AsyncSession,
+    *,
+    payload: PatientClaimRequest,
+    actor: CurrentUser,
+    ip_address: str,
+) -> Patient:
+    """Link an authenticated patient user account to an existing PAT- record after OTP verification."""
+    code = payload.patient_code.strip().upper()
+    patient = (
+        await db.execute(
+            select(Patient).where(
+                func.upper(Patient.patient_code) == code,
+                Patient.is_deleted.is_(False),
+                Patient.merged_into_patient_id.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if patient is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient record not found")
+    if not patient.phone:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Patient record has no registered phone number to verify",
+        )
+    if patient.user_id is not None and patient.user_id != actor.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Patient record is already linked to another user account",
+        )
+
+    norm_phone = await verify_phone_token(
+        db,
+        verification_token=payload.verification_token,
+        phone=patient.phone,
+    )
+    await link_user_patient_id(
+        db,
+        norm_phone,
+        patient.id,
+        verified_claim=True,
+        user_id=actor.id,
+    )
+    patient.user_id = actor.id
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="patient_claimed",
+        entity_type="patient",
+        entity_id=patient.id,
+        after={"patient_code": patient.patient_code, "user_id": str(actor.id)},
         ip_address=ip_address,
     )
     await db.commit()

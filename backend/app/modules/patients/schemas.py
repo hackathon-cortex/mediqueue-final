@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -59,10 +59,55 @@ class PatientUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=500)
     blood_group: str | None = Field(default=None, max_length=12)
     emergency_contact: str | None = Field(default=None, max_length=160)
+    preferred_language: str | None = Field(default=None, pattern="^(en|hi|gu)$")
     allergies: list[AllergyItem] | None = None
     chronic_conditions: list[str] | None = None
     current_medicines: list[CurrentMedicineItem] | None = None
     background_notes: str | None = Field(default=None, max_length=1000)
+
+
+class PatientReportedUpdateRead(BaseModel):
+    """Patient-submitted clinical update awaiting or after clinician review."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    submitted_by: uuid.UUID
+    payload_json: dict[str, Any]
+    status: str
+    reviewed_by: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    review_notes: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PatientReportedUpdateDecisionRequest(BaseModel):
+    """Clinician accept/reject decision for a patient-reported clinical update."""
+
+    decision: Literal["accepted", "rejected"]
+    review_notes: str | None = Field(default=None, max_length=500)
+
+
+class PhoneChangeRequest(BaseModel):
+    """Step 1 of two-step phone change: send OTP to new phone number."""
+
+    new_phone: str = Field(min_length=6, max_length=32)
+
+
+class PhoneChangeConfirmRequest(BaseModel):
+    """Step 2 of two-step phone change: verify OTP and update phone atomically."""
+
+    new_phone: str = Field(min_length=6, max_length=32)
+    otp: str = Field(min_length=4, max_length=12)
+
+
+class PatientClaimRequest(BaseModel):
+    """Verified claim linking an authenticated patient user account to an existing PAT- record."""
+
+    patient_code: str = Field(min_length=3, max_length=32)
+    verification_token: str = Field(min_length=10, max_length=2000)
 
 
 class PatientTempCreateRequest(BaseModel):
@@ -137,6 +182,7 @@ class PatientRead(BaseModel):
     address: str | None
     blood_group: str | None
     emergency_contact: str | None
+    preferred_language: str = "en"
     allergies: list[dict[str, Any]]
     chronic_conditions: list[str]
     current_medicines: list[dict[str, Any]]

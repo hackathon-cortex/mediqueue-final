@@ -26,6 +26,7 @@ class PatientSignupRequest(BaseModel):
     phone: str = Field(min_length=6, max_length=32)
     email: str = Field(min_length=5, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=8, max_length=128)
+    verification_token: str = Field(min_length=10, max_length=2000)
     age: int | None = Field(default=None, ge=0, le=130)
     gender: str = Field(default="other", pattern="^(male|female|other)$")
 
@@ -74,6 +75,7 @@ class OtpResponse(BaseModel):
     status: str
     phone: str
     verified: bool = False
+    verification_token: str | None = None
     tokens: TokenResponse | None = None
 
 

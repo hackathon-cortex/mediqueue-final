@@ -13,6 +13,7 @@ from app.core.config import settings
 async def test_prescriptions_safety_fefo_substitutes_po_ward_and_stock_safety(
     client: AsyncClient,
     auth_headers_for,
+    claim_patient_for,
 ) -> None:
     """Verify full Rx/pharmacy workflow, RBAC, FEFO, safety warnings, and non-negative stock."""
     front_desk = await auth_headers_for("front_desk")
@@ -118,6 +119,7 @@ async def test_prescriptions_safety_fefo_substitutes_po_ward_and_stock_safety(
             },
         )
     ).json()
+    await claim_patient_for(patient_headers, patient["patient_code"], "+919800000014")
     visit_id = (
         await client.post(
             "/api/v1/appointments",

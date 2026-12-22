@@ -73,6 +73,21 @@ def decode_token(token: str) -> dict[str, Any]:
     return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
 
 
+def create_phone_verification_token(*, phone: str, challenge_id: uuid.UUID) -> str:
+    """Create a short-lived JWT proving OTP verification for a phone number."""
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=15)
+    payload: dict[str, Any] = {
+        "sub": str(challenge_id),
+        "phone": phone,
+        "type": "phone_verification",
+        "jti": str(uuid.uuid4()),
+        "iat": int(now.timestamp()),
+        "exp": int(expire.timestamp()),
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
 def generate_otp(length: int = 6) -> str:
     """Generate a numeric OTP code."""
     return "".join(str(secrets.randbelow(10)) for _ in range(length))

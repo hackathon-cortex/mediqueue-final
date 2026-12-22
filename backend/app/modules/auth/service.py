@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.core.security import (
     create_access_token,
+    create_phone_verification_token,
     create_refresh_token,
     decode_token,
     generate_otp,
@@ -165,22 +166,139 @@ async def create_user_account(
     return user
 
 
-async def link_user_patient_id(db: AsyncSession, phone: str, patient_id: uuid.UUID) -> uuid.UUID | None:
-    """Ensure a patient user account exists or link patient_id to an existing account by phone."""
-    user = (
+def _normalize_auth_phone(phone: str) -> str:
+    """Normalize Indian/E.164 phone strings consistently for OTP and account uniqueness."""
+    import re
+
+    cleaned = re.sub(r"[\s\-()]", "", phone.strip())
+    if not cleaned:
+        return phone.strip()
+    if cleaned.startswith("+"):
+        return cleaned
+    if len(cleaned) == 10 and cleaned.isdigit():
+        return f"+91{cleaned}"
+    return cleaned
+
+
+async def link_user_patient_id(
+    db: AsyncSession,
+    phone: str,
+    patient_id: uuid.UUID,
+    *,
+    verified_claim: bool = False,
+    user_id: uuid.UUID | None = None,
+) -> uuid.UUID | None:
+    """Link patient_id to a UserAccount ONLY after a verified phone/identity claim."""
+    if not verified_claim:
+        return None
+    norm_phone = _normalize_auth_phone(phone)
+    if user_id is not None:
+        stmt = select(UserAccount).where(
+            UserAccount.id == user_id,
+            UserAccount.is_deleted.is_(False),
+        )
+    else:
+        stmt = select(UserAccount).where(
+            UserAccount.phone == norm_phone,
+            UserAccount.is_deleted.is_(False),
+        )
+    user = (await db.execute(stmt)).scalar_one_or_none()
+    if user is None:
+        return None
+    if user.patient_id is not None and user.patient_id != patient_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User account is already linked to a different patient record",
+        )
+    if user.patient_id is None:
+        user.patient_id = patient_id
+        await db.flush()
+    return user.id
+
+
+async def check_phone_available(
+    db: AsyncSession,
+    *,
+    phone: str,
+    exclude_user_id: uuid.UUID | None = None,
+) -> str:
+    """Ensure a normalized phone number is not already used by another active UserAccount."""
+    norm_phone = _normalize_auth_phone(phone)
+    stmt = select(UserAccount).where(
+        UserAccount.phone == norm_phone,
+        UserAccount.is_deleted.is_(False),
+    )
+    if exclude_user_id is not None:
+        stmt = stmt.where(UserAccount.id != exclude_user_id)
+    existing = (await db.execute(stmt)).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this phone number already exists",
+        )
+    return norm_phone
+
+
+async def update_user_phone(db: AsyncSession, *, user_id: uuid.UUID, new_phone: str) -> None:
+    """Atomically update UserAccount.phone after verifying uniqueness."""
+    norm_phone = await check_phone_available(db, phone=new_phone, exclude_user_id=user_id)
+    user = await db.get(UserAccount, user_id)
+    if user is not None and not user.is_deleted:
+        user.phone = norm_phone
+        await db.flush()
+
+
+async def verify_phone_token(
+    db: AsyncSession,
+    *,
+    verification_token: str,
+    phone: str,
+) -> str:
+    """Validate an OTP phone_verification JWT and matching verified OtpChallenge row."""
+    norm_phone = _normalize_auth_phone(phone)
+    try:
+        payload = decode_token(verification_token)
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired phone verification token",
+        ) from exc
+
+    if payload.get("type") != "phone_verification" or not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid phone verification token",
+        )
+    token_phone = _normalize_auth_phone(str(payload.get("phone") or ""))
+    if token_phone != norm_phone:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification token does not match phone number",
+        )
+    try:
+        challenge_id = uuid.UUID(str(payload["sub"]))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid phone verification challenge reference",
+        ) from exc
+
+    challenge = (
         await db.execute(
-            select(UserAccount).where(
-                UserAccount.phone == phone,
-                UserAccount.is_deleted.is_(False),
+            select(OtpChallenge).where(
+                OtpChallenge.id == challenge_id,
+                OtpChallenge.phone == norm_phone,
+                OtpChallenge.is_deleted.is_(False),
+                OtpChallenge.verified_at.is_not(None),
             )
         )
     ).scalar_one_or_none()
-    if user is not None:
-        if user.patient_id is None:
-            user.patient_id = patient_id
-            await db.flush()
-        return user.id
-    return None
+    if challenge is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Phone OTP verification not found or incomplete",
+        )
+    return norm_phone
 
 
 async def _issue_tokens(
@@ -294,23 +412,24 @@ async def send_otp(
     ip_address: str,
 ) -> OtpResponse:
     """Generate and persist a short-lived OTP challenge with sliding-window rate limiting."""
+    norm_phone = _normalize_auth_phone(phone)
     _enforce_rate_limit(
-        f"otp:{phone.strip()}",
+        f"otp:{norm_phone}",
         max_hits=settings.OTP_RATE_LIMIT_MAX,
         window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
     )
     otp = generate_otp(6)
     challenge = OtpChallenge(
-        phone=phone,
-        otp_hash=hash_otp(phone, otp),
+        phone=norm_phone,
+        otp_hash=hash_otp(norm_phone, otp),
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
     )
     db.add(challenge)
     await db.flush()
 
     if settings.APP_ENV == "development":
-        logger.warning("[DEV OTP] phone=%s otp=%s", phone, otp)
-        print(f"[DEV OTP] phone={phone} otp={otp}", flush=True)
+        logger.warning("[DEV OTP] phone=%s otp=%s", norm_phone, otp)
+        print(f"[DEV OTP] phone={norm_phone} otp={otp}", flush=True)
 
     await write_audit(
         db,
@@ -319,11 +438,11 @@ async def send_otp(
         action="otp_sent",
         entity_type="otp_challenge",
         entity_id=challenge.id,
-        after={"phone": phone},
+        after={"phone": norm_phone},
         ip_address=ip_address,
     )
     await db.commit()
-    return OtpResponse(status="otp_sent", phone=phone, verified=False)
+    return OtpResponse(status="otp_sent", phone=norm_phone, verified=False)
 
 
 async def verify_otp_challenge(
@@ -335,10 +454,11 @@ async def verify_otp_challenge(
     issue_tokens_if_user_exists: bool = True,
 ) -> OtpResponse:
     """Verify the latest unverified OTP challenge for a phone number."""
+    norm_phone = _normalize_auth_phone(phone)
     stmt = (
         select(OtpChallenge)
         .where(
-            OtpChallenge.phone == phone,
+            OtpChallenge.phone == norm_phone,
             OtpChallenge.is_deleted.is_(False),
             OtpChallenge.verified_at.is_(None),
         )
@@ -358,13 +478,18 @@ async def verify_otp_challenge(
     if challenge.attempts >= 5:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="OTP attempts exceeded")
 
-    if challenge.otp_hash != hash_otp(phone, otp):
+    if challenge.otp_hash != hash_otp(norm_phone, otp):
         challenge.attempts += 1
         await db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid OTP")
 
     challenge.verified_at = now
     await db.flush()
+
+    verification_token = create_phone_verification_token(
+        phone=norm_phone,
+        challenge_id=challenge.id,
+    )
 
     tokens: TokenResponse | None = None
     if issue_tokens_if_user_exists:
@@ -373,7 +498,7 @@ async def verify_otp_challenge(
                 select(UserAccount, Role.name)
                 .join(Role, UserAccount.role_id == Role.id)
                 .where(
-                    UserAccount.phone == phone,
+                    UserAccount.phone == norm_phone,
                     UserAccount.is_deleted.is_(False),
                     UserAccount.is_active.is_(True),
                 )
@@ -391,11 +516,17 @@ async def verify_otp_challenge(
         action="otp_verified",
         entity_type="otp_challenge",
         entity_id=challenge.id,
-        after={"phone": phone, "user_linked": tokens is not None},
+        after={"phone": norm_phone, "user_linked": tokens is not None},
         ip_address=ip_address,
     )
     await db.commit()
-    return OtpResponse(status="verified", phone=phone, verified=True, tokens=tokens)
+    return OtpResponse(
+        status="verified",
+        phone=norm_phone,
+        verified=True,
+        verification_token=verification_token,
+        tokens=tokens,
+    )
 
 
 async def signup_patient(
@@ -405,7 +536,7 @@ async def signup_patient(
     ip_address: str,
     user_agent: str | None,
 ) -> TokenResponse:
-    """Register a new patient user account and linked PAT- record, then issue JWT tokens."""
+    """Register a new patient user account after verifying phone OTP, then issue JWT tokens."""
     from app.modules.patients.service import register_patient_for_signup
 
     _enforce_rate_limit(
@@ -414,6 +545,11 @@ async def signup_patient(
         window_seconds=settings.OTP_RATE_LIMIT_WINDOW_SECONDS,
     )
     email_norm = payload.email.strip().lower()
+    norm_phone = await verify_phone_token(
+        db,
+        verification_token=payload.verification_token,
+        phone=payload.phone,
+    )
 
     dup_user = (
         await db.execute(
@@ -429,18 +565,21 @@ async def signup_patient(
             detail="An account with this email already exists",
         )
 
+    await check_phone_available(db, phone=norm_phone)
+
     user = await create_user_account(
         db,
         username=email_norm,
         role_name="patient",
         password=payload.password,
         email=email_norm,
+        phone=norm_phone,
     )
     patient_id, patient_code, norm_phone = await register_patient_for_signup(
         db,
         user_id=user.id,
         full_name=payload.full_name.strip(),
-        phone=payload.phone,
+        phone=norm_phone,
         age=payload.age,
         gender=payload.gender,
         ip_address=ip_address,

@@ -86,7 +86,9 @@
     "passwordMismatchError": "नए पासवर्ड मेल नहीं खाते।",
     "passwordSameError": "नया पासवर्ड वर्तमान पासवर्ड से अलग होना चाहिए।",
     "passwordChangedSuccess": "पासवर्ड सफलतापूर्वक बदल दिया गया।",
-    "changePasswordFailed": "पासवर्ड अपडेट नहीं हो सका। कृपया अपना वर्तमान पासवर्ड जांचें।"
+    "changePasswordFailed": "पासवर्ड अपडेट नहीं हो सका। कृपया अपना वर्तमान पासवर्ड जांचें।",
+    "verifyOtpBtn": "फ़ोन सत्यापित करें",
+    "phoneVerifiedBadge": "फ़ोन सत्यापित"
   },
   "nav": {
     "reception": "रिसेप्शन और टोकन",
@@ -844,7 +846,33 @@
     "paymentMockHint": "निर्धारित गेटवे से भुगतान पूरा करें। सत्यापन के बाद स्थिति अपने आप अपडेट हो जाएगी।",
     "paymentRefreshBtn": "स्थिति रिफ्रेश करें",
     "apptCancelledToast": "अपॉइंटमेंट रद्द हो गई",
-    "noPatientProfileHint": "इस खाते से कोई लिंक किया गया रोगी प्रोफ़ाइल नहीं मिला। कृपया रिसेप्शन पर पंजीकरण करें या अपना मोबाइल नंबर सत्यापित करें।"
+    "noPatientProfileHint": "इस खाते से कोई लिंक किया गया रोगी प्रोफ़ाइल नहीं मिला। कृपया रिसेप्शन पर पंजीकरण करें या अपना मोबाइल नंबर सत्यापित करें।",
+    "selfServiceTitle": "स्व-सेवा प्रोफ़ाइल और फ़ोन",
+    "addressLabel": "पता",
+    "emergencyContactLabel": "आपातकालीन संपर्क",
+    "bloodGroupLabel": "रक्त समूह",
+    "preferredLanguageLabel": "पसंदीदा भाषा",
+    "saveProfileBtn": "प्रोफ़ाइल सहेजें",
+    "profileSavedToast": "प्रोफ़ाइल अपडेट की गई",
+    "phoneChangeTitle": "पंजीकृत फ़ोन बदलें (OTP आवश्यक)",
+    "newPhoneLabel": "नया मोबाइल नंबर",
+    "requestPhoneOtpBtn": "नए नंबर पर OTP भेजें",
+    "confirmPhoneBtn": "नया फ़ोन पुष्टि करें",
+    "phoneChangedToast": "फ़ोन नंबर अपडेट हो गया",
+    "reportedUpdatesTitle": "रोगी द्वारा बताए गए क्लिनिकल अपडेट",
+    "reportedUpdatesHint": "एलर्जी, पुरानी बीमारियां और दवाइयाँ सत्यापित रिकॉर्ड में जुड़ने से पहले चिकित्सक समीक्षा की प्रतीक्षा में रहती हैं।",
+    "reportedAllergySubstance": "एलर्जी पदार्थ",
+    "reportedConditionsLabel": "पुरानी बीमारियां (कॉमा से अलग)",
+    "reportedMedName": "वर्तमान दवाई",
+    "submitClinicalReportBtn": "चिकित्सक समीक्षा के लिए भेजें",
+    "clinicalReportSubmittedToast": "अपडेट चिकित्सक समीक्षा के लिए भेजा गया",
+    "acceptUpdateBtn": "स्वीकार करें",
+    "rejectUpdateBtn": "अस्वीकार करें",
+    "reviewNotesPlaceholder": "वैकल्पिक चिकित्सक टिप्पणी",
+    "updateDecidedToast": "अपडेट पर निर्णय सहेजा गया",
+    "statusAccepted": "स्वीकृत",
+    "statusRejected": "अस्वीकृत",
+    "statusPending": "समीक्षा लंबित"
   },
   "modules": {
     "reception": {
