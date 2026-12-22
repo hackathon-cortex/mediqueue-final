@@ -1,5 +1,6 @@
 "use client";
 
+import { Activity } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 
@@ -9,6 +10,7 @@ import { Input } from "@/components/Input";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Select } from "@/components/Select";
 import { useToast } from "@/components/Toast";
+import { BRAND } from "@/config/brand";
 import { extractApiError } from "@/lib/api";
 import { ROLE_HOME_ROUTES, useAuth } from "@/lib/auth";
 import { Link, useRouter } from "@/lib/i18n";
@@ -17,7 +19,6 @@ type BusyAction = "staff" | "sendOtp" | "patient" | "signup" | null;
 
 export default function LoginPage() {
   const t = useTranslations("auth");
-  const tApp = useTranslations("app");
   const { loginPassword, signupPatient, sendOtp, loginOtp } = useAuth();
   const { pushToast } = useToast();
   const router = useRouter();
@@ -117,19 +118,24 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-surface-page p-4 sm:p-6">
-      <div className="mb-4 flex w-full max-w-md flex-wrap items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-sm font-bold text-primary">
-          {tApp("title")}
-        </span>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-mesh p-4 sm:p-6">
+      <div className="mb-5 flex w-full max-w-md flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-500 shadow-md shadow-teal-200/70">
+            <Activity className="h-5 w-5 text-white" aria-hidden="true" />
+          </div>
+          <span className="truncate font-display text-2xl font-bold tracking-tight text-text-primary">
+            {BRAND.productName}
+          </span>
+        </div>
         <LanguageSwitcher />
       </div>
 
-      <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-medium sm:p-8">
-        <h1 className="text-xl font-bold text-foreground">{t("title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+      <div className="glass-card w-full max-w-md rounded-2xl p-6 sm:p-8">
+        <h1 className="font-display text-xl font-bold text-text-primary">{t("title")}</h1>
+        <p className="mt-1 text-sm text-text-tertiary">{t("subtitle")}</p>
 
-        <div className="mt-5 grid grid-cols-1 gap-1.5 rounded-lg bg-surface-subtle p-1 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-1.5 rounded-2xl border border-teal-200/60 bg-teal-50/70 p-1 sm:grid-cols-3">
           <Button
             type="button"
             variant={tab === "staff" ? "primary" : "ghost"}
