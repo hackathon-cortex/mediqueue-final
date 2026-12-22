@@ -18,7 +18,6 @@ from app.modules.appointments.schemas import (
     AppointmentBookingResponse,
     AppointmentBookRequest,
     AppointmentCancelRequest,
-    AppointmentRead,
     CancellationPreviewResponse,
     CancellationSummaryResponse,
     CheckInResponse,

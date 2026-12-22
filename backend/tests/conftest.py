@@ -1,10 +1,16 @@
-"""Pytest fixtures for HMS backend."""
+"""Pytest fixtures for HMS backend (SQLite fast-path + Alembic-migrated PostgreSQL mode)."""
 
+import asyncio
+import os
+import subprocess
+import sys
 from collections.abc import AsyncGenerator, Callable, Coroutine
+from pathlib import Path
 from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
@@ -14,15 +20,69 @@ from app.modules.auth.service import _RATE_BUCKETS
 from seed.seed_core import DEV_DEFAULT_PASSWORD, SEED_USERS, seed_core_data
 
 TEST_DB_URL = settings.TEST_DATABASE_URL or "sqlite+aiosqlite:///:memory:"
+IS_POSTGRES = TEST_DB_URL.startswith("postgresql")
 settings.BCRYPT_ROUNDS = 4
 
 
-@pytest.fixture
-async def db_session() -> AsyncGenerator[AsyncSession, None]:
-    """Create a fresh isolated database schema and seeded core data per test."""
+async def _prepare_postgres_schema() -> None:
+    """Drop and recreate the public schema cleanly, then run `alembic upgrade head`."""
     engine = create_async_engine(TEST_DB_URL, echo=False)
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+    await engine.dispose()
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    env["DATABASE_URL"] = TEST_DB_URL
+    proc = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"alembic upgrade head failed on TEST_DATABASE_URL:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+
+@pytest.fixture(scope="session")
+def _pg_migrated_schema() -> None:
+    """Apply Alembic migrations once per test session when testing against PostgreSQL."""
+    if IS_POSTGRES:
+        asyncio.run(_prepare_postgres_schema())
+
+
+@pytest.fixture
+async def db_session(_pg_migrated_schema: None) -> AsyncGenerator[AsyncSession, None]:
+    """Create a fresh isolated database state and seeded core data per test."""
+    engine = create_async_engine(TEST_DB_URL, echo=False)
+    if not IS_POSTGRES:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    else:
+        async with engine.begin() as conn:
+            tables = (
+                await conn.execute(
+                    text(
+                        "SELECT tablename FROM pg_tables "
+                        "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+                    )
+                )
+            ).scalars().all()
+            if tables:
+                quoted = ", ".join(f'"{t}"' for t in tables)
+                await conn.execute(text(f"TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE"))
+            seqs = (
+                await conn.execute(
+                    text("SELECT sequencename FROM pg_sequences WHERE schemaname = 'public'")
+                )
+            ).scalars().all()
+            for seq_name in seqs:
+                await conn.execute(text(f'ALTER SEQUENCE "{seq_name}" RESTART WITH 1'))
 
     session_factory = async_sessionmaker(
         bind=engine,
@@ -40,8 +100,9 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     finally:
         set_session_factory_override(None)
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+    if not IS_POSTGRES:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
     await engine.dispose()
 
 

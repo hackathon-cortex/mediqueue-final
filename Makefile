@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate test seed seed-demo openapi lint
+.PHONY: up down logs migrate test test-pg seed seed-demo openapi lint
 
 up:
 	docker compose up -d --build
@@ -14,6 +14,9 @@ migrate:
 
 test:
 	docker compose exec backend pytest -v
+
+test-pg:
+	docker compose exec backend sh -c 'TEST_DATABASE_URL="postgresql+asyncpg://hms_user:hms_password@postgres:5432/hms_db" pytest -v'
 
 seed:
 	docker compose exec backend python -m seed.seed_core

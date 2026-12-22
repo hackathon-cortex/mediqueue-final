@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
-import { DM_Sans, JetBrains_Mono, Sora } from "next/font/google";
+import localFont from "next/font/local";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -11,22 +11,25 @@ import { routing, type Locale } from "@/i18n/routing";
 import { AuthProvider } from "@/lib/auth";
 import "../globals.css";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans"
+const dmSans = localFont({
+  src: "../../fonts/dm-sans-latin-wght-normal.woff2",
+  weight: "100 1000",
+  variable: "--font-dm-sans",
+  display: "swap"
 });
 
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sora"
+const sora = localFont({
+  src: "../../fonts/sora-latin-wght-normal.woff2",
+  weight: "100 800",
+  variable: "--font-sora",
+  display: "swap"
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-jetbrains"
+const jetbrainsMono = localFont({
+  src: "../../fonts/jetbrains-mono-latin-wght-normal.woff2",
+  weight: "100 800",
+  variable: "--font-jetbrains",
+  display: "swap"
 });
 
 export const metadata: Metadata = {

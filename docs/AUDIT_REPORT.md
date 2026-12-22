@@ -1,7 +1,7 @@
 # Roshan Multispeciality Hospital HMS — Project Audit Report
 
-**Audit Date:** 2026-12-15  
-**Repository State:** Clean `master` branch (`10f3663 M19: Integration and release`, 21 milestone commits from `M0` through `M19` including `U`)  
+**Audit Date:** 2026-12-22  
+**Repository State:** `main` branch (`9f1c96f` + Hardening Phase 0; `M0`–`M19`, `P1`–`P5`, and Hardening Phase 0 complete)  
 **Source Specification:** `docs/HMS_Workflow_and_Architecture.pdf` & `docs/MASTER_PROMPT.md`
 
 ---
@@ -13,11 +13,11 @@
 - **Git History:** 21 milestone commits (`M0` Bootstrap -> `M1` Foundation -> `M2` Frontend shell -> `M3` Patients -> `M4` Scheduling -> `M5` Appointments/Queue -> `U` Frontend Catch-up -> `M6` Billing -> `M7` Clinical -> `M8` AI Triage -> `M9` Notifications -> `M10` Prescriptions/Pharmacy -> `M11` Lab -> `M12` Radiology -> `M13` Review Scheduling -> `M14` Beds/Admission -> `M15` ICU -> `M16` Staff Ops -> `M17` Admin Command Centre -> `M18` Patient Portal PWA -> `M19` Integration & Release).
 - **Backend Modules (16):** `auth`, `staff`, `patients`, `scheduling`, `appointments`, `clinical`, `ai`, `prescriptions`, `pharmacy`, `billing`, `notifications`, `lab`, `radiology`, `beds`, `icu`, `admin`.
 - **Module Boundary Audit:** `0` cross-module `models.py` imports (`CROSS_MODEL_IMPORTS=0`); all cross-module calls go strictly through `service.py` DTO helpers or `event_bus`.
-- **Database Migrations:** 16 Alembic revisions (`0001_m1_foundation.py` through `0016_m17_admin.py`); `alembic upgrade head --sql` compiles cleanly across all 16 revisions.
-- **API Surface:** 100+ REST endpoints under `/api/v1` documented in `docs/API_CONTRACT.md` and `docs/openapi.json`, plus 4 WebSocket streams (`/ws/queue`, `/ws/beds`, `/ws/alarms`, `/ws/admin`).
-- **Frontend Pages (16 `page.tsx` routes, `0` placeholders remaining):** `/`, `/[locale]`, `/login`, `/kiosk`, `/reception`, `/nurse`, `/doctor`, `/pharmacy`, `/lab`, `/radiology`, `/beds`, `/housekeeping`, `/icu`, `/billing`, `/admin`, `/portal`.
-- **Translations & PWA:** Synchronized `en.json`, `hi.json`, `gu.json`; installable Patient Portal PWA (`public/manifest.json`, `public/icon.svg`, `public/sw.js`).
-- **Tests (`pytest -q` on async SQLite):** **35 passed, 1 skipped** across 18 test files (`test_m19_e2e_and_security.py` includes full end-to-end journey, permission matrix, and OTP/login rate-limiting tests; `test_m10_pharmacy.py::test_postgres_concurrent_dispense_never_negative` is marked `@pytest.mark.postgres` and skipped locally because PostgreSQL/Docker is not installed on this machine).
+- **Database Migrations:** **20** Alembic revisions (`0001_m1_foundation.py` through `0020_phase4_realtime_alarms.py`); `alembic upgrade head --sql` compiles cleanly across all 20 revisions.
+- **API Surface:** **138** REST paths / **164** operations under `/api/v1` documented in `docs/API_CONTRACT.md` and `docs/openapi.json`, plus **5** WebSocket streams (`/ws/queue`, `/ws/beds`, `/ws/alarms`, `/ws/admin`, `/ws/slots`).
+- **Frontend Pages (17 `page.tsx` routes + downtime, `0` placeholders remaining):** `/`, `/[locale]`, `/login`, `/kiosk`, `/reception`, `/nurse`, `/doctor`, `/pharmacy`, `/lab`, `/radiology`, `/beds`, `/housekeeping`, `/icu`, `/billing`, `/admin`, `/portal`, `/downtime`.
+- **Translations & PWA:** Synchronized `en.json`, `hi.json`, `gu.json` (825 keys each); self-hosted offline `next/font/local` fonts; installable Patient Portal PWA (`public/manifest.json`, `public/icon.svg`, `public/sw.js`).
+- **Tests (`pytest -q`):** **72** tests across **23** test files (**69 passed, 3 skipped** on async SQLite; `@pytest.mark.postgres` concurrency tests run on PostgreSQL via Alembic migrations in CI / `make test-pg`).
 
 ### Module-by-Module Implementation Status
 

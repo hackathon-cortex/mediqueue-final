@@ -10,8 +10,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.appointments.models import Appointment, QueueToken, Visit
-from app.modules.billing.models import Bill, DiscountRequest, Invoice, PaymentTransaction, RefundRequest
+from app.modules.appointments.models import Appointment
+from app.modules.billing.models import Bill, DiscountRequest, Invoice, PaymentTransaction
 from app.modules.lab.models import LabOrder
 from app.modules.scheduling.models import AppointmentSlot
 
