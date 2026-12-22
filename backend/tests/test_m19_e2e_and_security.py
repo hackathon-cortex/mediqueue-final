@@ -36,7 +36,11 @@ async def test_demo_seed_idempotent_with_50_patients_and_catalogs(
     assert second["medicines_created"] == 0
 
     admin = await auth_headers_for("admin")
-    pats = (await client.get("/api/v1/patients", headers=admin)).json()
+    assert (await client.get("/api/v1/patients", headers=admin)).status_code == 422
+    pats_res = await client.get("/api/v1/patients?patient_code=PAT-&limit=100", headers=admin)
+    assert pats_res.status_code == 200
+    assert int(pats_res.headers["X-Total-Count"]) >= 50
+    pats = pats_res.json()
     assert len(pats) >= 50
     assert len((await client.get("/api/v1/beds", headers=admin)).json()) >= 8
     assert len((await client.get("/api/v1/lab/catalog", headers=admin)).json()) >= 4

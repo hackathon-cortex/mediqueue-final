@@ -105,7 +105,7 @@ async def test_ws_does_not_exhaust_pg_pool(monkeypatch) -> None:
                 sockets.append(ws)
 
             t0 = time.perf_counter()
-            res = await c.get("/api/v1/patients?q=aa", headers={"Authorization": f"Bearer {token}"})
+            res = await c.get("/api/v1/patients?q=aaa", headers={"Authorization": f"Bearer {token}"})
             elapsed = time.perf_counter() - t0
             assert res.status_code == 200
             assert elapsed < 1.0

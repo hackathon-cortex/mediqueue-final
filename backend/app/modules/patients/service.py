@@ -1,6 +1,7 @@
 """Patients service layer: registration, renewals, aliases, temporary emergency merges, search, and history."""
 
 import calendar
+import hashlib
 import re
 import uuid
 from datetime import datetime, timezone
@@ -38,9 +39,31 @@ from app.modules.patients.schemas import (
     PatientRead,
     PatientRenewalRequest,
     PatientReportedUpdateDecisionRequest,
+    PatientSummary,
     PatientTempCreateRequest,
     PatientUpdate,
 )
+
+_MINIMISED_PATIENT_ROLES = frozenset(
+    {
+        "lab_staff",
+        "lab_doctor",
+        "radiology_staff",
+        "radiologist",
+        "billing",
+        "bed_manager",
+        "pharmacist",
+    }
+)
+
+
+def should_minimise_patient(actor: CurrentUser) -> bool:
+    """Return True when actor belongs to a non-clinical support role needing PatientSummary."""
+    return (
+        actor.role in _MINIMISED_PATIENT_ROLES
+        and not actor.has_permission("clinical:read")
+        and not actor.has_permission("patients:write")
+    )
 
 
 def normalize_phone(phone: str) -> str:
@@ -127,6 +150,30 @@ async def to_patient_read_list(db: AsyncSession, patients: list[Patient]) -> lis
         dto.aliases = aliases_by_pid.get(p.id, [])
         result.append(dto)
     return result
+
+
+async def to_patient_for_actor(
+    db: AsyncSession,
+    patient: Patient,
+    actor: CurrentUser,
+) -> PatientRead | PatientSummary:
+    """Return PatientRead for clinical/front-desk/own patient, or PatientSummary for support roles."""
+    full_dto = await to_patient_read(db, patient)
+    if should_minimise_patient(actor):
+        return PatientSummary.model_validate(full_dto.model_dump())
+    return full_dto
+
+
+async def to_patient_list_for_actor(
+    db: AsyncSession,
+    patients: list[Patient],
+    actor: CurrentUser,
+) -> list[PatientRead | PatientSummary]:
+    """Batch-convert patients with role-appropriate field minimisation."""
+    full_dtos = await to_patient_read_list(db, patients)
+    if should_minimise_patient(actor):
+        return [PatientSummary.model_validate(d.model_dump()) for d in full_dtos]
+    return list(full_dtos)
 
 
 def _assert_patient_access(patient: Patient, actor: CurrentUser) -> None:
@@ -684,9 +731,23 @@ async def search_patients(
     patient_code: str | None = None,
     name: str | None = None,
     q: str | None = None,
+    limit: int = 25,
+    offset: int = 0,
     actor: CurrentUser,
-) -> list[Patient]:
+    ip_address: str = "unknown",
+) -> tuple[list[Patient], int]:
     """Search canonical patients by phone, patient_code, registration_number, name, or alias."""
+    raw_terms = {
+        k: v.strip()
+        for k, v in (("q", q), ("phone", phone), ("patient_code", patient_code), ("name", name))
+        if v is not None and v.strip()
+    }
+    if actor.role != "patient" and (not raw_terms or not any(len(v) >= 3 for v in raw_terms.values())):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="At least one search filter (q, phone, patient_code, or name) with >= 3 characters is required",
+        )
+
     stmt = select(Patient).where(
         Patient.is_deleted.is_(False),
         Patient.merged_into_patient_id.is_(None),
@@ -736,8 +797,47 @@ async def search_patients(
             )
         )
 
-    stmt = stmt.order_by(Patient.patient_code)
-    return list((await db.execute(stmt)).scalars().all())
+    total_count = int((await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one() or 0)
+    rows = list(
+        (await db.execute(stmt.order_by(Patient.patient_code).offset(offset).limit(limit)))
+        .scalars()
+        .all()
+    )
+    canonical_query = "&".join(f"{k}={raw_terms[k]}" for k in sorted(raw_terms))
+    query_hash = hashlib.sha256(canonical_query.encode("utf-8")).hexdigest()[:16]
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="search",
+        entity_type="patient",
+        entity_id=None,
+        after={
+            "query_hash": query_hash,
+            "terms": raw_terms,
+            "limit": limit,
+            "offset": offset,
+            "result_count": len(rows),
+            "total_count": total_count,
+        },
+        ip_address=ip_address,
+    )
+    await db.commit()
+    return rows, total_count
+
+
+async def list_canonical_patient_phones(db: AsyncSession) -> set[str]:
+    """Return normalized phone numbers for all active canonical patients (used by demo seed)."""
+    rows = (
+        await db.execute(
+            select(Patient.phone).where(
+                Patient.is_deleted.is_(False),
+                Patient.merged_into_patient_id.is_(None),
+                Patient.phone.is_not(None),
+            )
+        )
+    ).scalars().all()
+    return {p for p in rows if p}
 
 
 async def get_patient_by_id(

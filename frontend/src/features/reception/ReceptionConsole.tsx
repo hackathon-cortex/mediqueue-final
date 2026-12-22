@@ -438,18 +438,23 @@ export function ReceptionConsole() {
   const handleSearch = useCallback(
     async (e?: FormEvent) => {
       e?.preventDefault();
+      const trimmed = searchQuery.trim();
+      if (trimmed.length < 3) {
+        setSearchError(t("searchMinCharsError"));
+        return;
+      }
       setSearching(true);
       setSearchError(null);
       try {
         const { data, error } = await apiClient.GET("/api/v1/patients", {
-          params: { query: searchQuery.trim() ? { q: searchQuery.trim() } : {} }
+          params: { query: { q: trimmed } }
         });
         if (error) {
           const msg = extractApiError(error, tCommon("errorGeneric"));
           setSearchError(msg);
           pushToast({ title: msg, variant: "error" });
         } else {
-          setPatients(data ?? []);
+          setPatients((data ?? []) as PatientRead[]);
         }
       } catch (err) {
         const msg = extractApiError(err, tCommon("errorGeneric"));
@@ -459,13 +464,8 @@ export function ReceptionConsole() {
         setSearching(false);
       }
     },
-    [pushToast, searchQuery, tCommon]
+    [pushToast, searchQuery, t, tCommon]
   );
-
-  useEffect(() => {
-    void handleSearch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
@@ -668,10 +668,16 @@ export function ReceptionConsole() {
 
   const loadMergeCandidates = useCallback(
     async (queryText: string) => {
+      const trimmed = queryText.trim();
+      if (trimmed.length < 3) {
+        setMergeCandidates([]);
+        setMergeTargetId("");
+        return;
+      }
       setBusyKey("merge-search");
       try {
         const { data, error } = await apiClient.GET("/api/v1/patients", {
-          params: { query: queryText.trim() ? { q: queryText.trim() } : {} }
+          params: { query: { q: trimmed } }
         });
         if (error) {
           pushToast({
@@ -680,7 +686,7 @@ export function ReceptionConsole() {
           });
           return;
         }
-        const list = (data ?? []).filter(
+        const list = ((data ?? []) as PatientRead[]).filter(
           (p) => p.id !== selectedPatient?.id && !isTemporaryPatient(p)
         );
         setMergeCandidates(list);
@@ -740,7 +746,7 @@ export function ReceptionConsole() {
           variant: "error"
         });
       } else if (fetched.data) {
-        targetPatient = fetched.data;
+        targetPatient = fetched.data as PatientRead;
       }
 
       setShowMergePanel(false);

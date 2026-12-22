@@ -160,6 +160,7 @@
   "reception": {
     "searchTitle": "1. रोगी खोज और पंजीकरण",
     "searchPlaceholder": "फ़ोन (+91...), रोगी ID, पुराना ID / उपनाम, पंजीकरण सं., या नाम से खोजें",
+    "searchMinCharsError": "खोजने के लिए कम से कम 3 अक्षर (फ़ोन, रोगी ID, पंजीकरण सं., या नाम) दर्ज करें।",
     "searchBtn": "रोगी खोजें",
     "newPatientBtn": "नया रोगी",
     "quickTempBtn": "त्वरित अज्ञात आपातकाल (TMP)",

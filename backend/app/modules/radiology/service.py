@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -459,6 +460,22 @@ async def complete_scan(
     return await _hydrate_order(db, order)
 
 
+def _detect_allowed_imaging_type(content_bytes: bytes) -> tuple[str, str]:
+    """Sniff magic bytes (ignoring client Content-Type/extension) and return (ext, mime)."""
+    if len(content_bytes) >= 132 and content_bytes[128:132] == b"DICM":
+        return (".dcm", "application/dicom")
+    if content_bytes.startswith(b"\xff\xd8\xff"):
+        return (".jpg", "image/jpeg")
+    if content_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return (".png", "image/png")
+    if content_bytes.startswith(b"%PDF-"):
+        return (".pdf", "application/pdf")
+    raise HTTPException(
+        status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        detail="Unsupported imaging format; allowed magic bytes: DICOM, JPEG, PNG, PDF",
+    )
+
+
 async def upload_radiology_image(
     db: AsyncSession,
     *,
@@ -469,12 +486,21 @@ async def upload_radiology_image(
     actor: CurrentUser,
     ip_address: str,
 ) -> RadiologyOrderRead:
-    """Store image reference in S3/local storage when FEATURE_RADIOLOGY_IMAGE_UPLOAD is enabled."""
+    """Store validated image reference in S3/local storage when FEATURE_RADIOLOGY_IMAGE_UPLOAD is enabled."""
     if not settings.FEATURE_RADIOLOGY_IMAGE_UPLOAD:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Radiology image upload is disabled by configuration flag",
         )
+
+    max_bytes = max(1024, int(settings.MAX_UPLOAD_BYTES))
+    if len(content_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Uploaded file exceeds maximum allowed size ({max_bytes} bytes)",
+        )
+
+    ext, detected_mime = _detect_allowed_imaging_type(content_bytes)
 
     order = (
         await db.execute(
@@ -486,13 +512,14 @@ async def upload_radiology_image(
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Radiology order not found")
 
-    key = f"radiology/{order.order_code}/{uuid.uuid4().hex}-{filename}"
-    uri = get_storage_service().save_bytes(key, content_bytes, content_type=content_type)
+    key = f"radiology/{order.order_code}/{uuid.uuid4().hex}{ext}"
+    display_name = Path(filename or "").name.strip()[:120] or f"study{ext}"
+    uri = get_storage_service().save_bytes(key, content_bytes, content_type=detected_mime)
     refs = list(order.image_refs or [])
     refs.append(
         {
-            "filename": filename,
-            "content_type": content_type,
+            "filename": display_name,
+            "content_type": detected_mime,
             "size_bytes": len(content_bytes),
             "uri": uri,
             "uploaded_at": datetime.now(timezone.utc).isoformat(),
@@ -508,7 +535,7 @@ async def upload_radiology_image(
         action="update",
         entity_type="radiology_image_upload",
         entity_id=order.id,
-        after={"uri": uri, "filename": filename},
+        after={"uri": uri, "filename": display_name, "content_type": detected_mime},
         ip_address=ip_address,
     )
     await db.commit()

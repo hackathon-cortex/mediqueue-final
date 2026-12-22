@@ -1239,7 +1239,7 @@
           "Patients"
         ],
         "summary": "Search Patients",
-        "description": "Search patients by phone, ID, REG-, name, or alias (patients see only their own records).",
+        "description": "Search patients by phone, ID, REG-, name, or alias with role-based field minimisation.",
         "operationId": "search_patients_api_v1_patients_get",
         "security": [
           {
@@ -1310,6 +1310,29 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
           }
         ],
         "responses": {
@@ -1320,7 +1343,14 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PatientRead"
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/PatientRead"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PatientSummary"
+                      }
+                    ]
                   },
                   "title": "Response Search Patients Api V1 Patients Get"
                 }
@@ -1622,7 +1652,7 @@
           "Patients"
         ],
         "summary": "Get Patient",
-        "description": "Get a single patient record (patients can read only their own).",
+        "description": "Get a single patient record (patients see own; support roles receive PatientSummary).",
         "operationId": "get_patient_api_v1_patients__patient_id__get",
         "security": [
           {
@@ -1647,7 +1677,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PatientRead"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PatientRead"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PatientSummary"
+                    }
+                  ],
+                  "title": "Response Get Patient Api V1 Patients  Patient Id  Get"
                 }
               }
             }
@@ -6668,7 +6706,7 @@
           "Radiology & Imaging"
         ],
         "summary": "Upload Image",
-        "description": "Upload imaging file reference (flag-controlled S3 or local storage).",
+        "description": "Upload imaging file reference with streaming size cap and magic-byte validation.",
         "operationId": "upload_image_api_v1_radiology_orders__order_id__images_post",
         "security": [
           {
@@ -15877,6 +15915,208 @@
         ],
         "title": "PatientSignupRequest",
         "description": "Self-service patient registration payload; role is always fixed to 'patient'."
+      },
+      "PatientSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "patient_code": {
+            "type": "string",
+            "title": "Patient Code"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "family_suffix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Suffix"
+          },
+          "family_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Code"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "type": "string",
+            "title": "Gender"
+          },
+          "blood_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Group"
+          },
+          "preferred_language": {
+            "type": "string",
+            "title": "Preferred Language",
+            "default": "en"
+          },
+          "registration_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Number"
+          },
+          "registration_issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Issued At"
+          },
+          "registration_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Expires At"
+          },
+          "registration_status": {
+            "type": "string",
+            "title": "Registration Status",
+            "default": "active"
+          },
+          "last_reconfirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reconfirmed At"
+          },
+          "is_temporary": {
+            "type": "boolean",
+            "title": "Is Temporary",
+            "default": false
+          },
+          "merged_into_patient_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Into Patient Id"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_code",
+          "full_name",
+          "gender",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PatientSummary",
+        "description": "Minimised patient summary omitting clinical history for support roles."
       },
       "PatientTempCreateRequest": {
         "properties": {

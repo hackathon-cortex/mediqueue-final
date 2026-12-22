@@ -143,13 +143,14 @@ async def test_radiology_workflow_flag_and_rbac(
     assert scanned.json()["status"] == "scanned"
 
     # Flag-controlled image upload
+    valid_dicom = (b"\x00" * 128) + b"DICM" + b"STUDY1"
     prev_flag = settings.FEATURE_RADIOLOGY_IMAGE_UPLOAD
     try:
         settings.FEATURE_RADIOLOGY_IMAGE_UPLOAD = False
         disabled_up = await client.post(
             f"/api/v1/radiology/orders/{order['id']}/images",
             headers=rad_staff,
-            files={"file": ("slice1.dcm", b"DICOM_BYTES", "application/dicom")},
+            files={"file": ("slice1.dcm", valid_dicom, "application/dicom")},
         )
         assert disabled_up.status_code == 403
 
@@ -157,7 +158,7 @@ async def test_radiology_workflow_flag_and_rbac(
         enabled_up = await client.post(
             f"/api/v1/radiology/orders/{order['id']}/images",
             headers=rad_staff,
-            files={"file": ("slice1.dcm", b"DICOM_BYTES", "application/dicom")},
+            files={"file": ("slice1.dcm", valid_dicom, "application/dicom")},
         )
         assert enabled_up.status_code == 200
         assert len(enabled_up.json()["image_refs"]) == 1

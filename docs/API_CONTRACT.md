@@ -106,13 +106,13 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `POST` | `/api/v1/nursing/reports` | Create Nursing Report | Bearer JWT |
 | `GET` | `/api/v1/nursing/reports` | List Nursing Reports | Bearer JWT |
 | `POST` | `/api/v1/patients` | Create Patient | Bearer JWT |
-| `GET` | `/api/v1/patients` | Search Patients | Bearer JWT |
+| `GET` | `/api/v1/patients` | Search Patients (>=3 char filter for staff, paginated, `X-Total-Count`, role-minimised) | Bearer JWT |
 | `POST` | `/api/v1/patients/claim` | Claim Patient Record | Bearer JWT |
 | `POST` | `/api/v1/patients/merge` | Merge Temporary Patient | Bearer JWT |
 | `GET` | `/api/v1/patients/reported-updates` | List Reported Updates | Bearer JWT |
 | `POST` | `/api/v1/patients/reported-updates/{update_id}/decision` | Decide Reported Update | Bearer JWT |
 | `POST` | `/api/v1/patients/temporary` | Create Temporary Patient | Bearer JWT |
-| `GET` | `/api/v1/patients/{patient_id}` | Get Patient | Bearer JWT |
+| `GET` | `/api/v1/patients/{patient_id}` | Get Patient (`PatientRead` for clinical/own; `PatientSummary` for support roles) | Bearer JWT |
 | `PATCH` | `/api/v1/patients/{patient_id}` | Update Patient | Bearer JWT |
 | `POST` | `/api/v1/patients/{patient_id}/aliases` | Add Patient Alias | Bearer JWT |
 | `GET` | `/api/v1/patients/{patient_id}/history` | Get Patient History | Bearer JWT |

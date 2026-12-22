@@ -3,9 +3,10 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.deps import (
     CurrentUser,
@@ -152,12 +153,26 @@ async def upload_image(
     current_user: CurrentUser = Depends(require_permission("radiology:write")),
     db: AsyncSession = Depends(get_db),
 ) -> RadiologyOrderRead:
-    """Upload imaging file reference (flag-controlled S3 or local storage)."""
-    data = await file.read()
+    """Upload imaging file reference with streaming size cap and magic-byte validation."""
+    max_bytes = max(1024, int(settings.MAX_UPLOAD_BYTES))
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Uploaded file exceeds maximum allowed size ({max_bytes} bytes)",
+            )
+        chunks.append(chunk)
+    data = b"".join(chunks)
     return await service.upload_radiology_image(
         db,
         order_id=order_id,
-        filename=file.filename or "study.dcm",
+        filename=file.filename or "study",
         content_type=file.content_type or "application/octet-stream",
         content_bytes=data,
         actor=current_user,

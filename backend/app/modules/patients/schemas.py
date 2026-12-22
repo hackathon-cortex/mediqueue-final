@@ -164,6 +164,35 @@ class PatientMergeRead(BaseModel):
     relinked_counts: dict[str, int]
 
 
+class PatientSummary(BaseModel):
+    """Minimised patient summary omitting clinical history for support roles."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    patient_code: str
+    phone: str | None = None
+    family_suffix: str | None = None
+    family_code: str | None = None
+    user_id: uuid.UUID | None = None
+    full_name: str
+    age: int | None = None
+    date_of_birth: date | None = None
+    gender: str
+    blood_group: str | None = None
+    preferred_language: str = "en"
+    registration_number: str | None = None
+    registration_issued_at: datetime | None = None
+    registration_expires_at: datetime | None = None
+    registration_status: str = "active"
+    last_reconfirmed_at: datetime | None = None
+    is_temporary: bool = False
+    merged_into_patient_id: uuid.UUID | None = None
+    aliases: list[str] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
 class PatientRead(BaseModel):
     """Public patient record schema."""
 

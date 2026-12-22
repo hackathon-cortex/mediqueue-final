@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
@@ -25,6 +25,7 @@ from app.modules.patients.schemas import (
     PatientRenewalRequest,
     PatientReportedUpdateDecisionRequest,
     PatientReportedUpdateRead,
+    PatientSummary,
     PatientTempCreateRequest,
     PatientUpdate,
     PhoneChangeConfirmRequest,
@@ -85,25 +86,33 @@ async def merge_temporary_patient(
     return PatientMergeRead.model_validate(merge_rec)
 
 
-@router.get("", response_model=list[PatientRead])
+@router.get("", response_model=list[PatientRead | PatientSummary])
 async def search_patients(
+    response: Response,
+    request: Request,
     phone: str | None = Query(default=None),
     patient_code: str | None = Query(default=None),
     name: str | None = Query(default=None),
     q: str | None = Query(default=None),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     current_user: CurrentUser = Depends(require_any_permission("patients:read", "patients:read_own")),
     db: AsyncSession = Depends(get_db),
-) -> list[PatientRead]:
-    """Search patients by phone, ID, REG-, name, or alias (patients see only their own records)."""
-    rows = await service.search_patients(
+) -> list[PatientRead | PatientSummary]:
+    """Search patients by phone, ID, REG-, name, or alias with role-based field minimisation."""
+    rows, total_count = await service.search_patients(
         db,
         phone=phone,
         patient_code=patient_code,
         name=name,
         q=q,
+        limit=limit,
+        offset=offset,
         actor=current_user,
+        ip_address=get_client_ip(request),
     )
-    return await service.to_patient_read_list(db, rows)
+    response.headers["X-Total-Count"] = str(total_count)
+    return await service.to_patient_list_for_actor(db, rows, current_user)
 
 
 @router.get("/reported-updates", response_model=list[PatientReportedUpdateRead])
@@ -161,21 +170,21 @@ async def claim_patient_record(
     return await service.to_patient_read(db, patient)
 
 
-@router.get("/{patient_id}", response_model=PatientRead)
+@router.get("/{patient_id}", response_model=PatientRead | PatientSummary)
 async def get_patient(
     patient_id: uuid.UUID,
     request: Request,
     current_user: CurrentUser = Depends(require_any_permission("patients:read", "patients:read_own")),
     db: AsyncSession = Depends(get_db),
-) -> PatientRead:
-    """Get a single patient record (patients can read only their own)."""
+) -> PatientRead | PatientSummary:
+    """Get a single patient record (patients see own; support roles receive PatientSummary)."""
     patient = await service.get_patient_by_id(
         db,
         patient_id=patient_id,
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return await service.to_patient_read(db, patient)
+    return await service.to_patient_for_actor(db, patient, current_user)
 
 
 @router.get("/{patient_id}/history", response_model=PatientHistoryResponse)

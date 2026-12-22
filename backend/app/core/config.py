@@ -52,6 +52,7 @@ class Settings(BaseSettings):
 
     STORAGE_BACKEND: str = "local"
     FEATURE_RADIOLOGY_IMAGE_UPLOAD: bool = True
+    MAX_UPLOAD_BYTES: int = 50 * 1024 * 1024
     LOCAL_STORAGE_PATH: str = "./uploads"
     S3_ENDPOINT_URL: str = "http://localhost:9000"
     S3_BUCKET: str = "hms-files"

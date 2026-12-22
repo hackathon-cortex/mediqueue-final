@@ -160,6 +160,7 @@
   "reception": {
     "searchTitle": "1. દર્દી શોધ અને નોંધણી",
     "searchPlaceholder": "ફોન (+91...), દર્દી ID, જૂનો ID / ઉપનામ, નોંધણી નં., અથવા નામથી શોધો",
+    "searchMinCharsError": "શોધવા માટે ઓછામાં ઓછા 3 અક્ષરો (ફોન, દર્દી ID, નોંધણી નં., અથવા નામ) દાખલ કરો.",
     "searchBtn": "દર્દી શોધો",
     "newPatientBtn": "નવો દર્દી",
     "quickTempBtn": "ત્વરિત અજ્ઞાત ઇમરજન્સી (TMP)",

@@ -32,7 +32,7 @@ async def run_flood(base_http: str, base_ws: str, count: int, username: str, pas
             failures = 0
             for _ in range(40):
                 t0 = time.perf_counter()
-                res = await client.get("/api/v1/patients?q=aa", headers=headers)
+                res = await client.get("/api/v1/patients?q=aaa", headers=headers)
                 latencies_ms.append((time.perf_counter() - t0) * 1000.0)
                 if res.status_code >= 500:
                     failures += 1

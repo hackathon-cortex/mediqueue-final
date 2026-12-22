@@ -160,6 +160,7 @@
   "reception": {
     "searchTitle": "1. Patient Lookup & Registration",
     "searchPlaceholder": "Search by Phone (+91...), Patient ID, Old ID / Alias, Reg. No., or Name",
+    "searchMinCharsError": "Enter at least 3 characters (phone, Patient ID, Reg. No., or name) to search.",
     "searchBtn": "Find Patient",
     "newPatientBtn": "New Patient",
     "quickTempBtn": "Quick Unknown Emergency (TMP)",

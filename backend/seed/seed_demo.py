@@ -16,7 +16,7 @@ from app.modules.clinical.service import get_vital_thresholds
 from app.modules.icu.service import ensure_icu_thresholds
 from app.modules.lab.service import ensure_default_lab_catalog
 from app.modules.patients.schemas import PatientCreate
-from app.modules.patients.service import register_patient, search_patients
+from app.modules.patients.service import list_canonical_patient_phones, register_patient
 from app.modules.pharmacy.schemas import (
     MedicineCreate,
     PurchaseOrderCreate,
@@ -185,8 +185,7 @@ async def seed_demo_data(db: AsyncSession) -> dict[str, int]:
                 )
 
     # 3. 50 Patients
-    existing_pats = await search_patients(db, actor=sys_admin)
-    existing_phones = {p.phone for p in existing_pats}
+    existing_phones = await list_canonical_patient_phones(db)
     created_patients = 0
     for i in range(1, 51):
         phone = f"+9199000000{i:02d}"

@@ -413,7 +413,7 @@ export interface paths {
         };
         /**
          * Search Patients
-         * @description Search patients by phone, ID, REG-, name, or alias (patients see only their own records).
+         * @description Search patients by phone, ID, REG-, name, or alias with role-based field minimisation.
          */
         get: operations["search_patients_api_v1_patients_get"];
         put?: never;
@@ -537,7 +537,7 @@ export interface paths {
         };
         /**
          * Get Patient
-         * @description Get a single patient record (patients can read only their own).
+         * @description Get a single patient record (patients see own; support roles receive PatientSummary).
          */
         get: operations["get_patient_api_v1_patients__patient_id__get"];
         put?: never;
@@ -2239,7 +2239,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Image
-         * @description Upload imaging file reference (flag-controlled S3 or local storage).
+         * @description Upload imaging file reference with streaming size cap and magic-byte validation.
          */
         post: operations["upload_image_api_v1_radiology_orders__order_id__images_post"];
         delete?: never;
@@ -6009,6 +6009,74 @@ export interface components {
             gender: string;
         };
         /**
+         * PatientSummary
+         * @description Minimised patient summary omitting clinical history for support roles.
+         */
+        PatientSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Patient Code */
+            patient_code: string;
+            /** Phone */
+            phone?: string | null;
+            /** Family Suffix */
+            family_suffix?: string | null;
+            /** Family Code */
+            family_code?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Age */
+            age?: number | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender: string;
+            /** Blood Group */
+            blood_group?: string | null;
+            /**
+             * Preferred Language
+             * @default en
+             */
+            preferred_language: string;
+            /** Registration Number */
+            registration_number?: string | null;
+            /** Registration Issued At */
+            registration_issued_at?: string | null;
+            /** Registration Expires At */
+            registration_expires_at?: string | null;
+            /**
+             * Registration Status
+             * @default active
+             */
+            registration_status: string;
+            /** Last Reconfirmed At */
+            last_reconfirmed_at?: string | null;
+            /**
+             * Is Temporary
+             * @default false
+             */
+            is_temporary: boolean;
+            /** Merged Into Patient Id */
+            merged_into_patient_id?: string | null;
+            /** Aliases */
+            aliases?: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * PatientTempCreateRequest
          * @description Create a temporary unknown emergency patient record (TMP-).
          */
@@ -8791,6 +8859,8 @@ export interface operations {
                 patient_code?: string | null;
                 name?: string | null;
                 q?: string | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -8804,7 +8874,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PatientRead"][];
+                    "application/json": (components["schemas"]["PatientRead"] | components["schemas"]["PatientSummary"])[];
                 };
             };
             /** @description Validation Error */
@@ -9034,7 +9104,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PatientRead"];
+                    "application/json": components["schemas"]["PatientRead"] | components["schemas"]["PatientSummary"];
                 };
             };
             /** @description Validation Error */

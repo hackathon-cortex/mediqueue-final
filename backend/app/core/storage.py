@@ -27,7 +27,7 @@ class LocalStorageService:
     def save_bytes(self, object_key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
         safe_rel = Path(object_key.lstrip("/\\"))
         target = (self.base_path / safe_rel).resolve()
-        if not str(target).startswith(str(self.base_path)):
+        if not target.is_relative_to(self.base_path):
             raise ValueError("Invalid object key path")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -36,7 +36,7 @@ class LocalStorageService:
     def get_bytes(self, object_key: str) -> bytes:
         safe_rel = Path(object_key.lstrip("/\\"))
         target = (self.base_path / safe_rel).resolve()
-        if not str(target).startswith(str(self.base_path)) or not target.exists():
+        if not target.is_relative_to(self.base_path) or not target.exists():
             raise FileNotFoundError(object_key)
         return target.read_bytes()
 
