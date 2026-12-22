@@ -60,6 +60,8 @@ class PatientRegistration(Base, BaseModelMixin):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active", index=True)
     reconfirmed_fields: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     issued_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    # Legacy nullable column preserved from migration 0017 (not dropped to preserve DB compatibility).
+    renewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
@@ -71,6 +73,10 @@ class PatientAlias(Base, BaseModelMixin):
     patient_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     alias_code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
     alias_type: Mapped[str] = mapped_column(String(24), nullable=False, default="legacy_pat")
+    # Legacy nullable columns preserved from migration 0017 (not dropped to preserve DB compatibility).
+    source_patient_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    merged_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    merged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
 

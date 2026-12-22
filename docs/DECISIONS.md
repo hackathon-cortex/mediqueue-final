@@ -15,6 +15,7 @@
 ## 3. Data & Audit Model
 - **Primary Keys:** UUIDv4 primary keys on all tables.
 - **Business IDs:** PostgreSQL sequences formatted as `PREFIX-000001` (`PAT-`, `VIS-`, `RX-`, `LAB-`, `RAD-`, `ADM-`, `BILL-`, `INV-`).
+- **Legacy Identity Columns (BUG-002):** Migration `0017_phase1_patient_identity` created nullable columns `patient_registrations.renewed_by`, `patient_aliases.source_patient_id`, `patient_aliases.merged_by`, and `patient_aliases.merged_at` while omitting `patient_registrations.issued_by` and `patient_aliases.created_by`. Migration `0021_fix_patient_identity_drift` adds `issued_by` and `created_by` idempotently; the four legacy nullable columns are retained in PostgreSQL (and mirrored as nullable on the ORM models) rather than dropped so existing schemas stay backward-compatible.
 - **Soft Delete & Time:** `is_deleted` boolean + UTC `created_at` / `updated_at` / `deleted_at` timestamps everywhere.
 - **Clinical Linkage:** Every clinical entity carries both `patient_id` and `visit_id`.
 - **Audit Logging:** Mandatory `audit_logs` records for create, update, delete, and clinical read actions.
