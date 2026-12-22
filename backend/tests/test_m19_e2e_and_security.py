@@ -15,7 +15,7 @@ from seed.seed_demo import seed_demo_data
 
 
 def _sign(body_bytes: bytes) -> str:
-    secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.SECRET_KEY
+    secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.MOCK_WEBHOOK_SECRET
     return hmac.new(secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
 
 

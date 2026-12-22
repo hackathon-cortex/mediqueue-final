@@ -63,7 +63,11 @@ class MockPaymentGateway(PaymentGateway):
         )
 
     def verify_webhook_signature(self, *, payload_bytes: bytes, signature: str) -> bool:
-        secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.SECRET_KEY
+        if settings.APP_ENV.strip().lower() == "production":
+            return False
+        secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.MOCK_WEBHOOK_SECRET
+        if not secret:
+            return False
         expected = hmac.new(secret.encode("utf-8"), payload_bytes, hashlib.sha256).hexdigest()
         return hmac.compare_digest(expected, signature)
 
@@ -91,7 +95,9 @@ class RazorpayPaymentGateway(PaymentGateway):
         )
 
     def verify_webhook_signature(self, *, payload_bytes: bytes, signature: str) -> bool:
-        secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.SECRET_KEY
+        secret = settings.RAZORPAY_WEBHOOK_SECRET
+        if not secret:
+            return False
         expected = hmac.new(secret.encode("utf-8"), payload_bytes, hashlib.sha256).hexdigest()
         return hmac.compare_digest(expected, signature)
 

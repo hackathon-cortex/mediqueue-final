@@ -107,6 +107,7 @@ async def get_active_user_context(db: AsyncSession, user_id: uuid.UUID) -> Curre
         staff_id=user.staff_id,
         patient_id=user.patient_id,
         permissions=frozenset(perms),
+        must_change_password=bool(user.must_change_password),
     )
 
 
@@ -212,7 +213,78 @@ async def _issue_tokens(
         staff_id=user.staff_id,
         patient_id=user.patient_id,
         permissions=permissions,
+        must_change_password=bool(user.must_change_password),
     )
+
+
+async def change_password(
+    db: AsyncSession,
+    *,
+    actor: CurrentUser,
+    current_password: str,
+    new_password: str,
+    ip_address: str,
+    user_agent: str | None = None,
+) -> TokenResponse:
+    """Verify current password, update hash, clear must_change_password, revoke refresh tokens."""
+    row = (
+        await db.execute(
+            select(UserAccount, Role.name)
+            .join(Role, UserAccount.role_id == Role.id)
+            .where(
+                UserAccount.id == actor.id,
+                UserAccount.is_deleted.is_(False),
+                UserAccount.is_active.is_(True),
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account missing")
+
+    user, role_name = row
+    if not user.password_hash or not verify_password(current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect",
+        )
+    if new_password == current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from current password",
+        )
+
+    now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+
+    active_tokens = (
+        await db.execute(
+            select(RefreshToken).where(
+                RefreshToken.user_id == user.id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    for rt in active_tokens:
+        rt.revoked_at = now
+
+    await db.flush()
+    perms = await get_role_permissions_map(db, user.role_id)
+    tokens = await _issue_tokens(db, user=user, role_name=role_name, permissions=perms)
+    await write_audit(
+        db,
+        user_id=user.id,
+        user_role=role_name,
+        action="password_changed",
+        entity_type="user_account",
+        entity_id=user.id,
+        after={"must_change_password": False, "revoked_refresh_tokens": len(active_tokens)},
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    await db.commit()
+    return tokens
 
 
 async def send_otp(

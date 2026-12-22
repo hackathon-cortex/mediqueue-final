@@ -48,6 +48,7 @@ interface AuthContextValue {
   signupPatient: (payload: PatientSignupInput) => Promise<AuthUser>;
   sendOtp: (phone: string) => Promise<void>;
   loginOtp: (phone: string, otp: string) => Promise<AuthUser>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthUser>;
   logout: () => void;
   hasPermission: (perm: string) => boolean;
   refreshMe: () => Promise<AuthUser | null>;
@@ -104,7 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       admin_level: data.admin_level ?? null,
       staff_id: data.staff_id ?? null,
       patient_id: data.patient_id ?? null,
-      permissions: data.permissions
+      permissions: data.permissions,
+      must_change_password: data.must_change_password ?? false
     };
     setUser(me);
     return me;
@@ -137,7 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       admin_level: data.admin_level ?? null,
       staff_id: data.staff_id ?? null,
       patient_id: data.patient_id ?? null,
-      permissions: data.permissions
+      permissions: data.permissions,
+      must_change_password: data.must_change_password ?? false
     };
     setUser(me);
     return me;
@@ -161,7 +164,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       admin_level: data.admin_level ?? null,
       staff_id: data.staff_id ?? null,
       patient_id: data.patient_id ?? null,
-      permissions: data.permissions
+      permissions: data.permissions,
+      must_change_password: data.must_change_password ?? false
+    };
+    setUser(me);
+    return me;
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const { data, error } = await apiClient.POST("/api/v1/auth/change-password", {
+      body: { current_password: currentPassword, new_password: newPassword }
+    });
+    if (error || !data) {
+      throw new Error("CHANGE_PASSWORD_FAILED");
+    }
+    setStoredTokens({
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token
+    });
+    const me: AuthUser = {
+      id: data.user_id,
+      username: data.username,
+      role: data.role,
+      admin_level: data.admin_level ?? null,
+      staff_id: data.staff_id ?? null,
+      patient_id: data.patient_id ?? null,
+      permissions: data.permissions,
+      must_change_password: data.must_change_password ?? false
     };
     setUser(me);
     return me;
@@ -189,11 +218,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signupPatient,
       sendOtp,
       loginOtp,
+      changePassword,
       logout,
       hasPermission,
       refreshMe
     }),
-    [user, isLoading, loginPassword, signupPatient, sendOtp, loginOtp, logout, hasPermission, refreshMe]
+    [user, isLoading, loginPassword, signupPatient, sendOtp, loginOtp, changePassword, logout, hasPermission, refreshMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -229,7 +259,7 @@ export function RouteGuard({
   }, [user, allowedRoles, requiredPermission, hasPermission]);
 
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (!isLoading && (!user || user.must_change_password)) {
       router.replace("/login");
     }
   }, [isLoading, user, router]);
@@ -242,7 +272,7 @@ export function RouteGuard({
     );
   }
 
-  if (!user) return null;
+  if (!user || user.must_change_password) return null;
 
   if (!isAuthorized) {
     return (

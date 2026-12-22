@@ -25,6 +25,7 @@ class CurrentUser:
     staff_id: uuid.UUID | None
     patient_id: uuid.UUID | None
     permissions: frozenset[str]
+    must_change_password: bool = False
 
     def has_permission(self, code: str) -> bool:
         """Check whether the user possesses a given permission code."""

@@ -287,7 +287,7 @@ async def test_duplicate_webhook_late_payment_refund_and_double_pay_blocked(
     from app.modules.billing.models import PaymentTransaction, RefundRequest
 
     def _sign(body: bytes) -> str:
-        secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.SECRET_KEY
+        secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.MOCK_WEBHOOK_SECRET
         return hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
 
     front_desk = await auth_headers_for("front_desk")

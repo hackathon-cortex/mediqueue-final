@@ -29,6 +29,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `POST` | `/api/v1/attendance/biometric` | Biometric Attendance | Public / Signature / Device Key |
 | `GET` | `/api/v1/attendance/reports` | Attendance Reports | Bearer JWT |
 | `GET` | `/api/v1/audit-logs` | List Audit Logs | Bearer JWT |
+| `POST` | `/api/v1/auth/change-password` | Change Password | Bearer JWT |
 | `POST` | `/api/v1/auth/login` | Login | Public / Signature / Device Key |
 | `GET` | `/api/v1/auth/me` | Me | Bearer JWT |
 | `POST` | `/api/v1/auth/otp` | Otp Action | Public / Signature / Device Key |

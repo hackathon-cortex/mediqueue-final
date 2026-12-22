@@ -76,7 +76,17 @@
     "signupSuccess": "ખાતું બની ગયું! સાઇન ઇન થઈ રહ્યું છે...",
     "patientSignupNote": "સ્વ-નોંધણીથી દર્દી પોર્ટલ ખાતું બને છે. સ્ટાફ ખાતા હોસ્પિટલ એડમિન દ્વારા બનાવવામાં આવે છે.",
     "kioskPrompt": "રિસેપ્શન પર આવ્યા છો?",
-    "kioskLink": "સેલ્ફ-સર્વિસ કિઓસ્ક ખોલો"
+    "kioskLink": "સેલ્ફ-સર્વિસ કિઓસ્ક ખોલો",
+    "mustChangePasswordTitle": "ડિફોલ્ટ પાસવર્ડ બદલો",
+    "mustChangePasswordSubtitle": "હોસ્પિટલ સુરક્ષા માટે, આગળ વધતા પહેલાં તમારો અસ્થાયી પાસવર્ડ બદલવો જરૂરી છે.",
+    "currentPassword": "વર્તમાન પાસવર્ડ",
+    "newPassword": "નવો પાસવર્ડ",
+    "confirmNewPassword": "નવા પાસવર્ડની ખાતરી કરો",
+    "changePasswordBtn": "પાસવર્ડ અપડેટ કરો અને આગળ વધો",
+    "passwordMismatchError": "નવા પાસવર્ડ મેળ ખાતા નથી.",
+    "passwordSameError": "નવો પાસવર્ડ વર્તમાન પાસવર્ડથી અલગ હોવો જોઈએ.",
+    "passwordChangedSuccess": "પાસવર્ડ સફળતાપૂર્વક અપડેટ થયો.",
+    "changePasswordFailed": "પાસવર્ડ અપડેટ થઈ શક્યો નથી. કૃપા કરીને તમારો વર્તમાન પાસવર્ડ તપાસો."
   },
   "nav": {
     "reception": "રિસેપ્શન અને ટોકન",

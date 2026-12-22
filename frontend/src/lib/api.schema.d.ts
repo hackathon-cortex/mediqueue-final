@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change current user's password, clear must_change_password, and revoke prior refresh tokens.
+         */
+        post: operations["change_password_api_v1_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -703,9 +723,29 @@ export interface paths {
         put?: never;
         /**
          * Cancel Appointment
-         * @description Cancel an appointment, soft-delete cancelled records, release slot, and audit.
+         * @description Atomically cancel an appointment and dependent visit records in one transaction.
          */
         post: operations["cancel_appointment_api_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visit_id}/cancellation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cancellation Preview
+         * @description Return read-only refund amount and cancellation eligibility before confirming.
+         */
+        get: operations["cancellation_preview_api_v1_visits__visit_id__cancellation_preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -723,7 +763,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel Visit
-         * @description Cancel a visit's active appointment, soft-delete cancelled records, release slot, and audit.
+         * @description Atomically cancel a visit and all dependent records in one transaction.
          */
         post: operations["cancel_visit_api_v1_visits__visit_id__cancel_post"];
         delete?: never;
@@ -3526,6 +3566,152 @@ export interface components {
             file: string;
         };
         /**
+         * CancellationPolicyConfig
+         * @description Appointment cancellation refund policy settings (REQUIRES HOSPITAL DECISION).
+         */
+        CancellationPolicyConfig: {
+            /**
+             * Refund Cutoff Hours
+             * @default 24
+             */
+            refund_cutoff_hours: number;
+            /**
+             * Refund Percent Before Cutoff
+             * @default 100
+             */
+            refund_percent_before_cutoff: number;
+            /**
+             * Refund Percent After Cutoff
+             * @default 50
+             */
+            refund_percent_after_cutoff: number;
+        };
+        /**
+         * CancellationPreviewResponse
+         * @description Read-only cancellation refund preview shown before confirmation.
+         */
+        CancellationPreviewResponse: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Visit Code */
+            visit_code: string;
+            /** Appointment Id */
+            appointment_id?: string | null;
+            /** Appointment Status */
+            appointment_status?: string | null;
+            /** Bill Status */
+            bill_status?: string | null;
+            /**
+             * Paid Total
+             * @default 0.00
+             */
+            paid_total: string;
+            /**
+             * Refund Percent
+             * @default 0
+             */
+            refund_percent: number;
+            /**
+             * Refund Amount
+             * @default 0.00
+             */
+            refund_amount: string;
+            /**
+             * Refund Cutoff Hours
+             * @default 24
+             */
+            refund_cutoff_hours: number;
+            /**
+             * Policy Status
+             * @default REQUIRES HOSPITAL DECISION
+             */
+            policy_status: string;
+            /**
+             * Can Cancel
+             * @default true
+             */
+            can_cancel: boolean;
+            /** Block Reason */
+            block_reason?: string | null;
+        };
+        /**
+         * CancellationSummaryResponse
+         * @description Unified summary returned by visit/appointment cancellation.
+         */
+        CancellationSummaryResponse: {
+            /**
+             * Appointment Id
+             * Format: uuid
+             */
+            appointment_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Visit Code */
+            visit_code: string;
+            /**
+             * Status
+             * @default cancelled
+             */
+            status: string;
+            /**
+             * Appointment Status
+             * @default cancelled
+             */
+            appointment_status: string;
+            /**
+             * Slot Released
+             * @default false
+             */
+            slot_released: boolean;
+            /** Bill Status */
+            bill_status?: string | null;
+            /**
+             * Refund Amount
+             * @default 0.00
+             */
+            refund_amount: string;
+            /** Refund Status */
+            refund_status?: string | null;
+            /**
+             * Refund Percent
+             * @default 0
+             */
+            refund_percent: number;
+            /** Credit Note Number */
+            credit_note_number?: string | null;
+            /**
+             * Discounts Cancelled
+             * @default 0
+             */
+            discounts_cancelled: number;
+            /**
+             * Admission Released
+             * @default false
+             */
+            admission_released: boolean;
+            /** Released Beds */
+            released_beds?: string[];
+            /** Orders Cancelled */
+            orders_cancelled?: {
+                [key: string]: string;
+            }[];
+            /** Orders Not Cancelled */
+            orders_not_cancelled?: {
+                [key: string]: string;
+            }[];
+            /**
+             * Reminders Cancelled
+             * @default 0
+             */
+            reminders_cancelled: number;
+        };
+        /**
          * CashierShiftRead
          * @description Cashier shift reconciliation schema.
          */
@@ -3561,6 +3747,16 @@ export interface components {
             mismatch_amount: string | null;
             /** Notes */
             notes: string | null;
+        };
+        /**
+         * ChangePasswordRequest
+         * @description Self-service password change request (clears must_change_password flag).
+         */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /**
          * CheckInResponse
@@ -5246,6 +5442,7 @@ export interface components {
             slot_hold_minutes: number;
             queue_aging_config: components["schemas"]["QueueAgingConfig"];
             icu_timing_config: components["schemas"]["IcuTimingConfig"];
+            cancellation_policy?: components["schemas"]["CancellationPolicyConfig"];
             /**
              * Queue Aging Threshold Status
              * @default REQUIRES CLINICAL SIGN-OFF
@@ -5256,6 +5453,11 @@ export interface components {
              * @default REQUIRES CLINICAL SIGN-OFF
              */
             icu_timing_threshold_status: string;
+            /**
+             * Cancellation Policy Status
+             * @default REQUIRES HOSPITAL DECISION
+             */
+            cancellation_policy_status: string;
         };
         /**
          * OperationalLimitsUpdate
@@ -5268,6 +5470,7 @@ export interface components {
             slot_hold_minutes?: number | null;
             queue_aging_config?: components["schemas"]["QueueAgingConfig"] | null;
             icu_timing_config?: components["schemas"]["IcuTimingConfig"] | null;
+            cancellation_policy?: components["schemas"]["CancellationPolicyConfig"] | null;
             /**
              * Clinical Signed Off
              * @default false
@@ -7062,6 +7265,11 @@ export interface components {
             patient_id?: string | null;
             /** Permissions */
             permissions: string[];
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /**
          * TriageAssessmentRead
@@ -7193,6 +7401,11 @@ export interface components {
             patient_id?: string | null;
             /** Permissions */
             permissions: string[];
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -7692,6 +7905,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
             };
         };
         responses: {
@@ -8871,7 +9117,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppointmentRead"];
+                    "application/json": components["schemas"]["CancellationSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancellation_preview_api_v1_visits__visit_id__cancellation_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8906,7 +9183,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppointmentRead"];
+                    "application/json": components["schemas"]["CancellationSummaryResponse"];
                 };
             };
             /** @description Validation Error */

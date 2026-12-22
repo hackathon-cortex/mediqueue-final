@@ -13,18 +13,22 @@ import { extractApiError } from "@/lib/api";
 import { ROLE_HOME_ROUTES, useAuth } from "@/lib/auth";
 import { Link, useRouter } from "@/lib/i18n";
 
-type BusyAction = "staff" | "sendOtp" | "patient" | "signup" | null;
+type BusyAction = "staff" | "sendOtp" | "patient" | "signup" | "changePassword" | null;
 
 export default function LoginPage() {
   const t = useTranslations("auth");
   const tApp = useTranslations("app");
-  const { loginPassword, signupPatient, sendOtp, loginOtp } = useAuth();
+  const tCommon = useTranslations("common");
+  const { user, loginPassword, signupPatient, sendOtp, loginOtp, changePassword, logout } = useAuth();
   const { pushToast } = useToast();
   const router = useRouter();
 
   const [tab, setTab] = useState<"staff" | "patient" | "signup">("staff");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -51,10 +55,37 @@ export default function LoginPage() {
     setErrorMsg(null);
     setBusyAction("staff");
     try {
-      const user = await loginPassword(username.trim(), password);
-      router.replace(ROLE_HOME_ROUTES[user.role] ?? "/admin");
+      const signedIn = await loginPassword(username.trim(), password);
+      if (signedIn.must_change_password) {
+        setCurrentPassword(password);
+        return;
+      }
+      router.replace(ROLE_HOME_ROUTES[signedIn.role] ?? "/admin");
     } catch (err) {
       setErrorMsg(resolveAuthError(err, "INVALID_CREDENTIALS", t("invalidCredentials")));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleChangePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (newPassword !== confirmNewPassword) {
+      setErrorMsg(t("passwordMismatchError"));
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setErrorMsg(t("passwordSameError"));
+      return;
+    }
+    setBusyAction("changePassword");
+    try {
+      const updated = await changePassword(currentPassword, newPassword);
+      pushToast({ title: t("passwordChangedSuccess"), variant: "success" });
+      router.replace(ROLE_HOME_ROUTES[updated.role] ?? "/admin");
+    } catch (err) {
+      setErrorMsg(resolveAuthError(err, "CHANGE_PASSWORD_FAILED", t("changePasswordFailed")));
     } finally {
       setBusyAction(null);
     }
@@ -126,6 +157,75 @@ export default function LoginPage() {
       </div>
 
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-medium sm:p-8">
+        {user?.must_change_password ? (
+          <>
+            <h1 className="text-xl font-bold text-foreground">{t("mustChangePasswordTitle")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("mustChangePasswordSubtitle")}</p>
+            {errorMsg && (
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-xs font-medium text-status-danger-fg"
+              >
+                {errorMsg}
+              </div>
+            )}
+            <form onSubmit={handleChangePasswordSubmit} className="mt-5 space-y-4">
+              <FormField id="current-password" label={t("currentPassword")} required>
+                <Input
+                  id="current-password"
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </FormField>
+              <FormField id="new-password" label={t("newPassword")} required>
+                <Input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={t("passwordMinHint")}
+                />
+              </FormField>
+              <FormField id="confirm-new-password" label={t("confirmNewPassword")} required>
+                <Input
+                  id="confirm-new-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder={t("passwordMinHint")}
+                />
+              </FormField>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  type="submit"
+                  fullWidth
+                  loading={busyAction === "changePassword"}
+                  disabled={submitting}
+                >
+                  {t("changePasswordBtn")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    logout();
+                    setErrorMsg(null);
+                  }}
+                  disabled={submitting}
+                >
+                  {tCommon("logout")}
+                </Button>
+              </div>
+            </form>
+          </>
+        ) : (
+          <>
         <h1 className="text-xl font-bold text-foreground">{t("title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
 
@@ -341,6 +441,8 @@ export default function LoginPage() {
             {t("kioskLink")}
           </Link>
         </div>
+          </>
+        )}
       </div>
     </main>
   );

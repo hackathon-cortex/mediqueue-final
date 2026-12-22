@@ -6,6 +6,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.db import AsyncSessionLocal
 from app.core.ids import next_business_id
 from app.core.security import hash_biometric_token, hash_password
@@ -357,6 +358,14 @@ DEV_DEFAULT_BIOMETRIC_TOKEN = "bio-dev-token"
 
 async def seed_core_data(db: AsyncSession) -> dict[str, str]:
     """Seed permissions, roles, role-permission mappings, and one user per role."""
+    configured_pw = (settings.SEED_DEFAULT_PASSWORD or "").strip()
+    if settings.APP_ENV.strip().lower() == "production":
+        if not configured_pw or configured_pw == DEV_DEFAULT_PASSWORD:
+            raise RuntimeError(
+                "Refusing to seed accounts in production with empty or default SEED_DEFAULT_PASSWORD."
+            )
+    seed_password = configured_pw or DEV_DEFAULT_PASSWORD
+
     perm_by_code: dict[str, Permission] = {}
     for code, module, desc in PERMISSIONS:
         perm = (
@@ -434,12 +443,13 @@ async def seed_core_data(db: AsyncSession) -> dict[str, str]:
             username=username,
             phone=item["phone"],
             email=username,
-            password_hash=hash_password(DEV_DEFAULT_PASSWORD),
+            password_hash=hash_password(seed_password),
             biometric_token_hash=hash_biometric_token(f"{DEV_DEFAULT_BIOMETRIC_TOKEN}-{role_name}"),
             role_id=role_by_name[role_name].id,
             admin_level=item["admin_level"],
             staff_id=staff_id,
             is_active=True,
+            must_change_password=True,
         )
         db.add(user)
         await db.flush()

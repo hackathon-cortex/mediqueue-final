@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.deps import CurrentUser, get_client_ip, get_current_user, require_permission
 from app.modules.auth import service
 from app.modules.auth.schemas import (
+    ChangePasswordRequest,
     LoginRequest,
     OtpRequest,
     OtpResponse,
@@ -85,6 +86,24 @@ async def refresh(
     )
 
 
+@router.post("/auth/change-password", response_model=TokenResponse)
+async def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """Change current user's password, clear must_change_password, and revoke prior refresh tokens."""
+    return await service.change_password(
+        db,
+        actor=current_user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
 @router.get("/auth/me", response_model=UserMeResponse)
 async def me(current_user: CurrentUser = Depends(get_current_user)) -> UserMeResponse:
     """Return authenticated user profile and effective permissions."""
@@ -96,6 +115,7 @@ async def me(current_user: CurrentUser = Depends(get_current_user)) -> UserMeRes
         staff_id=current_user.staff_id,
         patient_id=current_user.patient_id,
         permissions=sorted(current_user.permissions),
+        must_change_password=current_user.must_change_password,
     )
 
 

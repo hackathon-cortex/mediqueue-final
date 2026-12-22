@@ -17,7 +17,7 @@ from app.modules.scheduling.models import AppointmentSlot
 
 
 def _sign_webhook(body_bytes: bytes) -> str:
-    secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.SECRET_KEY
+    secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.MOCK_WEBHOOK_SECRET
     return hmac.new(secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
 
 

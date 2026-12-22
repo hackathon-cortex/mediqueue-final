@@ -815,12 +815,15 @@ export function ReceptionConsole() {
         description: cancelTarget.visitCode,
         variant: "success"
       });
-      if (lastBooking && lastBooking.appointment.id === data.id) {
+      if (lastBooking && lastBooking.appointment.id === data.appointment_id) {
         setLastBooking((prev) =>
           prev
             ? {
                 ...prev,
-                appointment: data,
+                appointment: {
+                  ...prev.appointment,
+                  status: data.appointment_status
+                },
                 visit: { ...prev.visit, status: "cancelled" }
               }
             : null

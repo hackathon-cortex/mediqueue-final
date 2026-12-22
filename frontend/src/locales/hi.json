@@ -76,7 +76,17 @@
     "signupSuccess": "खाता बन गया! साइन इन हो रहा है...",
     "patientSignupNote": "स्व-पंजीकरण से रोगी पोर्टल खाता बनता है। स्टाफ खाते अस्पताल एडमिन द्वारा बनाए जाते हैं।",
     "kioskPrompt": "रिसेप्शन पर पहुंचे हैं?",
-    "kioskLink": "स्व-सेवा कियोस्क खोलें"
+    "kioskLink": "स्व-सेवा कियोस्क खोलें",
+    "mustChangePasswordTitle": "डिफ़ॉल्ट पासवर्ड बदलें",
+    "mustChangePasswordSubtitle": "अस्पताल सुरक्षा के लिए, आगे बढ़ने से पहले कृपया अपना अस्थायी पासवर्ड बदलें।",
+    "currentPassword": "वर्तमान पासवर्ड",
+    "newPassword": "नया पासवर्ड",
+    "confirmNewPassword": "नए पासवर्ड की पुष्टि करें",
+    "changePasswordBtn": "पासवर्ड बदलें और आगे बढ़ें",
+    "passwordMismatchError": "नए पासवर्ड मेल नहीं खाते।",
+    "passwordSameError": "नया पासवर्ड वर्तमान पासवर्ड से अलग होना चाहिए।",
+    "passwordChangedSuccess": "पासवर्ड सफलतापूर्वक बदल दिया गया।",
+    "changePasswordFailed": "पासवर्ड अपडेट नहीं हो सका। कृपया अपना वर्तमान पासवर्ड जांचें।"
   },
   "nav": {
     "reception": "रिसेप्शन और टोकन",

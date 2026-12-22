@@ -13,6 +13,9 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+os.environ.setdefault("APP_ENV", "development")
+os.environ.setdefault("DEBUG", "true")
+
 from app.core.config import settings
 from app.core.db import Base, get_db, set_session_factory_override
 from app.main import app

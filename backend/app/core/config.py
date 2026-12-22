@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,11 +16,13 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "Roshan Multispeciality Hospital HMS"
-    APP_ENV: str = "development"
-    DEBUG: bool = True
+    APP_ENV: str = "production"
+    DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
 
     SECRET_KEY: str = "dev-only-insecure-secret-change-in-production"
+    SEED_DEFAULT_PASSWORD: str = ""
+    MOCK_WEBHOOK_SECRET: str = "mock-only-webhook-secret-change-me"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
@@ -82,6 +85,51 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        """Fail closed at startup if insecure defaults are active in production."""
+        env = (self.APP_ENV or "").strip().lower()
+        if not env:
+            raise ValueError("APP_ENV must be explicitly set (e.g. 'development' or 'production').")
+        if env == "production":
+            known_insecure = {
+                "dev-only-insecure-secret-change-in-production",
+                "change_me_dev_secret_key_32_chars_min",
+                "change-me",
+                "changeme",
+                "secret",
+            }
+            sk = (self.SECRET_KEY or "").strip()
+            if len(sk) < 32 or sk.lower() in known_insecure or "change_me" in sk.lower():
+                raise ValueError(
+                    "Production requires a non-default SECRET_KEY of at least 32 characters."
+                )
+
+            bio = (self.BIOMETRIC_DEVICE_API_KEY or "").strip().lower()
+            if bio in {"", "dev-biometric-key", "change_me_biometric_device_key", "change-me"}:
+                raise ValueError("Production requires a non-default BIOMETRIC_DEVICE_API_KEY.")
+
+            if self.DEBUG:
+                raise ValueError("DEBUG must be False when APP_ENV=production.")
+
+            if self.PAYMENT_GATEWAY_PROVIDER.strip().lower() == "razorpay":
+                rzp_id = (self.RAZORPAY_KEY_ID or "").strip()
+                rzp_sec = (self.RAZORPAY_KEY_SECRET or "").strip()
+                rzp_wh = (self.RAZORPAY_WEBHOOK_SECRET or "").strip()
+                if (
+                    not rzp_id
+                    or not rzp_sec
+                    or not rzp_wh
+                    or "placeholder" in rzp_id.lower()
+                    or "placeholder" in rzp_sec.lower()
+                    or "placeholder" in rzp_wh.lower()
+                ):
+                    raise ValueError(
+                        "Non-placeholder RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and "
+                        "RAZORPAY_WEBHOOK_SECRET are required for Razorpay in production."
+                    )
+        return self
 
 
 @lru_cache

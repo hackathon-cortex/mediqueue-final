@@ -32,12 +32,13 @@ from app.modules.staff.router import router as staff_router
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
+    is_prod = settings.APP_ENV.strip().lower() == "production"
     application = FastAPI(
         title=settings.APP_NAME,
         version="0.1.0",
-        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        openapi_url=None if is_prod else f"{settings.API_V1_PREFIX}/openapi.json",
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
     )
 
     application.add_middleware(

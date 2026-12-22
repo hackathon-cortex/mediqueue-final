@@ -1,5 +1,6 @@
 """Staff operations service: biometric attendance, overtime, ward rosters, leave approval & substitution."""
 
+import hmac
 import uuid
 from datetime import date, datetime, timezone
 from typing import Any
@@ -40,7 +41,9 @@ async def record_biometric_punch(
     ip_address: str,
 ) -> BiometricAttendance:
     """Record biometric attendance punch after validating device API key; compute overtime > 8h."""
-    if not device_api_key or device_api_key != settings.BIOMETRIC_DEVICE_API_KEY:
+    if not device_api_key or not hmac.compare_digest(
+        device_api_key, settings.BIOMETRIC_DEVICE_API_KEY
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid biometric device API key",

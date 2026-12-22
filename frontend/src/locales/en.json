@@ -76,7 +76,17 @@
     "signupSuccess": "Account created! Signing you in...",
     "patientSignupNote": "Self-registration creates a Patient Portal account. Staff roles are provisioned by Hospital Admin.",
     "kioskPrompt": "Arriving at reception?",
-    "kioskLink": "Open Self-Service Kiosk"
+    "kioskLink": "Open Self-Service Kiosk",
+    "mustChangePasswordTitle": "Update Default Password",
+    "mustChangePasswordSubtitle": "For hospital security, you must change your temporary password before continuing.",
+    "currentPassword": "Current Password",
+    "newPassword": "New Password",
+    "confirmNewPassword": "Confirm New Password",
+    "changePasswordBtn": "Update Password & Continue",
+    "passwordMismatchError": "New passwords do not match.",
+    "passwordSameError": "New password must be different from your current password.",
+    "passwordChangedSuccess": "Password updated successfully.",
+    "changePasswordFailed": "Could not update password. Please verify your current password."
   },
   "nav": {
     "reception": "Reception & Tokens",

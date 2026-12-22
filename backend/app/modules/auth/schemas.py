@@ -44,6 +44,14 @@ class TokenResponse(BaseModel):
     staff_id: uuid.UUID | None = None
     patient_id: uuid.UUID | None = None
     permissions: list[str]
+    must_change_password: bool = False
+
+
+class ChangePasswordRequest(BaseModel):
+    """Self-service password change request (clears must_change_password flag)."""
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class RefreshRequest(BaseModel):
@@ -79,6 +87,7 @@ class UserMeResponse(BaseModel):
     staff_id: uuid.UUID | None = None
     patient_id: uuid.UUID | None = None
     permissions: list[str]
+    must_change_password: bool = False
 
 
 class PermissionRead(BaseModel):
