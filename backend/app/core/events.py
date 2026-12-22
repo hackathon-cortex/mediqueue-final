@@ -128,10 +128,21 @@ class LocalWebSocketHub:
         channel: str,
         websocket: Any,
         user: "CurrentUser | None" = None,
-    ) -> None:
-        await websocket.accept()
+    ) -> bool:
         async with cls._lock:
+            if user is not None:
+                active_for_user = sum(
+                    1
+                    for chan_conns in cls._connections.values()
+                    for connected_user in chan_conns.values()
+                    if connected_user is not None and connected_user.id == user.id
+                )
+                if active_for_user >= max(1, int(settings.WS_MAX_CONNECTIONS_PER_USER)):
+                    await websocket.close(code=4429)
+                    return False
+            await websocket.accept()
             cls._connections[channel][websocket] = user
+            return True
 
     @classmethod
     async def disconnect(cls, channel: str, websocket: Any) -> None:
@@ -161,7 +172,9 @@ async def stream_channel_to_websocket(
     initial_payload_fn: Callable[[], Awaitable[dict[str, Any] | None]] | None = None,
 ) -> None:
     """Register websocket on LocalWebSocketHub and forward Redis pub/sub messages with heartbeat."""
-    await LocalWebSocketHub.connect(channel, websocket, user=user)
+    connected = await LocalWebSocketHub.connect(channel, websocket, user=user)
+    if not connected:
+        return
     pubsub_task: asyncio.Task[None] | None = None
     heartbeat_task: asyncio.Task[None] | None = None
 

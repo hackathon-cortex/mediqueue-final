@@ -1,12 +1,11 @@
 """FastAPI application entrypoint."""
 
-from fastapi import Depends, FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import build_audit_router
 from app.core.config import settings
-from app.core.db import get_db
+from app.core.db import get_active_session_factory
 from app.core.deps import authenticate_websocket, require_permission
 from app.core.events import stream_channel_to_websocket
 from app.modules.admin.router import router as admin_router
@@ -82,40 +81,32 @@ def create_app() -> FastAPI:
     register_review_handlers()
 
     @application.websocket("/ws/queue")
-    async def ws_queue(
-        websocket: WebSocket,
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
+    async def ws_queue(websocket: WebSocket) -> None:
         """Real-time OPD queue and wait-time stream."""
-        user = await authenticate_websocket(websocket, db, ("queue:read",))
+        user = await authenticate_websocket(websocket, ("queue:read",))
         if user is None:
             return
         await stream_channel_to_websocket("ws:queue", websocket, user=user)
 
     @application.websocket("/ws/beds")
-    async def ws_beds(
-        websocket: WebSocket,
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
+    async def ws_beds(websocket: WebSocket) -> None:
         """Real-time inpatient bed board stream."""
-        user = await authenticate_websocket(websocket, db, ("beds:read",))
+        user = await authenticate_websocket(websocket, ("beds:read",))
         if user is None:
             return
         await stream_channel_to_websocket("ws:beds", websocket, user=user)
 
     @application.websocket("/ws/alarms")
-    async def ws_alarms(
-        websocket: WebSocket,
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
+    async def ws_alarms(websocket: WebSocket) -> None:
         """Real-time ICU physiological alarm & emergency code stream."""
-        user = await authenticate_websocket(websocket, db, ("icu:read",))
+        user = await authenticate_websocket(websocket, ("icu:read",))
         if user is None:
             return
-        initial_snapshot = await get_active_alarms_snapshot(db)
 
         async def _initial() -> dict:
-            return initial_snapshot
+            session_factory = get_active_session_factory()
+            async with session_factory() as db:
+                return await get_active_alarms_snapshot(db)
 
         await stream_channel_to_websocket(
             "ws:alarms",
@@ -125,25 +116,18 @@ def create_app() -> FastAPI:
         )
 
     @application.websocket("/ws/admin")
-    async def ws_admin(
-        websocket: WebSocket,
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
+    async def ws_admin(websocket: WebSocket) -> None:
         """Real-time Admin Command Centre overview stream."""
-        user = await authenticate_websocket(websocket, db, ("admin:overview",))
+        user = await authenticate_websocket(websocket, ("admin:overview",))
         if user is None:
             return
         await stream_channel_to_websocket("ws:admin", websocket, user=user)
 
     @application.websocket("/ws/slots")
-    async def ws_slots(
-        websocket: WebSocket,
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
+    async def ws_slots(websocket: WebSocket) -> None:
         """Real-time doctor schedule slot hold/release/booking stream."""
         user = await authenticate_websocket(
             websocket,
-            db,
             ("scheduling:read", "appointments:read", "appointments:read_own"),
         )
         if user is None:

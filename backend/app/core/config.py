@@ -33,6 +33,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "postgresql+asyncpg://hms_user:hms_password@localhost:5432/hms_db"
     TEST_DATABASE_URL: str = ""
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: int = 10
+    DB_POOL_RECYCLE: int = 1800
 
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
@@ -67,6 +71,7 @@ class Settings(BaseSettings):
 
     SLOT_HOLD_MINUTES: int = 10
     WS_HEARTBEAT_SECONDS: int = 20
+    WS_MAX_CONNECTIONS_PER_USER: int = 6
     ICU_ESCALATION_SECONDS: int = 120
     ICU_MONITOR_STALE_SECONDS: int = 180
     ICU_ESCALATION_REPEAT_SECONDS: int = 120

@@ -6,6 +6,7 @@
 ## 2. Backend Stack
 - **Framework:** Python + FastAPI (REST under `/api/v1`, OpenAPI schema exported for frontend codegen).
 - **ORM & Migrations:** SQLAlchemy 2.0 (async via `asyncpg`) + Alembic async migrations.
+- **Connection Pool Sizing:** Configured via `DB_POOL_SIZE` (default `10`), `DB_MAX_OVERFLOW` (`10`), `DB_POOL_TIMEOUT` (`10s`), `DB_POOL_RECYCLE` (`1800s`). Always provision `workers * (DB_POOL_SIZE + DB_MAX_OVERFLOW) < postgres max_connections`. WebSocket handlers never hold `Depends(get_db)` sessions open across socket lifetime; authentication and initial snapshots use short-lived sessions that immediately return connections to the pool.
 - **Database:** PostgreSQL 16.
 - **Cache, Pub/Sub & Background Jobs:** Redis + Celery worker + Celery beat.
 - **WebSockets:** Native FastAPI WebSockets (`/ws/queue`, `/ws/beds`, `/ws/alarms`) fanned out via Redis pub/sub.

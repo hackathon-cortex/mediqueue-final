@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, Request, WebSocket, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.db import get_db
+from app.core.db import get_active_session_factory, get_db
 from app.core.security import decode_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -142,10 +142,9 @@ def _extract_ws_token(websocket: WebSocket) -> str | None:
 
 async def authenticate_websocket(
     websocket: WebSocket,
-    db: AsyncSession,
     required_permissions: tuple[str, ...],
 ) -> CurrentUser | None:
-    """Validate WebSocket JWT and permissions; closes socket with 4401/4403 on failure."""
+    """Validate WebSocket JWT/permissions using a short-lived DB session and return user context."""
     token = _extract_ws_token(websocket)
     if not token:
         await websocket.close(code=4401)
@@ -169,7 +168,10 @@ async def authenticate_websocket(
 
     from app.modules.auth.service import get_active_user_context
 
-    ctx = await get_active_user_context(db, user_id)
+    session_factory = get_active_session_factory()
+    async with session_factory() as db:
+        ctx = await get_active_user_context(db, user_id)
+
     if ctx is None:
         await websocket.close(code=4401)
         return None
