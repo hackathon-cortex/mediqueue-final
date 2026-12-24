@@ -76,3 +76,20 @@
    - Have the Medical Director verify and save updated vital, lab critical, and ICU escalation settings (removing `"REQUIRES CLINICAL SIGN-OFF"` status once approved).
 5. **Cut Over Live Credentials & Deploy Production Stack:**
    - Configure Razorpay, WhatsApp Business API, SMTP, S3/MinIO, and TLS certificates in `infra/nginx/nginx.conf`, then launch `docker compose -f docker-compose.prod.yml up -d --build` and schedule `./infra/scripts/backup.sh` via cron.
+
+
+---
+
+## 4. Phase 6 Update — Billing, Price History & Admission-Day Pricing (2026-12-23)
+
+- **Resolved:**
+  - Append-only `tariff_price_versions` table (`GET/POST /api/v1/tariffs/{id}/prices`, past `effective_from` rejected with `400`).
+  - Bed-type rates moved into tariffs (`TAR-BED-GENERAL`, `TAR-BED-SEMI_PRIVATE`, `TAR-BED-PRIVATE`, `TAR-BED-ICU`, `TAR-BED-HDU`, `TAR-BED-ISOLATION`, `TAR-BED-EMERGENCY`) with `GET /api/v1/tariffs/bed-rates` showing open admissions still on older snapshots.
+  - `admissions.price_snapshot` + `admitted_price_date` lock bed rates at admission for check-in, ward/ICU transfers, daily bed charges, and discharge.
+  - Partial unique index `uq_final_invoice_per_bill` enforces one finalized `OPD` / `IPD_final` invoice per bill; `generate_invoice` is idempotent, rejects `void` bills (`409`), blocks `IPD_final` before discharge (`409`), and supports `supplementary` invoices for late charges.
+  - `GET /api/v1/admissions/{id}/billing-preview` provides running bed-stay segments using admin-configurable `bed_stay_billing_policy` (`24h_block` + `grace_hours`, default `2`, marked `REQUIRES HOSPITAL DECISION`).
+  - `discharge_admission` issues the single final `IPD_final` invoice automatically inside the discharge transaction.
+  - New migration: `backend/alembic/versions/0028_phase6_billing_pricing.py` (old migrations untouched).
+  - Also fixed local PostgreSQL schema drift discovered during login: widened `alembic_version.version_num` to `VARCHAR(128)` (for `0022_security_must_change_password`), added missing `patient_aliases.source_patient_id`, and upgraded DB to `0027` -> `0028`.
+- **Remaining / Policy Sign-Off:**
+  - Hospital decision required on `cancellation_policy` (`24h`, `100%`/`50%`) and `bed_stay_billing_policy` (`24h_block`, `2h` grace).

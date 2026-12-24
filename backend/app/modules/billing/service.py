@@ -1,7 +1,7 @@
 """Billing & Payments service layer."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -33,10 +33,12 @@ from app.modules.billing.models import (
     PaymentTransaction,
     RefundRequest,
     TariffItem,
+    TariffPriceVersion,
 )
 from app.modules.billing.pdf import generate_invoice_pdf_bytes
 from app.modules.billing.schemas import (
     AccountingSyncRequest,
+    BedRateOverviewItem,
     BillDetailResponse,
     BillItemCreate,
     BillRead,
@@ -50,6 +52,8 @@ from app.modules.billing.schemas import (
     RefundCreateRequest,
     ShiftCloseRequest,
     TariffItemCreate,
+    TariffPriceVersionCreate,
+    TariffPriceVersionRead,
 )
 from app.modules.patients.service import get_patient_dto
 from app.modules.scheduling.service import ensure_doctor_profile
@@ -294,7 +298,8 @@ async def upsert_tariff_item(
     actor: CurrentUser,
     ip_address: str,
 ) -> TariffItem:
-    """Create or update a tariff master entry."""
+    """Create or update a tariff master entry, appending a TariffPriceVersion on price changes."""
+    today = datetime.now(timezone.utc).date()
     existing = (
         await db.execute(
             select(TariffItem).where(
@@ -316,6 +321,16 @@ async def upsert_tariff_item(
         )
         db.add(tariff)
         await db.flush()
+        db.add(
+            TariffPriceVersion(
+                tariff_item_id=tariff.id,
+                unit_price=tariff.unit_price,
+                tax_percent=tariff.tax_percent,
+                effective_from=today,
+                created_by=actor.id,
+                reason="Initial tariff version",
+            )
+        )
         await write_audit(
             db,
             user_id=actor.id,
@@ -328,6 +343,10 @@ async def upsert_tariff_item(
         )
     else:
         before = serialize_model(existing)
+        price_changed = (
+            _q2(existing.unit_price) != _q2(payload.unit_price)
+            or _q2(existing.tax_percent) != _q2(payload.tax_percent)
+        )
         existing.name = payload.name
         existing.item_type = payload.item_type
         existing.unit_price = _q2(payload.unit_price)
@@ -336,6 +355,17 @@ async def upsert_tariff_item(
         existing.is_implant = payload.is_implant
         tariff = existing
         await db.flush()
+        if price_changed:
+            db.add(
+                TariffPriceVersion(
+                    tariff_item_id=tariff.id,
+                    unit_price=tariff.unit_price,
+                    tax_percent=tariff.tax_percent,
+                    effective_from=today,
+                    created_by=actor.id,
+                    reason="Tariff updated via upsert",
+                )
+            )
         await write_audit(
             db,
             user_id=actor.id,
@@ -350,6 +380,214 @@ async def upsert_tariff_item(
     await db.commit()
     await db.refresh(tariff)
     return tariff
+
+
+async def price_for(
+    db: AsyncSession,
+    item_or_code: TariffItem | str,
+    on_date: date | None = None,
+) -> tuple[Decimal, Decimal]:
+    """Return (unit_price, tax_percent) in force on on_date from append-only price history."""
+    lookup_date = on_date or datetime.now(timezone.utc).date()
+    if isinstance(item_or_code, str):
+        item = (
+            await db.execute(
+                select(TariffItem).where(
+                    TariffItem.code == item_or_code,
+                    TariffItem.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Tariff item '{item_or_code}' not found",
+            )
+    else:
+        item = item_or_code
+
+    version = (
+        await db.execute(
+            select(TariffPriceVersion)
+            .where(
+                TariffPriceVersion.tariff_item_id == item.id,
+                TariffPriceVersion.effective_from <= lookup_date,
+                TariffPriceVersion.is_deleted.is_(False),
+            )
+            .order_by(
+                TariffPriceVersion.effective_from.desc(),
+                TariffPriceVersion.created_at.desc(),
+            )
+        )
+    ).scalars().first()
+    if version is not None:
+        return _q2(version.unit_price), _q2(version.tax_percent)
+    return _q2(item.unit_price), _q2(item.tax_percent)
+
+
+async def get_bed_rate_snapshot(
+    db: AsyncSession,
+    on_date: date | None = None,
+) -> dict[str, Any]:
+    """Build admission-day price snapshot for every bed-type tariff."""
+    snap_date = on_date or datetime.now(timezone.utc).date()
+    items = (
+        await db.execute(
+            select(TariffItem).where(
+                TariffItem.item_type == "bed",
+                TariffItem.is_deleted.is_(False),
+                TariffItem.is_active.is_(True),
+            )
+        )
+    ).scalars().all()
+    bed_rates: dict[str, dict[str, str]] = {}
+    for item in items:
+        bed_type = item.code.removeprefix("TAR-BED-").lower()
+        unit_price, tax_pct = await price_for(db, item, snap_date)
+        bed_rates[bed_type] = {
+            "unit_price": str(unit_price),
+            "tax_percent": str(tax_pct),
+            "code": item.code,
+        }
+    return {"bed_rates": bed_rates, "snapshot_date": snap_date.isoformat()}
+
+
+async def list_tariff_price_history(
+    db: AsyncSession,
+    *,
+    tariff_id: uuid.UUID,
+) -> list[TariffPriceVersionRead]:
+    """List append-only price history for a tariff item (newest effective_from first)."""
+    item = await db.get(TariffItem, tariff_id)
+    if item is None or item.is_deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tariff item not found")
+    rows = (
+        await db.execute(
+            select(TariffPriceVersion)
+            .where(
+                TariffPriceVersion.tariff_item_id == tariff_id,
+                TariffPriceVersion.is_deleted.is_(False),
+            )
+            .order_by(
+                TariffPriceVersion.effective_from.desc(),
+                TariffPriceVersion.created_at.desc(),
+            )
+        )
+    ).scalars().all()
+    return [TariffPriceVersionRead.model_validate(r) for r in rows]
+
+
+async def create_tariff_price_version(
+    db: AsyncSession,
+    *,
+    tariff_id: uuid.UUID,
+    payload: TariffPriceVersionCreate,
+    actor: CurrentUser,
+    ip_address: str,
+) -> TariffPriceVersionRead:
+    """Append a new price version (effective_from must be today or future)."""
+    today = datetime.now(timezone.utc).date()
+    if payload.effective_from < today:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="effective_from cannot be in the past",
+        )
+    item = await db.get(TariffItem, tariff_id)
+    if item is None or item.is_deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tariff item not found")
+
+    ver = TariffPriceVersion(
+        tariff_item_id=item.id,
+        unit_price=_q2(payload.unit_price),
+        tax_percent=_q2(payload.tax_percent),
+        effective_from=payload.effective_from,
+        created_by=actor.id,
+        reason=payload.reason.strip(),
+    )
+    db.add(ver)
+    if payload.effective_from <= today:
+        item.unit_price = _q2(payload.unit_price)
+        item.tax_percent = _q2(payload.tax_percent)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        user_role=actor.role,
+        action="create",
+        entity_type="tariff_price_version",
+        entity_id=ver.id,
+        after=serialize_model(ver),
+        ip_address=ip_address,
+    )
+    await db.commit()
+    await db.refresh(ver)
+    return TariffPriceVersionRead.model_validate(ver)
+
+
+async def list_bed_rates_with_open_admissions(db: AsyncSession) -> list[BedRateOverviewItem]:
+    """Show current bed-type tariff rates and open admissions still billed on older rates."""
+    from app.modules.beds.service import list_open_admissions_snapshots
+
+    today = datetime.now(timezone.utc).date()
+    items = (
+        await db.execute(
+            select(TariffItem)
+            .where(
+                TariffItem.item_type == "bed",
+                TariffItem.is_deleted.is_(False),
+                TariffItem.is_active.is_(True),
+            )
+            .order_by(TariffItem.code)
+        )
+    ).scalars().all()
+    open_adms = await list_open_admissions_snapshots(db)
+
+    out: list[BedRateOverviewItem] = []
+    for item in items:
+        bed_type = item.code.removeprefix("TAR-BED-").lower()
+        curr_price, curr_tax = await price_for(db, item, today)
+        eff_row = (
+            await db.execute(
+                select(TariffPriceVersion)
+                .where(
+                    TariffPriceVersion.tariff_item_id == item.id,
+                    TariffPriceVersion.effective_from <= today,
+                    TariffPriceVersion.is_deleted.is_(False),
+                )
+                .order_by(
+                    TariffPriceVersion.effective_from.desc(),
+                    TariffPriceVersion.created_at.desc(),
+                )
+            )
+        ).scalars().first()
+        eff_date = eff_row.effective_from if eff_row is not None else today
+
+        older: list[dict[str, Any]] = []
+        for adm in open_adms:
+            snap_rates = (adm.get("price_snapshot") or {}).get("bed_rates") or {}
+            entry = snap_rates.get(bed_type)
+            if entry is not None and _q2(Decimal(str(entry["unit_price"]))) != curr_price:
+                older.append(
+                    {
+                        "admission_id": adm["id"],
+                        "admission_code": adm["admission_code"],
+                        "admitted_price_date": adm.get("admitted_price_date"),
+                        "snapshot_unit_price": entry["unit_price"],
+                    }
+                )
+        out.append(
+            BedRateOverviewItem(
+                bed_type=bed_type,
+                tariff_item_id=item.id,
+                code=item.code,
+                name=item.name,
+                current_unit_price=curr_price,
+                current_tax_percent=curr_tax,
+                effective_from=eff_date,
+                open_admissions_on_old_price=older,
+            )
+        )
+    return out
 
 
 async def list_tariffs(db: AsyncSession) -> list[TariffItem]:
@@ -675,10 +913,41 @@ async def generate_invoice(
     payload: InvoiceCreateRequest,
     actor: CurrentUser,
     ip_address: str,
+    commit: bool = True,
 ) -> Invoice:
-    """Generate an immutable sequential invoice (or credit note after finalization)."""
+    """Generate an immutable sequential invoice (idempotent for final OPD/IPD invoices)."""
     bill = await get_bill_by_id(db, bill_id=bill_id, actor=actor)
+    if bill.status == "void":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot generate an invoice for a void/cancelled bill",
+        )
+
     now = datetime.now(timezone.utc)
+
+    if payload.invoice_type == "IPD_final":
+        from app.modules.beds.service import get_admission_status_for_visit
+
+        adm_status = await get_admission_status_for_visit(db, bill.visit_id)
+        if adm_status is not None and adm_status != "discharged":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot create final IPD invoice before discharge",
+            )
+
+    if payload.finalize and payload.invoice_type in ("OPD", "IPD_final"):
+        existing_final = (
+            await db.execute(
+                select(Invoice).where(
+                    Invoice.bill_id == bill.id,
+                    Invoice.invoice_type == payload.invoice_type,
+                    Invoice.is_finalized.is_(True),
+                    Invoice.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_final is not None:
+            return existing_final
 
     if payload.invoice_type == "credit_note":
         if payload.parent_invoice_id is None:
@@ -698,6 +967,44 @@ async def generate_invoice(
             tax_total=Decimal("0.00"),
             discount_total=Decimal("0.00"),
             net_total=-credit_amt,
+            issued_by=actor.id,
+            issued_at=now,
+            is_finalized=True,
+            notes=payload.notes,
+        )
+    elif payload.invoice_type == "supplementary":
+        prev_invs = (
+            await db.execute(
+                select(Invoice).where(
+                    Invoice.bill_id == bill.id,
+                    Invoice.invoice_type.in_(["OPD", "IPD_final", "supplementary"]),
+                    Invoice.is_finalized.is_(True),
+                    Invoice.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        invoiced_sub = sum((_q2(i.subtotal) for i in prev_invs), Decimal("0.00"))
+        invoiced_tax = sum((_q2(i.tax_total) for i in prev_invs), Decimal("0.00"))
+        invoiced_net = sum((_q2(i.net_total) for i in prev_invs), Decimal("0.00"))
+        delta_sub = max(Decimal("0.00"), _q2(bill.subtotal - invoiced_sub))
+        delta_tax = max(Decimal("0.00"), _q2(bill.tax_total - invoiced_tax))
+        delta_net = max(Decimal("0.00"), _q2(bill.net_total - invoiced_net))
+        if delta_net <= Decimal("0.00"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="No additional unbilled charges found for a supplementary invoice",
+            )
+        inv = Invoice(
+            invoice_number=await next_business_id(db, "INV"),
+            bill_id=bill.id,
+            visit_id=bill.visit_id,
+            patient_id=bill.patient_id,
+            invoice_type="supplementary",
+            parent_invoice_id=payload.parent_invoice_id or (prev_invs[0].id if prev_invs else None),
+            subtotal=delta_sub,
+            tax_total=delta_tax,
+            discount_total=Decimal("0.00"),
+            net_total=delta_net,
             issued_by=actor.id,
             issued_at=now,
             is_finalized=True,
@@ -735,9 +1042,36 @@ async def generate_invoice(
         after=serialize_model(inv),
         ip_address=ip_address,
     )
-    await db.commit()
-    await db.refresh(inv)
+    if commit:
+        await db.commit()
+        await db.refresh(inv)
     return inv
+
+
+async def generate_ipd_final_invoice_inline(
+    db: AsyncSession,
+    *,
+    visit_id: uuid.UUID,
+    notes: str | None,
+    actor: CurrentUser,
+    ip_address: str,
+) -> Invoice | None:
+    """Create the single idempotent IPD_final invoice for a discharged visit (no commit)."""
+    bill = (
+        await db.execute(
+            select(Bill).where(Bill.visit_id == visit_id, Bill.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if bill is None or bill.status == "void":
+        return None
+    return await generate_invoice(
+        db,
+        bill_id=bill.id,
+        payload=InvoiceCreateRequest(invoice_type="IPD_final", notes=notes, finalize=True),
+        actor=actor,
+        ip_address=ip_address,
+        commit=False,
+    )
 
 
 async def render_invoice_pdf(

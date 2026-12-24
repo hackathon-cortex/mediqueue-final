@@ -1,11 +1,11 @@
 """Billing & Payments ORM models."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Numeric, String, Uuid, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, BaseModelMixin
@@ -24,6 +24,24 @@ class TariffItem(Base, BaseModelMixin):
     discount_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_implant: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class TariffPriceVersion(Base, BaseModelMixin):
+    """Append-only price history for a TariffItem (effective_from date, never overwrites)."""
+
+    __tablename__ = "tariff_price_versions"
+
+    tariff_item_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tariff_items.id", name="fk_tariff_price_versions_tariff_item_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    tax_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal("0.00"))
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False, default="Initial version")
 
 
 class DiscountRule(Base, BaseModelMixin):
@@ -151,6 +169,20 @@ class Invoice(Base, BaseModelMixin):
     """Immutable sequential invoice (OPD, pharmacy, lab, IPD_final, advance_receipt, credit_note, duplicate)."""
 
     __tablename__ = "invoices"
+    __table_args__ = (
+        Index(
+            "uq_final_invoice_per_bill",
+            "bill_id",
+            "invoice_type",
+            unique=True,
+            sqlite_where=text(
+                "invoice_type IN ('OPD', 'IPD_final') AND is_finalized = 1 AND is_deleted = 0"
+            ),
+            postgresql_where=text(
+                "invoice_type IN ('OPD', 'IPD_final') AND is_finalized = true AND is_deleted = false"
+            ),
+        ),
+    )
 
     invoice_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     bill_id: Mapped[uuid.UUID] = mapped_column(

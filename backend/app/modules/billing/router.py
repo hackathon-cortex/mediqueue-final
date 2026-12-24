@@ -17,6 +17,7 @@ from app.modules.billing import service
 from app.modules.billing.schemas import (
     AccountingSyncLogRead,
     AccountingSyncRequest,
+    BedRateOverviewItem,
     BillDetailResponse,
     BillItemCreate,
     BillRead,
@@ -36,6 +37,8 @@ from app.modules.billing.schemas import (
     ShiftCloseRequest,
     TariffItemCreate,
     TariffItemRead,
+    TariffPriceVersionCreate,
+    TariffPriceVersionRead,
 )
 
 router = APIRouter(tags=["Billing & Payments"])
@@ -66,6 +69,47 @@ async def upsert_tariff(
         ip_address=get_client_ip(request),
     )
     return TariffItemRead.model_validate(item)
+
+
+@router.get("/tariffs/bed-rates", response_model=list[BedRateOverviewItem])
+async def get_bed_rates(
+    _current_user: CurrentUser = Depends(require_any_permission("billing:read", "admin:settings")),
+    db: AsyncSession = Depends(get_db),
+) -> list[BedRateOverviewItem]:
+    """Show current bed-type tariff rates and open admissions still billed on older prices."""
+    return await service.list_bed_rates_with_open_admissions(db)
+
+
+@router.get("/tariffs/{tariff_id}/prices", response_model=list[TariffPriceVersionRead])
+async def get_tariff_price_history(
+    tariff_id: uuid.UUID,
+    _current_user: CurrentUser = Depends(require_any_permission("billing:read", "admin:settings")),
+    db: AsyncSession = Depends(get_db),
+) -> list[TariffPriceVersionRead]:
+    """List append-only price history for a tariff item."""
+    return await service.list_tariff_price_history(db, tariff_id=tariff_id)
+
+
+@router.post(
+    "/tariffs/{tariff_id}/prices",
+    response_model=TariffPriceVersionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_tariff_price_version(
+    tariff_id: uuid.UUID,
+    payload: TariffPriceVersionCreate,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("admin:settings")),
+    db: AsyncSession = Depends(get_db),
+) -> TariffPriceVersionRead:
+    """Append a new tariff price version (today or future effective_from; never overwrites history)."""
+    return await service.create_tariff_price_version(
+        db,
+        tariff_id=tariff_id,
+        payload=payload,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
 
 
 @router.get("/bills", response_model=list[BillRead])

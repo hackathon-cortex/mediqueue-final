@@ -118,6 +118,8 @@ class AdmissionRead(BaseModel):
     discharge_summary: str | None
     follow_up_instructions: str | None
     transfer_history: list[dict[str, Any]]
+    price_snapshot: dict[str, Any] | None = None
+    admitted_price_date: date | None = None
     created_at: datetime
 
 
@@ -158,6 +160,26 @@ class HospitalTaskRead(BaseModel):
     completed_at: datetime | None
     verified_at: datetime | None
     created_at: datetime
+
+
+class AdmissionBillingPreviewResponse(BaseModel):
+    """Running IPD/ICU statement preview (not an invoice)."""
+
+    admission_id: uuid.UUID
+    admission_code: str
+    visit_id: uuid.UUID
+    status: str
+    admitted_price_date: date | None
+    counting_mode: str
+    grace_hours: int
+    policy_status: str = "REQUIRES HOSPITAL DECISION"
+    bed_segments: list[dict[str, Any]] = Field(default_factory=list)
+    total_bed_days: int = 0
+    expected_bed_total: Decimal = Decimal("0.00")
+    bill_status: str | None = None
+    bill_net_total: Decimal = Decimal("0.00")
+    paid_total: Decimal = Decimal("0.00")
+    balance_due: Decimal = Decimal("0.00")
 
 
 class BedMetricsResponse(BaseModel):

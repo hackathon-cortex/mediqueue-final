@@ -119,6 +119,13 @@ class CancellationPolicyConfig(BaseModel):
     refund_percent_after_cutoff: int = Field(default=50, ge=0, le=100)
 
 
+class BedStayBillingPolicyConfig(BaseModel):
+    """IPD/ICU bed-stay day counting rule (REQUIRES HOSPITAL DECISION)."""
+
+    counting_mode: str = Field(default="24h_block", pattern="^(24h_block|calendar_day)$")
+    grace_hours: int = Field(default=2, ge=0, le=12)
+
+
 class OperationalLimitsRead(BaseModel):
     """Consolidated hospital operational and clinical-timing limits."""
 
@@ -127,9 +134,13 @@ class OperationalLimitsRead(BaseModel):
     queue_aging_config: QueueAgingConfig
     icu_timing_config: IcuTimingConfig
     cancellation_policy: CancellationPolicyConfig = Field(default_factory=CancellationPolicyConfig)
+    bed_stay_billing_policy: BedStayBillingPolicyConfig = Field(
+        default_factory=BedStayBillingPolicyConfig
+    )
     queue_aging_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
     icu_timing_threshold_status: str = "REQUIRES CLINICAL SIGN-OFF"
     cancellation_policy_status: str = "REQUIRES HOSPITAL DECISION"
+    bed_stay_billing_policy_status: str = "REQUIRES HOSPITAL DECISION"
 
 
 class OperationalLimitsUpdate(BaseModel):
@@ -140,5 +151,6 @@ class OperationalLimitsUpdate(BaseModel):
     queue_aging_config: QueueAgingConfig | None = None
     icu_timing_config: IcuTimingConfig | None = None
     cancellation_policy: CancellationPolicyConfig | None = None
+    bed_stay_billing_policy: BedStayBillingPolicyConfig | None = None
     clinical_signed_off: bool = False
     threshold_status: str | None = Field(default=None, max_length=64)

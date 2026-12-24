@@ -135,6 +135,8 @@ class Admission(Base, BaseModelMixin, ClinicalRecordMixin):
     discharge_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     follow_up_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
     transfer_history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    price_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    admitted_price_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class HospitalTask(Base, BaseModelMixin):

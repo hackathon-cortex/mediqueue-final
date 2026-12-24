@@ -15,6 +15,7 @@ from app.core.deps import (
 )
 from app.modules.beds import service
 from app.modules.beds.schemas import (
+    AdmissionBillingPreviewResponse,
     AdmissionCreate,
     AdmissionRead,
     BedCheckInRequest,
@@ -175,6 +176,17 @@ async def update_bed_status(
         db, bed_id=bed_id, payload=payload, actor=current_user, ip_address=get_client_ip(request)
     )
     return BedRead.model_validate(bed)
+
+
+@router.get("/admissions/{admission_id}/billing-preview", response_model=AdmissionBillingPreviewResponse)
+async def get_admission_billing_preview(
+    admission_id: uuid.UUID,
+    _current_user: CurrentUser = Depends(require_any_permission("beds:read", "billing:read")),
+    db: AsyncSession = Depends(get_db),
+) -> AdmissionBillingPreviewResponse:
+    """Return read-only IPD/ICU running charges and bed-stay segments (not an invoice)."""
+    data = await service.get_admission_billing_preview(db, admission_id=admission_id)
+    return AdmissionBillingPreviewResponse(**data)
 
 
 @router.post("/admissions/{admission_id}/discharge", response_model=AdmissionRead)

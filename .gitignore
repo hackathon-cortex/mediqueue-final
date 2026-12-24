@@ -39,3 +39,7 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local generated architecture docs
+docs/BACKEND_SYSTEM_DESIGN.html
+docs/FRONTEND_SYSTEM_DESIGN.html

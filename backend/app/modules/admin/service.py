@@ -14,6 +14,7 @@ from app.core.deps import CurrentUser
 from app.core.events import event_bus
 from app.modules.admin.models import HospitalSetting, PatientFeedback, ScheduledReport
 from app.modules.admin.schemas import (
+    BedStayBillingPolicyConfig,
     CancellationPolicyConfig,
     FeedbackCreate,
     FeedbackResolveRequest,
@@ -534,6 +535,21 @@ async def get_cancellation_policy_config(db: AsyncSession) -> dict[str, int]:
     }
 
 
+async def get_bed_stay_billing_policy(db: AsyncSession) -> dict[str, Any]:
+    """Return configured IPD/ICU bed-stay day counting policy (REQUIRES HOSPITAL DECISION)."""
+    defaults: dict[str, Any] = {
+        "counting_mode": "24h_block",
+        "grace_hours": 2,
+    }
+    val = await get_setting_value(db, "bed_stay_billing_policy", defaults)
+    mode = str(val.get("counting_mode") or defaults["counting_mode"])
+    if mode not in ("24h_block", "calendar_day"):
+        mode = "24h_block"
+    grace = val.get("grace_hours")
+    grace_hours = max(0, min(12, int(grace if grace is not None else defaults["grace_hours"])))
+    return {"counting_mode": mode, "grace_hours": grace_hours}
+
+
 async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
     """Return consolidated hospital operational and clinical-timing configuration."""
     reg_months = await get_registration_validity_months(db)
@@ -541,12 +557,18 @@ async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
     queue_aging = await get_queue_aging_config(db)
     icu_timing = await get_icu_timing_config(db)
     cancel_policy = await get_cancellation_policy_config(db)
+    bed_policy = await get_bed_stay_billing_policy(db)
 
     clinical_rows = (
         await db.execute(
             select(HospitalSetting).where(
                 HospitalSetting.key.in_(
-                    ["queue_aging_config", "icu_timing_config", "cancellation_policy"]
+                    [
+                        "queue_aging_config",
+                        "icu_timing_config",
+                        "cancellation_policy",
+                        "bed_stay_billing_policy",
+                    ]
                 ),
                 HospitalSetting.is_deleted.is_(False),
             )
@@ -560,6 +582,7 @@ async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
         queue_aging_config=QueueAgingConfig(**queue_aging),
         icu_timing_config=IcuTimingConfig(**icu_timing),
         cancellation_policy=CancellationPolicyConfig(**cancel_policy),
+        bed_stay_billing_policy=BedStayBillingPolicyConfig(**bed_policy),
         queue_aging_threshold_status=status_by_key.get(
             "queue_aging_config", "REQUIRES CLINICAL SIGN-OFF"
         ),
@@ -568,6 +591,9 @@ async def get_operational_limits(db: AsyncSession) -> OperationalLimitsRead:
         ),
         cancellation_policy_status=status_by_key.get(
             "cancellation_policy", "REQUIRES HOSPITAL DECISION"
+        ),
+        bed_stay_billing_policy_status=status_by_key.get(
+            "bed_stay_billing_policy", "REQUIRES HOSPITAL DECISION"
         ),
     )
 
@@ -648,6 +674,26 @@ async def update_operational_limits(
             key="cancellation_policy",
             category="operational",
             value_json=merged_policy,
+            threshold_status=(
+                payload.threshold_status.strip()
+                if payload.threshold_status and payload.threshold_status.strip()
+                else "REQUIRES HOSPITAL DECISION"
+            ),
+            actor=actor,
+            ip_address=ip_address,
+        )
+        updated = True
+
+    if payload.bed_stay_billing_policy is not None:
+        current_bed_policy = await get_bed_stay_billing_policy(db)
+        merged_bed_policy = current_bed_policy | payload.bed_stay_billing_policy.model_dump(
+            exclude_unset=True
+        )
+        await _upsert_setting_row(
+            db,
+            key="bed_stay_billing_policy",
+            category="operational",
+            value_json=merged_bed_policy,
             threshold_status=(
                 payload.threshold_status.strip()
                 if payload.threshold_status and payload.threshold_status.strip()

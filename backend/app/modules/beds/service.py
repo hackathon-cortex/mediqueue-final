@@ -213,14 +213,49 @@ async def suggest_best_fit_beds(
     return [item[3] for item in scored]
 
 
+def _snapshot_bed_rate(adm: Admission, bed: Bed) -> tuple[Decimal, Decimal]:
+    """Resolve bed daily (unit_price, tax_percent) from Admission.price_snapshot (fallback Bed.daily_charge)."""
+    snap = adm.price_snapshot or {}
+    rates = snap.get("bed_rates") or {}
+    entry = rates.get(bed.bed_type)
+    if entry is not None:
+        return (
+            Decimal(str(entry["unit_price"])).quantize(Decimal("0.01")),
+            Decimal(str(entry.get("tax_percent", "0.00"))).quantize(Decimal("0.01")),
+        )
+    return Decimal(str(bed.daily_charge)).quantize(Decimal("0.01")), Decimal("0.00")
+
+
+def _count_billable_days(start_dt: datetime, end_dt: datetime, policy: dict[str, Any]) -> int:
+    """Count billable bed days using admin policy ('24h_block' with grace_hours or 'calendar_day')."""
+    s = start_dt if start_dt.tzinfo else start_dt.replace(tzinfo=timezone.utc)
+    e = end_dt if end_dt.tzinfo else end_dt.replace(tzinfo=timezone.utc)
+    if e <= s:
+        return 1
+    mode = str(policy.get("counting_mode", "24h_block"))
+    grace_hours = float(policy.get("grace_hours", 2))
+    if mode == "calendar_day":
+        return max(1, (e.date() - s.date()).days + 1)
+    total_hours = (e - s).total_seconds() / 3600.0
+    if total_hours <= 24.0 + grace_hours:
+        return 1
+    full_days = int(total_hours // 24.0)
+    remainder_hours = total_hours - (full_days * 24.0)
+    return max(1, full_days + (1 if remainder_hours > grace_hours else 0))
+
+
 async def create_admission(
     db: AsyncSession, *, payload: AdmissionCreate, actor: CurrentUser, ip_address: str
 ) -> Admission:
-    """Create admission request (placed in waiting list until bed reserved/checked in)."""
+    """Create admission request with admission-day bed-type price snapshot."""
+    from app.modules.billing.service import get_bed_rate_snapshot
+
     await ensure_default_beds(db)
     visit = await get_visit_dto(db, payload.visit_id)
     patient = await get_patient_dto(db, visit.patient_id)
     adm_code = await next_business_id(db, "ADM")
+    snap_date = datetime.now(timezone.utc).date()
+    snapshot = await get_bed_rate_snapshot(db, on_date=snap_date)
 
     adm = Admission(
         admission_code=adm_code,
@@ -233,6 +268,8 @@ async def create_admission(
         waiting_priority=payload.waiting_priority,
         status="waiting",
         diagnosis=payload.diagnosis,
+        price_snapshot=snapshot,
+        admitted_price_date=snap_date,
     )
     db.add(adm)
     await db.flush()
@@ -403,16 +440,25 @@ async def check_in_bed(
     adm.bed_segment_started_at = now
     adm.last_billed_date = now.date()
 
+    if adm.price_snapshot is None:
+        from app.modules.billing.service import get_bed_rate_snapshot
+
+        adm.admitted_price_date = now.date()
+        adm.price_snapshot = await get_bed_rate_snapshot(db, on_date=now.date())
+
+    day1_rate, day1_tax = _snapshot_bed_rate(adm, bed)
+
     try:
         await db.flush()
-        # Post Day 1 bed charge immediately upon check-in
+        # Post Day 1 bed charge immediately upon check-in using admission-day snapshot
         await add_charge(
             db,
             visit_id=adm.visit_id,
             patient_id=adm.patient_id,
             source="bed",
             description=f"Bed Day Charge {bed.bed_code} ({bed.ward_name})",
-            unit_price=bed.daily_charge,
+            unit_price=day1_rate,
+            tax_percent=day1_tax,
             reference_id=str(adm.id),
             actor_id=actor.id,
             actor_role=actor.role,
@@ -521,6 +567,9 @@ async def transfer_bed(
     # Split pro-rata days: minimum 0.5 day adjustment or full difference if > 1 day stayed
     extra_days = max(0, math.floor(hours_stayed / 24.0))
 
+    old_rate, old_tax = _snapshot_bed_rate(adm, old_bed)
+    new_rate, new_tax = _snapshot_bed_rate(adm, new_bed)
+
     try:
         if extra_days > 0:
             await add_charge(
@@ -529,7 +578,8 @@ async def transfer_bed(
                 patient_id=adm.patient_id,
                 source="bed",
                 description=f"Transfer split charge {old_bed.bed_code} ({extra_days} day(s))",
-                unit_price=old_bed.daily_charge,
+                unit_price=old_rate,
+                tax_percent=old_tax,
                 quantity=Decimal(extra_days),
                 reference_id=str(adm.id),
                 actor_id=actor.id,
@@ -574,7 +624,9 @@ async def transfer_bed(
         hist.append(
             {
                 "from_bed": old_bed.bed_code,
+                "from_bed_type": old_bed.bed_type,
                 "to_bed": new_bed.bed_code,
+                "to_bed_type": new_bed.bed_type,
                 "transferred_at": now.isoformat(),
                 "reason": payload.reason,
             }
@@ -593,7 +645,8 @@ async def transfer_bed(
             patient_id=adm.patient_id,
             source="bed",
             description=f"Transfer Ward Charge {new_bed.bed_code} ({new_bed.ward_name})",
-            unit_price=new_bed.daily_charge,
+            unit_price=new_rate,
+            tax_percent=new_tax,
             reference_id=str(adm.id),
             actor_id=actor.id,
             actor_role=actor.role,
@@ -770,6 +823,18 @@ async def discharge_admission(
     adm.discharged_at = now
     adm.discharge_summary = payload.discharge_summary
     adm.follow_up_instructions = payload.follow_up_instructions
+
+    # Issue single idempotent final IPD invoice on discharge (after clearance)
+    from app.modules.billing.service import generate_ipd_final_invoice_inline
+
+    await db.flush()
+    await generate_ipd_final_invoice_inline(
+        db,
+        visit_id=adm.visit_id,
+        notes=f"Final IPD invoice on discharge ({adm.admission_code})",
+        actor=actor,
+        ip_address=ip_address,
+    )
 
     if adm.bed_id is not None:
         bed = (
@@ -956,13 +1021,15 @@ async def bill_daily_bed_charges(db: AsyncSession, *, target_date: date | None =
         bed = await db.get(Bed, adm.bed_id)
         if bed is None:
             continue
+        daily_rate, daily_tax = _snapshot_bed_rate(adm, bed)
         await add_charge(
             db,
             visit_id=adm.visit_id,
             patient_id=adm.patient_id,
             source="bed",
             description=f"Daily Bed Charge {bed.bed_code} ({bill_date.isoformat()})",
-            unit_price=bed.daily_charge,
+            unit_price=daily_rate,
+            tax_percent=daily_tax,
             reference_id=str(adm.id),
             actor_role="system",
             ip_address="celery",
@@ -1115,6 +1182,133 @@ async def cancel_visit_admission(
         "released": True,
         "released_beds": released_beds,
         "admission_codes": admission_codes,
+    }
+
+
+async def get_admission_status_for_visit(db: AsyncSession, visit_id: uuid.UUID) -> str | None:
+    """Cross-module helper: return latest admission status for a visit, or None if OPD."""
+    adm = (
+        await db.execute(
+            select(Admission)
+            .where(Admission.visit_id == visit_id, Admission.is_deleted.is_(False))
+            .order_by(Admission.created_at.desc())
+        )
+    ).scalars().first()
+    return adm.status if adm is not None else None
+
+
+async def list_open_admissions_snapshots(db: AsyncSession) -> list[dict[str, Any]]:
+    """Cross-module helper returning active admissions with their price_snapshot metadata."""
+    rows = (
+        await db.execute(
+            select(Admission).where(
+                Admission.status.in_(["waiting", "reserved", "admitted"]),
+                Admission.is_deleted.is_(False),
+            )
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": str(a.id),
+            "admission_code": a.admission_code,
+            "admitted_price_date": a.admitted_price_date.isoformat() if a.admitted_price_date else None,
+            "price_snapshot": a.price_snapshot,
+        }
+        for a in rows
+    ]
+
+
+async def get_admission_billing_preview(
+    db: AsyncSession, *, admission_id: uuid.UUID
+) -> dict[str, Any]:
+    """Read-only IPD/ICU running statement with bed-stay segments (NOT an invoice)."""
+    from app.modules.admin.service import get_bed_stay_billing_policy
+    from app.modules.billing.service import get_visit_bill_summary
+
+    adm = (
+        await db.execute(
+            select(Admission).where(Admission.id == admission_id, Admission.is_deleted.is_(False))
+        )
+    ).scalar_one_or_none()
+    if adm is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admission not found")
+
+    policy = await get_bed_stay_billing_policy(db)
+    end_dt = adm.discharged_at or datetime.now(timezone.utc)
+    start_dt = adm.checked_in_at or adm.created_at
+    segments: list[dict[str, Any]] = []
+    total_days = 0
+    expected_bed_total = Decimal("0.00")
+
+    snap_rates = (adm.price_snapshot or {}).get("bed_rates") or {}
+    history = list(adm.transfer_history or [])
+    seg_start = start_dt
+    for entry in history:
+        t_at_raw = entry.get("transferred_at")
+        t_at = datetime.fromisoformat(t_at_raw) if isinstance(t_at_raw, str) else end_dt
+        bt = str(entry.get("from_bed_type") or adm.requested_bed_type)
+        rate_info = snap_rates.get(bt) or {}
+        rate = Decimal(str(rate_info.get("unit_price", "0.00"))).quantize(Decimal("0.01"))
+        days = _count_billable_days(seg_start, t_at, policy)
+        seg_amt = (rate * Decimal(days)).quantize(Decimal("0.01"))
+        segments.append(
+            {
+                "bed_code": entry.get("from_bed"),
+                "bed_type": bt,
+                "from": seg_start.isoformat(),
+                "to": t_at.isoformat(),
+                "billable_days": days,
+                "unit_price": str(rate),
+                "amount": str(seg_amt),
+            }
+        )
+        total_days += days
+        expected_bed_total += seg_amt
+        seg_start = t_at
+
+    if adm.bed_id is not None:
+        curr_bed = await db.get(Bed, adm.bed_id)
+        if curr_bed is not None:
+            rate, _tax = _snapshot_bed_rate(adm, curr_bed)
+            days = _count_billable_days(seg_start, end_dt, policy)
+            seg_amt = (rate * Decimal(days)).quantize(Decimal("0.01"))
+            segments.append(
+                {
+                    "bed_code": curr_bed.bed_code,
+                    "bed_type": curr_bed.bed_type,
+                    "from": seg_start.isoformat(),
+                    "to": end_dt.isoformat(),
+                    "billable_days": days,
+                    "unit_price": str(rate),
+                    "amount": str(seg_amt),
+                }
+            )
+            total_days += days
+            expected_bed_total += seg_amt
+
+    bill_summary = await get_visit_bill_summary(db, adm.visit_id)
+    return {
+        "admission_id": adm.id,
+        "admission_code": adm.admission_code,
+        "visit_id": adm.visit_id,
+        "status": adm.status,
+        "admitted_price_date": adm.admitted_price_date,
+        "counting_mode": policy["counting_mode"],
+        "grace_hours": policy["grace_hours"],
+        "policy_status": "REQUIRES HOSPITAL DECISION",
+        "bed_segments": segments,
+        "total_bed_days": total_days,
+        "expected_bed_total": expected_bed_total.quantize(Decimal("0.01")),
+        "bill_status": bill_summary.get("status") if bill_summary else None,
+        "bill_net_total": Decimal(str(bill_summary.get("net_total", "0.00")))
+        if bill_summary
+        else Decimal("0.00"),
+        "paid_total": Decimal(str(bill_summary.get("paid_total", "0.00")))
+        if bill_summary
+        else Decimal("0.00"),
+        "balance_due": Decimal(str(bill_summary.get("balance_due", "0.00")))
+        if bill_summary
+        else Decimal("0.00"),
     }
 
 

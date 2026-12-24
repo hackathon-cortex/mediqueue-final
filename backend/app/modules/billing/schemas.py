@@ -1,7 +1,7 @@
 """Pydantic schemas for billing, tariffs, discounts, invoices, payments, shifts, and accounting."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -137,7 +137,7 @@ class InvoiceCreateRequest(BaseModel):
 
     invoice_type: str = Field(
         default="OPD",
-        pattern="^(OPD|pharmacy|lab|IPD_final|advance_receipt|credit_note|duplicate)$",
+        pattern="^(OPD|pharmacy|lab|IPD_final|advance_receipt|credit_note|duplicate|supplementary)$",
     )
     parent_invoice_id: uuid.UUID | None = None
     credit_amount: Decimal | None = Field(default=None, gt=0)
@@ -312,3 +312,40 @@ class BillDetailResponse(BaseModel):
     payments: list[PaymentTransactionRead]
     invoices: list[InvoiceRead]
     refunds: list[RefundRead]
+
+
+class TariffPriceVersionCreate(BaseModel):
+    """Append a new price version for a tariff item (today or future effective date)."""
+
+    unit_price: Decimal = Field(ge=0)
+    tax_percent: Decimal = Field(default=Decimal("0.00"), ge=0, le=100)
+    effective_from: date
+    reason: str = Field(min_length=2, max_length=500)
+
+
+class TariffPriceVersionRead(BaseModel):
+    """Price version history entry."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tariff_item_id: uuid.UUID
+    unit_price: Decimal
+    tax_percent: Decimal
+    effective_from: date
+    created_by: uuid.UUID | None
+    reason: str
+    created_at: datetime
+
+
+class BedRateOverviewItem(BaseModel):
+    """Current bed-type tariff rate plus open admissions still billed on an older price."""
+
+    bed_type: str
+    tariff_item_id: uuid.UUID
+    code: str
+    name: str
+    current_unit_price: Decimal
+    current_tax_percent: Decimal
+    effective_from: date
+    open_admissions_on_old_price: list[dict[str, Any]] = Field(default_factory=list)

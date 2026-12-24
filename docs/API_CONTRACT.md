@@ -19,6 +19,7 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `POST` | `/api/v1/admissions` | Create Admission | Bearer JWT |
 | `GET` | `/api/v1/admissions` | List Admissions | Bearer JWT |
 | `POST` | `/api/v1/admissions/{admission_id}/discharge` | Discharge Admission | Bearer JWT |
+| `GET` | `/api/v1/admissions/{admission_id}/billing-preview` | Running IPD/ICU Statement Preview (not an invoice) | Bearer JWT |
 | `GET` | `/api/v1/admissions/{admission_id}/discharge-pdf` | Download Discharge Pdf | Bearer JWT |
 | `POST` | `/api/v1/ai/results/calculate` | Ai Calculate Lab Results | Bearer JWT |
 | `POST` | `/api/v1/ai/triage` | Assess Triage | Bearer JWT |
@@ -172,7 +173,10 @@ OpenAPI Version: `3.1.0` · App Version: `0.1.0`
 | `PATCH` | `/api/v1/staff/{staff_id}` | Update Staff | Bearer JWT |
 | `DELETE` | `/api/v1/staff/{staff_id}` | Delete Staff | Bearer JWT |
 | `GET` | `/api/v1/tariffs` | List Tariffs | Bearer JWT |
-| `POST` | `/api/v1/tariffs` | Upsert Tariff | Bearer JWT |
+| `POST` | `/api/v1/tariffs` | Upsert Tariff (appends `TariffPriceVersion` on change) | Bearer JWT |
+| `GET` | `/api/v1/tariffs/bed-rates` | Bed-Type Rates & Open Admissions on Older Snapshot | Bearer JWT |
+| `GET` | `/api/v1/tariffs/{tariff_id}/prices` | List Tariff Price History | Bearer JWT |
+| `POST` | `/api/v1/tariffs/{tariff_id}/prices` | Append New Tariff Price Version (today/future only) | Bearer JWT |
 | `POST` | `/api/v1/tasks` | Create Task | Bearer JWT |
 | `GET` | `/api/v1/tasks` | List Tasks | Bearer JWT |
 | `PUT` | `/api/v1/tasks/{task_id}/status` | Update Task Status | Bearer JWT |

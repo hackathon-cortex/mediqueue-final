@@ -3210,6 +3210,147 @@
         ]
       }
     },
+    "/api/v1/tariffs/bed-rates": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Get Bed Rates",
+        "description": "Show current bed-type tariff rates and open admissions still billed on older prices.",
+        "operationId": "get_bed_rates_api_v1_tariffs_bed_rates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BedRateOverviewItem"
+                  },
+                  "type": "array",
+                  "title": "Response Get Bed Rates Api V1 Tariffs Bed Rates Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tariffs/{tariff_id}/prices": {
+      "get": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Get Tariff Price History",
+        "description": "List append-only price history for a tariff item.",
+        "operationId": "get_tariff_price_history_api_v1_tariffs__tariff_id__prices_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tariff_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tariff Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TariffPriceVersionRead"
+                  },
+                  "title": "Response Get Tariff Price History Api V1 Tariffs  Tariff Id  Prices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Billing & Payments"
+        ],
+        "summary": "Add Tariff Price Version",
+        "description": "Append a new tariff price version (today or future effective_from; never overwrites history).",
+        "operationId": "add_tariff_price_version_api_v1_tariffs__tariff_id__prices_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tariff_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tariff Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffPriceVersionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffPriceVersionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bills": {
       "get": {
         "tags": [
@@ -7501,6 +7642,55 @@
         }
       }
     },
+    "/api/v1/admissions/{admission_id}/billing-preview": {
+      "get": {
+        "tags": [
+          "Beds & Admissions"
+        ],
+        "summary": "Get Admission Billing Preview",
+        "description": "Return read-only IPD/ICU running charges and bed-stay segments (not an invoice).",
+        "operationId": "get_admission_billing_preview_api_v1_admissions__admission_id__billing_preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "admission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Admission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdmissionBillingPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admissions/{admission_id}/discharge": {
       "post": {
         "tags": [
@@ -9278,6 +9468,109 @@
         "title": "AccountingSyncRequest",
         "description": "Trigger accounting export/sync or retry failed entries."
       },
+      "AdmissionBillingPreviewResponse": {
+        "properties": {
+          "admission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admission Id"
+          },
+          "admission_code": {
+            "type": "string",
+            "title": "Admission Code"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "admitted_price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Price Date"
+          },
+          "counting_mode": {
+            "type": "string",
+            "title": "Counting Mode"
+          },
+          "grace_hours": {
+            "type": "integer",
+            "title": "Grace Hours"
+          },
+          "policy_status": {
+            "type": "string",
+            "title": "Policy Status",
+            "default": "REQUIRES HOSPITAL DECISION"
+          },
+          "bed_segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Bed Segments"
+          },
+          "total_bed_days": {
+            "type": "integer",
+            "title": "Total Bed Days",
+            "default": 0
+          },
+          "expected_bed_total": {
+            "type": "string",
+            "title": "Expected Bed Total",
+            "default": "0.00"
+          },
+          "bill_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Status"
+          },
+          "bill_net_total": {
+            "type": "string",
+            "title": "Bill Net Total",
+            "default": "0.00"
+          },
+          "paid_total": {
+            "type": "string",
+            "title": "Paid Total",
+            "default": "0.00"
+          },
+          "balance_due": {
+            "type": "string",
+            "title": "Balance Due",
+            "default": "0.00"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admission_id",
+          "admission_code",
+          "visit_id",
+          "status",
+          "admitted_price_date",
+          "counting_mode",
+          "grace_hours"
+        ],
+        "title": "AdmissionBillingPreviewResponse",
+        "description": "Running IPD/ICU statement preview (not an invoice)."
+      },
       "AdmissionCreate": {
         "properties": {
           "visit_id": {
@@ -9484,6 +9777,30 @@
             },
             "type": "array",
             "title": "Transfer History"
+          },
+          "price_snapshot": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Snapshot"
+          },
+          "admitted_price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Price Date"
           },
           "created_at": {
             "type": "string",
@@ -10130,6 +10447,60 @@
         "title": "BedMetricsResponse",
         "description": "Hospital bed operations KPIs."
       },
+      "BedRateOverviewItem": {
+        "properties": {
+          "bed_type": {
+            "type": "string",
+            "title": "Bed Type"
+          },
+          "tariff_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tariff Item Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "current_unit_price": {
+            "type": "string",
+            "title": "Current Unit Price"
+          },
+          "current_tax_percent": {
+            "type": "string",
+            "title": "Current Tax Percent"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "open_admissions_on_old_price": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Open Admissions On Old Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bed_type",
+          "tariff_item_id",
+          "code",
+          "name",
+          "current_unit_price",
+          "current_tax_percent",
+          "effective_from"
+        ],
+        "title": "BedRateOverviewItem",
+        "description": "Current bed-type tariff rate plus open admissions still billed on an older price."
+      },
       "BedRead": {
         "properties": {
           "id": {
@@ -10280,6 +10651,26 @@
         ],
         "title": "BedStatusUpdateRequest",
         "description": "Update bed status (cleaning -> available requires nurse/manager verification)."
+      },
+      "BedStayBillingPolicyConfig": {
+        "properties": {
+          "counting_mode": {
+            "type": "string",
+            "pattern": "^(24h_block|calendar_day)$",
+            "title": "Counting Mode",
+            "default": "24h_block"
+          },
+          "grace_hours": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Grace Hours",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "title": "BedStayBillingPolicyConfig",
+        "description": "IPD/ICU bed-stay day counting rule (REQUIRES HOSPITAL DECISION)."
       },
       "BedTransferRequest": {
         "properties": {
@@ -13299,7 +13690,7 @@
         "properties": {
           "invoice_type": {
             "type": "string",
-            "pattern": "^(OPD|pharmacy|lab|IPD_final|advance_receipt|credit_note|duplicate)$",
+            "pattern": "^(OPD|pharmacy|lab|IPD_final|advance_receipt|credit_note|duplicate|supplementary)$",
             "title": "Invoice Type",
             "default": "OPD"
           },
@@ -14875,6 +15266,9 @@
           "cancellation_policy": {
             "$ref": "#/components/schemas/CancellationPolicyConfig"
           },
+          "bed_stay_billing_policy": {
+            "$ref": "#/components/schemas/BedStayBillingPolicyConfig"
+          },
           "queue_aging_threshold_status": {
             "type": "string",
             "title": "Queue Aging Threshold Status",
@@ -14888,6 +15282,11 @@
           "cancellation_policy_status": {
             "type": "string",
             "title": "Cancellation Policy Status",
+            "default": "REQUIRES HOSPITAL DECISION"
+          },
+          "bed_stay_billing_policy_status": {
+            "type": "string",
+            "title": "Bed Stay Billing Policy Status",
             "default": "REQUIRES HOSPITAL DECISION"
           }
         },
@@ -14953,6 +15352,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CancellationPolicyConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bed_stay_billing_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BedStayBillingPolicyConfig"
               },
               {
                 "type": "null"
@@ -19667,6 +20076,116 @@
         ],
         "title": "TariffItemRead",
         "description": "Tariff catalog item schema."
+      },
+      "TariffPriceVersionCreate": {
+        "properties": {
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "default": "0.00"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit_price",
+          "effective_from",
+          "reason"
+        ],
+        "title": "TariffPriceVersionCreate",
+        "description": "Append a new price version for a tariff item (today or future effective date)."
+      },
+      "TariffPriceVersionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tariff_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tariff Item Id"
+          },
+          "unit_price": {
+            "type": "string",
+            "title": "Unit Price"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tariff_item_id",
+          "unit_price",
+          "tax_percent",
+          "effective_from",
+          "created_by",
+          "reason",
+          "created_at"
+        ],
+        "title": "TariffPriceVersionRead",
+        "description": "Price version history entry."
       },
       "TaskCreate": {
         "properties": {
